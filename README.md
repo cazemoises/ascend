@@ -1,4 +1,32 @@
-# ascend
+# Ascend
+
+Plataforma de atividades de programação com submissão de código, avaliação automatizada e laboratórios HTTP.
+
+## Como o sistema se organiza
+
+- [API em Go](api/) atende atividades, listas, submissões, avaliações e salas ao vivo.
+- [Judge](judge/) executa avaliações de código.
+- [Interface web](web/) reúne a experiência dos participantes.
+- [Migrações](migrations/) versionam o schema PostgreSQL.
+
+## Executar localmente
+
+Com Docker e Docker Compose, copie a configuração de exemplo e ajuste as variáveis para o ambiente local.
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+A API é exposta em `http://localhost:9001`. O [Makefile](Makefile) documenta os alvos para migrações e testes.
+
+## Para explorar
+
+- [Laboratórios HTTP](docs/http-workspace.md)
+- [Sincronização de salas em tempo real](docs/live-room-sync.md)
+- [Testes de integração da API](api/internal/handler/)
+
+## Referência técnica
 
 ### Pool de conexões da API
 
