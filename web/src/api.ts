@@ -779,6 +779,26 @@ export interface AssessmentAuthoring extends Assessment { accepted_answers: stri
 export interface AssessmentAttempt {
   id: string; exercise: Assessment; answer: string; accepted: boolean; created_at: string
 }
+// Aulas gravadas (Google Drive via API). Vídeo e ata são URLs carregadas
+// direto por <video>/<iframe>: a identidade vem do cookie do Pangolin.
+export interface Lesson {
+  id: string
+  title: string
+  recorded_at: string
+  video_id?: string
+  notes_id?: string
+  transcript_id?: string
+  size_bytes?: number
+  // Lidos da ata do Gemini, quando existe.
+  summary?: string
+  topics?: string[]
+  // false = fora do horário da mentoria; só o professor recebe essas.
+  in_schedule: boolean
+}
+export function listLessons() { return requestJSON<Lesson[]>('/api/v1/lessons') }
+export function lessonVideoURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/video` }
+export function lessonNotesURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/notes` }
+
 export function getAssessment(itemID: string) { return requestJSON<Assessment>(`/api/v1/list-items/${itemID}/assessment`) }
 export function getAssessmentAuthoring(itemID: string) { return requestJSON<AssessmentAuthoring>(`/api/v1/list-items/${itemID}/assessment/authoring`) }
 export function saveAssessment(itemID: string, input: AssessmentInput) { return requestJSON<AssessmentAuthoring>(`/api/v1/list-items/${itemID}/assessment`, { method: 'POST', body: JSON.stringify(input) }) }

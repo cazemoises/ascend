@@ -1,0 +1,402 @@
+// Package lessons exposes the mentoring class recordings and Gemini meeting
+// notes that Google Meet drops into a Drive folder, so students reach them
+// through Ascend (behind Pangolin) instead of per-file Drive sharing. Drive
+// stays the storage; the API lists the folder and streams bytes through.
+package lessons
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	googleDocMime    = "application/vnd.google-apps.document"
+	googleFolderMime = "application/vnd.google-apps.folder"
+)
+
+// File is a Drive file's metadata.
+type File struct {
+	ID          string
+	Name        string
+	MimeType    string
+	Size        int64
+	CreatedTime time.Time
+}
+
+// Media is a (possibly partial) download relayed to the browser.
+type Media struct {
+	StatusCode int
+	Header     http.Header
+	Body       io.ReadCloser
+}
+
+// Source is the Drive port; DriveClient is the production adapter.
+type Source interface {
+	ListFolder(ctx context.Context, folderID string) ([]File, error)
+	OpenMedia(ctx context.Context, id string, rangeHeader string) (*Media, error)
+	ExportHTML(ctx context.Context, id string) (io.ReadCloser, error)
+	ExportText(ctx context.Context, id string) (io.ReadCloser, error)
+}
+
+// Lesson is one meeting: its recording plus the Gemini notes and transcript
+// generated for it, any of which may be missing.
+type Lesson struct {
+	ID           string    `json:"id"`
+	Title        string    `json:"title"`
+	RecordedAt   time.Time `json:"recorded_at"`
+	VideoID      string    `json:"video_id,omitempty"`
+	NotesID      string    `json:"notes_id,omitempty"`
+	TranscriptID string    `json:"transcript_id,omitempty"`
+	SizeBytes    int64     `json:"size_bytes,omitempty"`
+	// Summary and Topics come from the Gemini notes, when there are any.
+	Summary string   `json:"summary,omitempty"`
+	Topics  []string `json:"topics,omitempty"`
+	// InSchedule is false for meetings outside the mentoring slot (see
+	// Schedule): students don't see those, the teacher sees them flagged.
+	InSchedule bool `json:"in_schedule"`
+}
+
+// Schedule is the weekly mentoring slot: meetings that start on Weekday at
+// or after FromHour (in Location) count as classes. A nil *Schedule means
+// every meeting does.
+type Schedule struct {
+	Weekday  time.Weekday
+	FromHour int
+	Location *time.Location
+}
+
+func (sc *Schedule) includes(t time.Time) bool {
+	if sc == nil {
+		return true
+	}
+	local := t.In(sc.Location)
+	return local.Weekday() == sc.Weekday && local.Hour() >= sc.FromHour
+}
+
+// FileKind says what a folder file may be served as.
+type FileKind int
+
+const (
+	KindUnknown FileKind = iota
+	KindVideo
+	KindDocument
+)
+
+type fileInfo struct {
+	kind       FileKind
+	inSchedule bool
+}
+
+// Service lists lessons from one Drive folder (Meet's "Google Meet" folder:
+// one subfolder per meeting, plus loose files), caching the listing so page
+// loads don't hit the Drive API every time.
+type Service struct {
+	src      Source
+	folderID string
+	ttl      time.Duration
+	schedule *Schedule
+	now      func() time.Time
+
+	mu        sync.Mutex
+	fetchedAt time.Time
+	lessons   []Lesson
+	files     map[string]fileInfo
+	notes     notesCache
+}
+
+func NewService(src Source, folderID string, ttl time.Duration) *Service {
+	return &Service{src: src, folderID: folderID, ttl: ttl, now: time.Now}
+}
+
+// WithSchedule restricts what students see to the mentoring slot.
+func (s *Service) WithSchedule(sc *Schedule) *Service {
+	s.schedule = sc
+	return s
+}
+
+func (s *Service) refresh(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.files != nil && s.now().Sub(s.fetchedAt) < s.ttl {
+		return nil
+	}
+	lessons, err := s.load(ctx)
+	if err != nil {
+		if s.files != nil {
+			// Drive hiccup: keep serving the last good listing.
+			return nil
+		}
+		return err
+	}
+	files := make(map[string]fileInfo)
+	for i := range lessons {
+		l := &lessons[i]
+		l.InSchedule = s.schedule.includes(l.RecordedAt)
+		if l.VideoID != "" {
+			files[l.VideoID] = fileInfo{KindVideo, l.InSchedule}
+		}
+		for _, id := range []string{l.NotesID, l.TranscriptID} {
+			if id != "" {
+				files[id] = fileInfo{KindDocument, l.InSchedule}
+			}
+		}
+	}
+	s.lessons = lessons
+	s.files = files
+	s.fetchedAt = s.now()
+	return nil
+}
+
+// load reads the root folder and one level of subfolders. A subfolder named
+// like Meet's per-meeting folders ("vbr-vqki-nuw - 2026/12/04 20:01
+// GMT-03:00") becomes one lesson; any other subfolder (e.g. the old "Meet
+// Recordings") contributes its files to the loose-file grouping.
+func (s *Service) load(ctx context.Context) ([]Lesson, error) {
+	root, err := s.src.ListFolder(ctx, s.folderID)
+	if err != nil {
+		return nil, err
+	}
+	var lessons []Lesson
+	var loose []File
+	for _, f := range root {
+		if f.MimeType != googleFolderMime {
+			loose = append(loose, f)
+			continue
+		}
+		children, err := s.src.ListFolder(ctx, f.ID)
+		if err != nil {
+			return nil, err
+		}
+		if start, ok := parseMeetingFolder(f.Name); ok {
+			if l, ok := folderLesson(children, start); ok {
+				lessons = append(lessons, l)
+			}
+			continue
+		}
+		loose = append(loose, children...)
+	}
+	lessons = append(lessons, groupLessons(loose)...)
+	s.notes.summarize(ctx, s.src, lessons)
+	sort.SliceStable(lessons, func(i, j int) bool { return lessons[i].RecordedAt.After(lessons[j].RecordedAt) })
+	return lessons, nil
+}
+
+var meetingFolderName = regexp.MustCompile(`^.+? - (\d{4})/(\d{2})/(\d{2}) (\d{2}):(\d{2}) GMT([+-]\d{2}):(\d{2})$`)
+
+// parseMeetingFolder reads the meeting start time out of a Meet folder name.
+func parseMeetingFolder(name string) (time.Time, bool) {
+	m := meetingFolderName.FindStringSubmatch(strings.TrimSpace(name))
+	if m == nil {
+		return time.Time{}, false
+	}
+	t, err := time.Parse("2006/01/02 15:04 -07:00", m[1]+"/"+m[2]+"/"+m[3]+" "+m[4]+":"+m[5]+" "+m[6]+":"+m[7])
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t, true
+}
+
+// folderLesson builds the lesson of a per-meeting folder: everything in it
+// belongs to the same meeting, so no time matching is needed.
+func folderLesson(files []File, start time.Time) (Lesson, bool) {
+	l := Lesson{RecordedAt: start}
+	for _, f := range files {
+		switch {
+		case isVideo(f):
+			// Several recordings in one meeting: keep the longest.
+			if f.Size >= l.SizeBytes || l.VideoID == "" {
+				l.VideoID, l.SizeBytes = f.ID, f.Size
+			}
+		case f.MimeType == googleDocMime && isTranscript(f.Name):
+			l.TranscriptID = f.ID
+		case f.MimeType == googleDocMime:
+			l.NotesID = f.ID
+		default:
+			continue
+		}
+		if l.Title == "" {
+			l.Title = meetingTitle(f.Name)
+		}
+	}
+	switch {
+	case l.VideoID != "":
+		l.ID = l.VideoID
+	case l.NotesID != "":
+		l.ID = l.NotesID
+	case l.TranscriptID != "":
+		l.ID = l.TranscriptID
+	default:
+		return Lesson{}, false
+	}
+	if l.Title == "" {
+		l.Title = untitledLesson
+	}
+	return l, true
+}
+
+// List returns lessons newest first. Unless includeAll (the teacher), only
+// lessons in the mentoring schedule are returned.
+func (s *Service) List(ctx context.Context, includeAll bool) ([]Lesson, error) {
+	if err := s.refresh(ctx); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Lesson, 0, len(s.lessons))
+	for _, l := range s.lessons {
+		if includeAll || l.InSchedule {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+// KindOf reports whether id is a file of a lesson the caller may see and
+// what it is. Anything else is KindUnknown, so the API never proxies files
+// the service account can read outside the lessons folder, nor off-schedule
+// meetings to students.
+func (s *Service) KindOf(ctx context.Context, id string, includeAll bool) (FileKind, error) {
+	if err := s.refresh(ctx); err != nil {
+		return KindUnknown, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fi, ok := s.files[id]
+	if !ok || !includeAll && !fi.inSchedule {
+		return KindUnknown, nil
+	}
+	return fi.kind, nil
+}
+
+func (s *Service) OpenMedia(ctx context.Context, id, rangeHeader string) (*Media, error) {
+	return s.src.OpenMedia(ctx, id, rangeHeader)
+}
+
+func (s *Service) ExportHTML(ctx context.Context, id string) (io.ReadCloser, error) {
+	return s.src.ExportHTML(ctx, id)
+}
+
+func isVideo(f File) bool { return strings.HasPrefix(f.MimeType, "video/") }
+
+// pairWindow bounds how far apart (by creation time) a recording and its
+// notes may be to count as the same meeting.
+const pairWindow = 6 * time.Hour
+
+var (
+	// Meet: "Mentoria T8 (2026-12-15 19:02 GMT-3)"; Gemini: "Mentoria T8 -
+	// 2026/12/15 19:02 GMT-03:00 - Anotações do Gemini".
+	trailingParens = regexp.MustCompile(`\s*\([^()]*\)\s*$`)
+	dateSuffix     = regexp.MustCompile(`\s+-\s+\d{4}[/-]\d{2}[/-]\d{2}.*$`)
+	kindSuffix     = regexp.MustCompile(`(?i)\s+-\s+(anotações do gemini|notes by gemini|transcrição|transcript|gravação|recording)\s*$`)
+	// Untitled meetings: Meet names the recording after the meeting code
+	// ("fss-kkaf-uwj (...)") and Gemini names the notes "Reunião iniciada
+	// às ..." / "Meeting started ...". Neither says anything to a student.
+	meetCode       = regexp.MustCompile(`^[a-z]{3}-[a-z]{4}-[a-z]{3}$`)
+	genericMeeting = regexp.MustCompile(`(?i)^(reunião iniciada|meeting started)\b`)
+)
+
+// untitledLesson is shown for meetings that had no name of their own.
+const untitledLesson = "Encontro"
+
+// meetingTitle extracts the meeting name from a Meet/Gemini file name, or ""
+// when the meeting was untitled.
+func meetingTitle(name string) string {
+	t := kindSuffix.ReplaceAllString(name, "")
+	t = dateSuffix.ReplaceAllString(t, "")
+	t = trailingParens.ReplaceAllString(t, "")
+	t = strings.TrimSpace(t)
+	if meetCode.MatchString(t) || genericMeeting.MatchString(t) {
+		return ""
+	}
+	return t
+}
+
+func isTranscript(name string) bool {
+	n := strings.ToLower(name)
+	return strings.Contains(n, "transcri")
+}
+
+// groupLessons turns a flat folder listing into lessons: each recording is a
+// lesson, and Google Docs created within pairWindow of it attach as notes or
+// transcript when the meeting titles match, or when either side is untitled
+// (Meet and Gemini name untitled meetings differently, so time is all they
+// share). Docs with no recording become lessons of their own. Other files
+// (chat logs, etc.) are ignored.
+func groupLessons(files []File) []Lesson {
+	var videos, docs []File
+	for _, f := range files {
+		switch {
+		case isVideo(f):
+			videos = append(videos, f)
+		case f.MimeType == googleDocMime:
+			docs = append(docs, f)
+		}
+	}
+
+	lessons := make([]Lesson, 0, len(videos))
+	for _, v := range videos {
+		lessons = append(lessons, Lesson{
+			ID: v.ID, Title: meetingTitle(v.Name), RecordedAt: v.CreatedTime,
+			VideoID: v.ID, SizeBytes: v.Size,
+		})
+	}
+
+	for _, d := range docs {
+		title := meetingTitle(d.Name)
+		transcript := isTranscript(d.Name)
+		best := -1
+		var bestGap time.Duration
+		for i := range lessons {
+			l := &lessons[i]
+			if l.VideoID == "" {
+				continue
+			}
+			if l.Title != title && l.Title != "" && title != "" {
+				continue
+			}
+			if transcript && l.TranscriptID != "" || !transcript && l.NotesID != "" {
+				continue
+			}
+			gap := d.CreatedTime.Sub(l.RecordedAt)
+			if gap < 0 {
+				gap = -gap
+			}
+			if gap <= pairWindow && (best == -1 || gap < bestGap) {
+				best, bestGap = i, gap
+			}
+		}
+		if best >= 0 {
+			l := &lessons[best]
+			if transcript {
+				l.TranscriptID = d.ID
+			} else {
+				l.NotesID = d.ID
+			}
+			if l.Title == "" {
+				l.Title = title
+			}
+			continue
+		}
+		l := Lesson{ID: d.ID, Title: title, RecordedAt: d.CreatedTime}
+		if transcript {
+			l.TranscriptID = d.ID
+		} else {
+			l.NotesID = d.ID
+		}
+		lessons = append(lessons, l)
+	}
+
+	for i := range lessons {
+		if lessons[i].Title == "" {
+			lessons[i].Title = untitledLesson
+		}
+	}
+	sort.SliceStable(lessons, func(i, j int) bool { return lessons[i].RecordedAt.After(lessons[j].RecordedAt) })
+	return lessons
+}

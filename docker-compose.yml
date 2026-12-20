@@ -34,6 +34,14 @@ services:
       DEV_FAKE_EMAIL: ${DEV_FAKE_EMAIL:-}
       SUBMIT_RATE_LIMIT: ${SUBMIT_RATE_LIMIT:-10}
       SUBMIT_RATE_WINDOW_S: ${SUBMIT_RATE_WINDOW_S:-60}
+      # Aulas (gravações + atas do Gemini) lidas do Google Drive por uma
+      # service account; sem estes dois, /api/v1/lessons responde 503.
+      GDRIVE_SA_JSON: ${GDRIVE_SA_JSON:-}
+      GDRIVE_FOLDER_ID: ${GDRIVE_FOLDER_ID:-}
+      # Alunos veem só encontros nesse horário (padrão: sexta a partir das
+      # 18h, horário de Brasília); o professor vê todos.
+      LESSONS_WEEKDAY: ${LESSONS_WEEKDAY:-5}
+      LESSONS_FROM_HOUR: ${LESSONS_FROM_HOUR:-18}
     ports:
       - "9001:8080"
     depends_on:

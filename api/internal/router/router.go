@@ -10,6 +10,7 @@ import (
 
 	"github.com/caze/ascend/api/internal/auth"
 	"github.com/caze/ascend/api/internal/handler"
+	"github.com/caze/ascend/api/internal/lessons"
 	appmw "github.com/caze/ascend/api/internal/middleware"
 	"github.com/caze/ascend/api/internal/store"
 )
@@ -19,7 +20,24 @@ var allowedOrigins = map[string]struct{}{
 	"http://localhost:5174": {},
 }
 
-func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *handler.LiveHub, roomHub *handler.RoomHub) chi.Router {
+// Option customizes optional features of the router.
+type Option func(*options)
+
+type options struct {
+	lessons *lessons.Service
+}
+
+// WithLessons enables the /lessons routes backed by the Drive folder. Without
+// it (no Drive credentials configured) those routes answer 503.
+func WithLessons(svc *lessons.Service) Option {
+	return func(o *options) { o.lessons = svc }
+}
+
+func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *handler.LiveHub, roomHub *handler.RoomHub, opts ...Option) chi.Router {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	r := chi.NewRouter()
 	r.Use(cors)
 	r.Use(middleware.RequestID)
@@ -104,6 +122,24 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *han
 			r.Post("/{id}/rooms/{list_item_id}/mark-done", lhv.MarkRoomDone)
 			r.Post("/{id}/rooms/{list_item_id}/force-end", lhv.ForceEndRoom)
 			r.Get("/{id}/rooms/{list_item_id}/result", lhv.RoomResult)
+		})
+
+		// Class recordings and Gemini notes from the mentoring Drive folder.
+		// Students see meetings in the mentoring slot (LESSONS_* env); the
+		// teacher sees all of them. Video/notes only serve files of lessons
+		// the caller can see.
+		lsh := lessons.NewHandler(o.lessons)
+		lsh.ID = func(r *http.Request) string { return chi.URLParam(r, "id") }
+		// Effective role, so "ver como aluno" shows exactly what students see.
+		lsh.IsTeacher = func(r *http.Request) bool {
+			claims, ok := auth.FromContext(r.Context())
+			return ok && claims.Role == "teacher"
+		}
+		r.Route("/lessons", func(r chi.Router) {
+			r.Use(auth.RequireAuthenticated)
+			r.Get("/", lsh.List)
+			r.Get("/{id}/video", lsh.Video)
+			r.Get("/{id}/notes", lsh.Notes)
 		})
 
 		th := handler.NewTeacherHandler(s)

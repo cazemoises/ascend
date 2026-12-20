@@ -15,6 +15,7 @@ import { SubmissionHistoryPage } from './pages/SubmissionHistoryPage'
 import { SubmissionPage } from './pages/SubmissionPage'
 import { LiveRoomPage } from './pages/LiveRoomPage'
 import { LiveSessionsPage } from './pages/LiveSessionsPage'
+import { LessonsPage } from './pages/LessonsPage'
 
 const isOnlyLists = import.meta.env.VITE_ONLY_LISTS_MODE === 'true'
 console.log('VITE_ONLY_LISTS_MODE:', isOnlyLists)
@@ -77,6 +78,7 @@ function App() {
                 </RequireTeacher>
               }
             />
+            <Route path="/aulas" element={<RequireAuth><LessonsPage /></RequireAuth>} />
             <Route path="/sessoes" element={<RequireAuth><LiveSessionsPage /></RequireAuth>} />
             <Route path="/sessoes/:id" element={<RequireAuth><LiveSessionsPage /></RequireAuth>} />
             <Route path="/sessoes/:id/salas/:itemId" element={<RequireAuth><LiveRoomPageWithKey /></RequireAuth>} />
