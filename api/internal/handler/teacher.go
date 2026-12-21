@@ -16,8 +16,8 @@ func NewTeacherHandler(s *store.Store) *TeacherHandler {
 
 // StudentsOverview handles GET /api/v1/teacher/students-overview
 // (teacher-only route, enforced by middleware): the flat roster of every
-// student who has a real submission or a list item completion, each with
-// their best verdict per challenge attempted and every list item completed.
+// student who has a real submission, each with their verdicts per
+// challenge attempted.
 func (h *TeacherHandler) StudentsOverview(w http.ResponseWriter, r *http.Request) {
 	overview, err := h.store.TeacherStudentsOverview(r.Context())
 	if err != nil {

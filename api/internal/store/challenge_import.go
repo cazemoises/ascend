@@ -99,7 +99,7 @@ func resolveOrCreateCollection(ctx context.Context, tx *sql.Tx, teacherID, title
 // ImportChallenges creates every challenge and its full test suite in a
 // single transaction: any failure — a duplicate slug anywhere in the batch
 // or against the database, or any other insert error — rolls back the whole
-// request, so nothing is persisted half-imported. Mirrors ImportProblemList.
+// request, so nothing is persisted half-imported.
 func (s *Store) ImportChallenges(ctx context.Context, req ImportChallengesRequest) ([]ChallengeWithTestCases, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

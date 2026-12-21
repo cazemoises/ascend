@@ -1,10 +1,10 @@
 # Ascend
 
-Plataforma de atividades de programação com submissão de código, avaliação automatizada e laboratórios HTTP.
+Plataforma da mentoria de programação: desafios com avaliação automatizada e as aulas gravadas da turma.
 
 ## Como o sistema se organiza
 
-- [API em Go](api/) atende atividades, listas, submissões, avaliações e salas ao vivo.
+- [API em Go](api/) atende desafios, submissões, progresso dos alunos e aulas gravadas (Google Drive).
 - [Judge](judge/) executa avaliações de código.
 - [Interface web](web/) reúne a experiência dos participantes.
 - [Migrações](migrations/) versionam o schema PostgreSQL.
@@ -22,8 +22,6 @@ A API é exposta em `http://localhost:9001`. O [Makefile](Makefile) documenta os
 
 ## Para explorar
 
-- [Laboratórios HTTP](docs/http-workspace.md)
-- [Sincronização de salas em tempo real](docs/live-room-sync.md)
 - [Testes de integração da API](api/internal/handler/)
 
 ## Referência técnica

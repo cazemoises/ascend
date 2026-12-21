@@ -33,7 +33,7 @@ func WithLessons(svc *lessons.Service) Option {
 	return func(o *options) { o.lessons = svc }
 }
 
-func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *handler.LiveHub, roomHub *handler.RoomHub, opts ...Option) chi.Router {
+func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...Option) chi.Router {
 	var o options
 	for _, opt := range opts {
 		opt(&o)
@@ -57,22 +57,21 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *han
 
 		ch := handler.NewChallengesHandler(s)
 		teacherOnly := auth.RequireRole("teacher")
-		r.With(auth.RequireAuthenticated, teacherOnly).Post("/list-items/{id}/http-lab", ch.CreateHTTPLab)
 		r.Route("/challenges", func(r chi.Router) {
 			ch.Routes(r)
 			r.Get("/", ch.List)
-			r.With(auth.RequireAuthenticated, ch.ChallengeAccess).Get("/{id}/stats", ch.Stats)
-			r.With(auth.RequireAuthenticated, ch.ChallengeAccess).Get("/{id}/submissions/last", ch.GetLastSubmission)
-			r.With(auth.RequireAuthenticated, rl.Handler, ch.ChallengeAccess).Post("/{id}/submissions", ch.CreateSubmission)
+			r.With(auth.RequireAuthenticated).Get("/{id}/stats", ch.Stats)
+			r.With(auth.RequireAuthenticated).Get("/{id}/submissions/last", ch.GetLastSubmission)
+			r.With(auth.RequireAuthenticated, rl.Handler).Post("/{id}/submissions", ch.CreateSubmission)
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireAuthenticated, teacherOnly)
 				r.Post("/", ch.Create)
 				r.Post("/import", ch.Import)
-				r.With(ch.ChallengeAccess).Put("/{id}", ch.Update)
-				r.With(ch.ChallengeAccess).Delete("/{id}", ch.Delete)
-				r.With(ch.ChallengeAccess).Post("/{id}/test-cases", ch.CreateTestCase)
-				r.With(ch.ChallengeAccess).Put("/{id}/test-cases", ch.ReplaceTestCases)
-				r.With(ch.ChallengeAccess).Get("/{id}/test-cases", ch.ListTestCases)
+				r.Put("/{id}", ch.Update)
+				r.Delete("/{id}", ch.Delete)
+				r.Post("/{id}/test-cases", ch.CreateTestCase)
+				r.Put("/{id}/test-cases", ch.ReplaceTestCases)
+				r.Get("/{id}/test-cases", ch.ListTestCases)
 			})
 		})
 		cch := handler.NewChallengeCollectionsHandler(s)
@@ -101,29 +100,6 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *han
 		r.With(auth.RequireAuthenticated).Get("/submissions", ch.ListMySubmissions)
 		r.Get("/submissions/{id}", ch.GetSubmission)
 
-		lhv := handler.NewLiveSessionsHandler(s, hub, roomHub)
-		r.Route("/live-sessions", func(r chi.Router) {
-			r.Use(auth.RequireAuthenticated)
-			r.Get("/", lhv.List)
-			r.Post("/", lhv.Create)
-			r.Get("/{id}", lhv.Get)
-			r.Post("/{id}/join", lhv.Join)
-			r.Post("/{id}/finish", lhv.Finish)
-			r.Get("/{id}/dashboard", lhv.Dashboard)
-			r.Get("/{id}/results", lhv.Results)
-			r.Post("/{id}/rounds", lhv.CreateRounds)
-			r.Post("/{id}/rounds/{round_id}/start", lhv.StartRound)
-			r.Post("/{id}/rounds/{round_id}/end", lhv.EndRound)
-			r.Get("/{id}/rounds/{round_id}/live-status", lhv.LiveRoundStatus)
-			r.Get("/{id}/current-round", lhv.CurrentRound)
-			r.Get("/{id}/events", lhv.Events)
-			r.Get("/{id}/rooms", lhv.ListRooms)
-			r.Get("/{id}/rooms/{list_item_id}/ws", lhv.RoomWS)
-			r.Post("/{id}/rooms/{list_item_id}/mark-done", lhv.MarkRoomDone)
-			r.Post("/{id}/rooms/{list_item_id}/force-end", lhv.ForceEndRoom)
-			r.Get("/{id}/rooms/{list_item_id}/result", lhv.RoomResult)
-		})
-
 		// Class recordings and Gemini notes from the mentoring Drive folder.
 		// Students see meetings in the mentoring slot (LESSONS_* env) unless
 		// the teacher hid or showed one by hand; the teacher sees all of them.
@@ -145,46 +121,6 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *han
 
 		th := handler.NewTeacherHandler(s)
 		r.With(auth.RequireAuthenticated, teacherOnly).Get("/teacher/students-overview", th.StudentsOverview)
-
-		lh := handler.NewListsHandler(s)
-		ah := handler.NewAssessmentsHandler(s)
-		r.Route("/lists", func(r chi.Router) {
-			// Public: anyone can browse published lists, no accounts
-			// required. An authenticated teacher additionally sees their own
-			// drafts (PangolinAuth already ran above, so claims are present
-			// whenever Pangolin/DEV_FAKE_EMAIL identified the caller).
-			r.Get("/", lh.List)
-			r.Get("/{id}", lh.Get)
-			r.Group(func(r chi.Router) {
-				r.Use(auth.RequireAuthenticated, teacherOnly)
-				r.Post("/", lh.Create)
-				r.Post("/import", lh.Import)
-				r.Patch("/{id}", lh.Update)
-				r.Delete("/{id}", lh.Delete)
-				r.Post("/{id}/items", lh.CreateItem)
-				r.Patch("/{id}/reorder", lh.Reorder)
-			})
-		})
-		r.Route("/list-items", func(r chi.Router) {
-			r.Get("/{id}/assessment", ah.Get)
-			r.With(auth.RequireAuthenticated, teacherOnly).Get("/{id}/assessment/authoring", ah.Authoring)
-			r.With(auth.RequireAuthenticated, teacherOnly).Post("/{id}/assessment", ah.Save)
-			r.With(auth.RequireAuthenticated, rl.Handler).Post("/{id}/answers", ah.Answer)
-			r.With(auth.RequireAuthenticated).Get("/{id}/answers", ah.Attempts)
-			r.Group(func(r chi.Router) {
-				r.Use(auth.RequireAuthenticated, teacherOnly)
-				r.Patch("/{id}", lh.UpdateItem)
-				r.Delete("/{id}", lh.DeleteItem)
-			})
-			// Any authenticated user can mark their own completion — Pangolin
-			// now provisions a real account per caller, so claims.UserID always
-			// identifies a specific student here.
-			r.Group(func(r chi.Router) {
-				r.Use(auth.RequireAuthenticated)
-				r.Post("/{id}/complete", lh.CompleteItem)
-				r.Delete("/{id}/complete", lh.UncompleteItem)
-			})
-		})
 	})
 	return r
 }

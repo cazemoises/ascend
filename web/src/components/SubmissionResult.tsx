@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import type { Submission } from '../api'
-import { HTTPTestDebugger } from './HTTPTestDebugger'
 import { ExecutionTrail } from './ExecutionTrail'
 import { TelemetryChip } from './TelemetryChip'
 import { VerdictBadge } from './VerdictBadge'
@@ -59,8 +58,7 @@ export function SubmissionResult({ submission, children }: { submission: Submiss
       </div>
 
       <div className="submission-panel__body">
-        {submission.language === 'fastapi' ? <HTTPTestDebugger key={submission.id} submission={submission}/> : null}
-        {submission.language !== 'fastapi' && submission.status === 'accepted' && submission.stdout !== null ? (
+        {submission.status === 'accepted' && submission.stdout !== null ? (
           <section className="submission-section">
             <div className="submission-output">
               <div className="result-panel">
@@ -71,7 +69,7 @@ export function SubmissionResult({ submission, children }: { submission: Submiss
           </section>
         ) : null}
 
-        {submission.language !== 'fastapi' && submission.status === 'wrong_answer' && submission.failed_input !== null ? (
+        {submission.status === 'wrong_answer' && submission.failed_input !== null ? (
           <section className="submission-section">
             <div className="result-panel">
               <p className="result-panel__header">Entrada</p>
@@ -80,7 +78,7 @@ export function SubmissionResult({ submission, children }: { submission: Submiss
           </section>
         ) : null}
 
-        {submission.language !== 'fastapi' && submission.status === 'wrong_answer' &&
+        {submission.status === 'wrong_answer' &&
         submission.failed_input === null &&
         submission.failed_is_sample === false ? (
           <section className="submission-section">
@@ -88,7 +86,7 @@ export function SubmissionResult({ submission, children }: { submission: Submiss
           </section>
         ) : null}
 
-        {submission.language !== 'fastapi' && submission.status === 'wrong_answer' && submission.stdout !== null ? (
+        {submission.status === 'wrong_answer' && submission.stdout !== null ? (
           <section className="submission-section">
             <div className="submission-output">
               <div className="result-panel result-panel--actual">
@@ -103,7 +101,7 @@ export function SubmissionResult({ submission, children }: { submission: Submiss
           </section>
         ) : null}
 
-        {submission.language !== 'fastapi' && (submission.status === 'runtime_error' || submission.status === 'time_limit_exceeded') &&
+        {(submission.status === 'runtime_error' || submission.status === 'time_limit_exceeded') &&
         submission.stderr !== null ? (
           <section className="submission-section">
             <div className="submission-output">

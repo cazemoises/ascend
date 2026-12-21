@@ -4,7 +4,6 @@ COPY go.work go.work.sum* ./
 COPY go.mod go.sum* ./
 COPY api/go.mod api/go.sum* ./api/
 COPY judge/go.mod judge/go.sum* ./judge/
-COPY pkg/go.mod ./pkg/
 RUN cd api && go mod download
 COPY . .
 RUN cd api && CGO_ENABLED=0 GOOS=linux go build \

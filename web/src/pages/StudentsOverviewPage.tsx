@@ -10,10 +10,6 @@ import {
 } from '../api'
 import { VerdictBadge } from '../components/VerdictBadge'
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('pt-BR')
-}
-
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR')
 }
@@ -22,10 +18,9 @@ function plural(count: number, singular: string, pluralForm: string): string {
   return count === 1 ? singular : pluralForm
 }
 
-function studentSummaryText(stats: StudentStats, assessments: StudentOverview['assessment_stats']): string {
+function studentSummaryText(stats: StudentStats): string {
   const parts = [
     `${stats.total_submissions} envios de código`,
-    `${assessments.attempts} respostas em exercícios objetivos`,
     `${stats.challenges_accepted} ${plural(stats.challenges_accepted, 'desafio resolvido', 'desafios resolvidos')} de ${stats.challenges_attempted} ${plural(stats.challenges_attempted, 'tentado', 'tentados')}`,
   ]
   if (stats.avg_attempts_to_solve !== null) {
@@ -118,30 +113,30 @@ export function StudentsOverviewPage() {
       <section className="hero">
         <p className="eyebrow">Área do professor</p>
         <h1>progresso</h1>
-        <p className="muted">Todos os alunos que já interagiram com desafios ou listas.</p>
+        <p className="muted">Todos os alunos que já enviaram algum desafio.</p>
       </section>
 
       {loading ? <p className="status-message">Carregando progresso...</p> : null}
       {error ? <p className="status-message status-error">{error}</p> : null}
 
       {!loading && !error && students.length === 0 ? (
-        <p className="status-message">Nenhum aluno interagiu com desafios ou listas ainda.</p>
+        <p className="status-message">Nenhum aluno enviou desafios ainda.</p>
       ) : null}
 
       <label className="telemetry-chip">
         <input type="checkbox" checked={onlyDifficulties} onChange={(event) => setOnlyDifficulties(event.target.checked)} />
         Mostrar apenas alunos com dificuldades recorrentes
       </label>
-      <p className="muted">Dificuldade recorrente: desafio ainda não resolvido com pelo menos 3 respostas incorretas, erros de execução ou limites de tempo excedidos. Envios pendentes não contam como erro. Exercícios objetivos entram no filtro após três respostas não aceitas na versão atual, sem acerto.</p>
-      {onlyDifficulties && !loading && !error && !students.some((student) => student.stats.recurring_difficulties + student.assessment_stats.recurring_difficulties > 0) ? (
+      <p className="muted">Dificuldade recorrente: desafio ainda não resolvido com pelo menos 3 respostas incorretas, erros de execução ou limites de tempo excedidos. Envios pendentes não contam como erro.</p>
+      {onlyDifficulties && !loading && !error && !students.some((student) => student.stats.recurring_difficulties > 0) ? (
         <p className="status-message">Nenhum aluno com dificuldades recorrentes.</p>
       ) : null}
       <div className="student-roster">
-        {students.filter((student) => !onlyDifficulties || student.stats.recurring_difficulties + student.assessment_stats.recurring_difficulties > 0).map((student) => (
+        {students.filter((student) => !onlyDifficulties || student.stats.recurring_difficulties > 0).map((student) => (
           <article key={student.student_id} className="panel student-card">
             <h2 className="student-card__email">{student.email}</h2>
             <span className="telemetry-chip">
-              <span className="telemetry-chip__item">{studentSummaryText(student.stats, student.assessment_stats)}</span>
+              <span className="telemetry-chip__item">{studentSummaryText(student.stats)}</span>
             </span>
 
             <div className="student-card__section">
@@ -178,32 +173,6 @@ export function StudentsOverviewPage() {
               )}
             </div>
 
-            <div className="student-card__section">
-              <h3 className="section-title">Múltipla escolha e resposta curta</h3>
-              <p>{student.assessment_stats.attempts} respostas enviadas · {student.assessment_stats.accepted_attempts} aceitas no histórico</p>
-              <p className="muted">Versões atuais: {student.assessment_stats.items_solved} exercícios resolvidos · {student.assessment_stats.recurring_difficulties} com dificuldades recorrentes</p>
-            </div>
-
-            <div className="student-card__section">
-              <h3 className="section-title">Listas</h3>
-              {student.list_completions.length === 0 ? (
-                <p className="muted student-card__empty">Nenhum item concluído ainda.</p>
-              ) : (
-                <ul className="student-card__list">
-                  {student.list_completions.map((completion) => (
-                    <li
-                      key={`${completion.list_title}-${completion.item_title}-${completion.completed_at}`}
-                      className="student-card__row"
-                    >
-                      <span>
-                        {completion.list_title} — {completion.item_title}
-                      </span>
-                      <span className="muted">{formatDate(completion.completed_at)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
           </article>
         ))}
       </div>

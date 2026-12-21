@@ -1,8 +1,4 @@
 import { CodeEditor } from '../components/CodeEditor'
-import { HTTPWorkspacePanel } from '../components/HTTPWorkspacePanel'
-import { useHTTPExecution } from '../lib/useHTTPExecution'
-import { HTTPExamples } from '../components/HTTPExamples'
-import { httpDescription } from '../lib/httpClient'
 import { useEffect, useState, type FormEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -13,9 +9,7 @@ import {
   DIFFICULTY_LABELS,
   getChallenge,
   getChallengeStats,
-  getCurrentLiveSessionRound,
   getLastSubmission,
-  getLiveSession,
   listChallengeSubmissions,
   type Challenge,
   type ChallengeStats,
@@ -31,7 +25,6 @@ import { VerdictBadge } from '../components/VerdictBadge'
 // whole query from scratch, so its entries here are unused placeholders that
 // exist only to satisfy Record<SubmissionLanguage, string>.
 const CODE_TEMPLATES: Record<SubmissionLanguage, string> = {
-  fastapi: '',
   sql: '',
   python: `import sys
 
@@ -132,7 +125,6 @@ function visibleTemplate(starter: string): string {
 const LANGUAGES: SubmissionLanguage[] = ['python', 'go', 'javascript', 'java', 'c', 'cpp']
 
 const FILE_NAMES: Record<SubmissionLanguage, string> = {
-  fastapi: 'main.py',
   sql: 'query.sql',
   python: 'solution.py',
   go: 'main.go',
@@ -144,7 +136,6 @@ const FILE_NAMES: Record<SubmissionLanguage, string> = {
 
 export function ChallengePage() {
   const { id } = useParams<{ id: string }>()
-  const liveSessionId = new URLSearchParams(window.location.search).get('liveSessionId') ?? undefined
   const navigate = useNavigate()
   const { isTeacher, user, role } = useAuth()
 
@@ -161,7 +152,6 @@ export function ChallengePage() {
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState<boolean>(false)
-  const [timedRoundLocked, setTimedRoundLocked] = useState(false)
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([])
   const [stats, setStats] = useState<ChallengeStats | null>(null)
   // Métricas/Submissões live in a collapsible panel below the editor instead
@@ -205,17 +195,15 @@ export function ChallengePage() {
         // re-type work "Voltar ao desafio" would otherwise have discarded.
         // 404 (never submitted) is the common case, not an error — the
         // starter_code default set above stays in place.
-        if (!liveSessionId) {
-          try {
+        try {
           const last = await getLastSubmission(id)
           if (active) {
             setLanguage(last.language)
             setCodeByLanguage((prev) => ({ ...prev, [last.language]: last.source_code }))
           }
-          } catch {
+        } catch {
           // No previous submission, or a transient fetch error — either
           // way, keep the starter_code default.
-          }
         }
       } catch (err) {
         if (active) {
@@ -233,7 +221,7 @@ export function ChallengePage() {
     return () => {
       active = false
     }
-  }, [id, liveSessionId, user?.id, role])
+  }, [id, user?.id, role])
 
   useEffect(() => {
     if (!id) return
@@ -245,30 +233,6 @@ export function ChallengePage() {
       .catch(() => {})
   }, [id])
 
-  useEffect(() => {
-    if (!liveSessionId || !id) {
-      queueMicrotask(() => setTimedRoundLocked(false))
-      return
-    }
-    let cancelled = false
-    const refresh = async () => {
-      try {
-        const [round, session] = await Promise.all([getCurrentLiveSessionRound(liveSessionId), getLiveSession(liveSessionId)])
-        const item = round ? session.session.items.find((candidate) => candidate.id === round.list_item_id) : undefined
-        const endsAt = round?.started_at ? new Date(round.started_at).getTime() + round.duration_seconds * 1000 : 0
-        const allowed = round?.status === 'active' && item?.linked_challenge_id === id && Date.now() < endsAt
-        if (!cancelled) setTimedRoundLocked(!allowed)
-      } catch {
-        if (!cancelled) setTimedRoundLocked(false)
-      }
-    }
-    void refresh()
-    const timer = window.setInterval(() => void refresh(), 1000)
-    return () => { cancelled = true; window.clearInterval(timer) }
-  }, [id, liveSessionId])
-
-  const http = useHTTPExecution(id, liveSessionId, `${user?.id}-${role}`)
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -276,16 +240,6 @@ export function ChallengePage() {
       setError('Desafio não encontrado')
       return
     }
-    if (timedRoundLocked) {
-      setError('Esta rodada não está aberta para submissões')
-      return
-    }
-
-    if (challenge?.language === 'fastapi') {
-      await http.run(sourceCode)
-      return
-    }
-
     try {
       setSubmitting(true)
       setError(null)
@@ -293,11 +247,10 @@ export function ChallengePage() {
       const payload: CreateSubmissionRequest = {
         language,
         source_code: sourceCode,
-        ...(liveSessionId ? { live_session_id: liveSessionId } : {}),
       }
 
       const response = await createSubmission(id, payload)
-      navigate(`/challenges/${id}/submissions/${response.submission_id}${liveSessionId ? `?liveSessionId=${liveSessionId}` : ''}`)
+      navigate(`/challenges/${id}/submissions/${response.submission_id}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha ao enviar a solução')
     } finally {
@@ -315,7 +268,6 @@ export function ChallengePage() {
     if (byLanguage) {
       return visibleTemplate(byLanguage)
     }
-    if (lang === 'fastapi') return challenge?.starter_code ?? ''
     if (lang === 'python' && !challenge?.starter_code_by_language && challenge?.starter_code) {
       return visibleTemplate(challenge.starter_code)
     }
@@ -328,8 +280,7 @@ export function ChallengePage() {
     return <Navigate to="/" replace />
   }
 
-  const isHTTP = challenge?.language === 'fastapi'
-  const busy = loading || submitting || http.pending
+  const busy = loading || submitting
 
   return (
     <main className="page-shell page-shell--workspace">
@@ -345,7 +296,7 @@ export function ChallengePage() {
         <>
         <div className="workspace">
           <section className="workspace__brief">
-            <p className="eyebrow">{isHTTP ? 'Laboratório HTTP' : 'Desafio'}</p>
+            <p className="eyebrow">Desafio</p>
             <h1>{challenge.title}</h1>
 
             <div className="constraints">
@@ -362,7 +313,7 @@ export function ChallengePage() {
             </div>
 
             <div className="muted markdown-content">
-              <ReactMarkdown rehypePlugins={[rehypeHighlight]}>{isHTTP ? httpDescription(challenge.description) : challenge.description}</ReactMarkdown>
+              <ReactMarkdown rehypePlugins={[rehypeHighlight]}>{challenge.description}</ReactMarkdown>
             </div>
 
             {challenge.notes ? (
@@ -378,7 +329,7 @@ export function ChallengePage() {
               </>
             ) : null}
 
-            {isHTTP ? <HTTPExamples samples={challenge.sample_test_cases} /> : challenge.sample_test_cases.length > 0 ? (
+            {challenge.sample_test_cases.length > 0 ? (
               <>
                 <h2 className="section-title">Exemplos</h2>
                 {challenge.sample_test_cases.map((tc, i) => (
@@ -434,15 +385,12 @@ export function ChallengePage() {
 
             <div className="editor-host">
               <CodeEditor
-                language={language === 'fastapi' ? 'python' : language}
+                language={language}
                 value={sourceCode}
                 onChange={(value) => setCodeByLanguage((prev) => ({ ...prev, [language]: value }))}
-                readOnly={busy || timedRoundLocked}
+                readOnly={busy}
               />
             </div>
-
-            {isHTTP ? <HTTPWorkspacePanel key={`${challenge.id}-${user?.id}-${role}`} challenge={challenge} execution={http}
-              onExplore={(requests) => void http.run(sourceCode, requests)} locked={timedRoundLocked} /> : null}
 
             <div className="workspace__insights">
               <button
@@ -607,14 +555,13 @@ export function ChallengePage() {
             </div>
 
             <div className="editor-actions">
-              {timedRoundLocked ? <p className="status-message status-error">A rodada cronometrada está encerrada ou outro desafio está ativo.</p> : null}
               <p className="editor-actions__hint">
-                {isHTTP ? (isTeacher ? 'Execuções do mentor não contam para o progresso do aluno.' : 'Explorar não avalia. Envie sua solução para registrar o progresso.') : challenge.language === 'sql'
+                {challenge.language === 'sql'
                   ? 'Sua query roda em um sandbox isolado contra todos os casos de teste.'
                   : 'Sua solução roda em um sandbox isolado contra todos os casos de teste.'}
               </p>
-              <button type="submit" className="challenge-submit" disabled={busy || timedRoundLocked}>
-                {busy ? 'aguardando Judge...' : isHTTP ? (isTeacher ? 'testar avaliação como mentor' : 'submeter para avaliação') : 'enviar solução'}
+              <button type="submit" className="challenge-submit" disabled={busy}>
+                {busy ? 'aguardando Judge...' : 'enviar solução'}
               </button>
             </div>
           </form>

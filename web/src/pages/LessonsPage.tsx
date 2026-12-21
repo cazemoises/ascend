@@ -2,52 +2,12 @@ import { useEffect, useState } from 'react'
 
 import { lessonNotesURL, lessonVideoURL, listLessons, setLessonVisibility, type Lesson } from '../api'
 import { useAuth } from '../auth/useAuth'
+import { formatSize, groupByMonth, matchesLessonSearch } from '../lib/lessons'
 import './LessonsPage.css'
 
-interface LessonGroup {
-  key: string
-  label: string
-  lessons: Lesson[]
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 const weekdayFormatter = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
 const shortMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
-
-// Lessons arrive newest-first; month buckets keep that order. Most Meet
-// recordings are untitled, so the month is a steadier grouping than the title.
-function groupByMonth(lessons: Lesson[]): LessonGroup[] {
-  const groups: LessonGroup[] = []
-  const byKey = new Map<string, LessonGroup>()
-  for (const lesson of lessons) {
-    const date = new Date(lesson.recorded_at)
-    const key = `${date.getFullYear()}-${date.getMonth()}`
-    let group = byKey.get(key)
-    if (!group) {
-      group = { key, label: capitalize(monthFormatter.format(date)), lessons: [] }
-      byKey.set(key, group)
-      groups.push(group)
-    }
-    group.lessons.push(lesson)
-  }
-  return groups
-}
-
-function formatSize(bytes?: number): string | null {
-  if (!bytes) return null
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1).replace('.', ',')} GB`
-  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`
-}
-
-function matchesLessonSearch(lesson: Lesson, query: string): boolean {
-  const haystack = [lesson.title, lesson.summary ?? '', ...(lesson.topics ?? [])].join(' ').toLowerCase()
-  return haystack.includes(query)
-}
 
 type Panel = 'video' | 'notes' | 'transcript' | null
 
@@ -196,7 +156,7 @@ export function LessonsPage() {
   }
 
   const query = searchQuery.trim().toLowerCase()
-  const filtered = query === '' ? lessons : lessons.filter((l) => matchesLessonSearch(l, query))
+  const filtered = lessons.filter((l) => matchesLessonSearch(l, query))
   const groups = groupByMonth(filtered)
 
   return (

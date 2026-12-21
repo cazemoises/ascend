@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/caze/ascend/pkg/httplab"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -21,13 +20,10 @@ type SubmissionJob struct {
 }
 
 type submissionRecord struct {
-	HTTPRequests  []byte
-	ID            string
-	ChallengeID   string
-	Language      string
-	SourceCode    string
-	UserID        sql.NullString
-	LiveSessionID sql.NullString
+	ID          string
+	ChallengeID string
+	Language    string
+	SourceCode  string
 }
 
 type challengeRecord struct {
@@ -183,41 +179,15 @@ func (w *Worker) processSubmission(ctx context.Context, job SubmissionJob) error
 
 	sourceCode := buildExecutable(submission.SourceCode, challenge.starterCodeFor(submission.Language))
 
-	if submission.Language == "fastapi" {
-		sourceCode = submission.SourceCode
-		if len(submission.HTTPRequests) > 0 {
-			var requests []httplab.Request
-			if err := json.Unmarshal(submission.HTTPRequests, &requests); err != nil {
-				return fmt.Errorf("decode HTTP exploration: %w", err)
-			}
-			testCases = nil
-			for _, request := range requests {
-				raw, _ := json.Marshal(request)
-				testCases = append(testCases, testCaseRecord{Input: string(raw), IsSample: true})
-			}
-		}
-	}
 	res := evaluate(ctx, w.executor, submission.Language, sourceCode, challenge.SQLSchema, testCases, challenge.TimeLimitMs, challenge.MemoryLimitMB)
 
 	if err := w.updateSubmissionResult(ctx, submission.ID, res); err != nil {
 		return fmt.Errorf("update submission %s status: %w", submission.ID, err)
 	}
-	if submission.LiveSessionID.Valid && submission.UserID.Valid && w.redis != nil {
-		var roundID string
-		err := w.db.QueryRowContext(ctx, `SELECT r.id FROM live_session_rounds r JOIN list_items li ON li.id=r.list_item_id WHERE r.session_id=$1 AND r.status='active' AND li.linked_challenge_id=$2`, submission.LiveSessionID.String, submission.ChallengeID).Scan(&roundID)
-		if err == nil {
-			payload, _ := json.Marshal(map[string]any{"session_id": submission.LiveSessionID.String, "type": "submission_update", "data": map[string]string{"round_id": roundID, "user_id": submission.UserID.String, "status": res.status}})
-			if err := w.redis.Publish(ctx, "live_session_events", payload).Err(); err != nil {
-				w.logger.Warn("publish live submission update", "err", err)
-			}
-		}
-	}
-
 	return nil
 }
 
 type evalResult struct {
-	httpResult  bool
 	status      string
 	passedCount int
 	total       int
@@ -246,9 +216,6 @@ type evalResult struct {
 // sqlSchema is the challenge's shared DDL/base data (only meaningful when
 // language is "sql"; ignored otherwise).
 func evaluate(ctx context.Context, executor DockerExecutor, language, sourceCode, sqlSchema string, testCases []testCaseRecord, timeLimitMs, memoryLimitMB int) evalResult {
-	if language == "fastapi" {
-		return evaluateHTTP(ctx, executor, sourceCode, testCases, timeLimitMs, memoryLimitMB)
-	}
 	res := evalResult{status: "accepted", total: len(testCases)}
 
 	for _, testCase := range testCases {
@@ -293,9 +260,6 @@ func evaluate(ctx context.Context, executor DockerExecutor, language, sourceCode
 
 		res.stderr = result.Stderr
 		matches := outputsMatch(language, testCase.OrderMatters, result.Stdout, testCase.ExpectedOutput)
-		if language == "fastapi" {
-			matches = testCase.ExpectedOutput == "" || httplab.Match(result.Stdout, testCase.ExpectedOutput)
-		}
 		if !matches {
 			res.status = "wrong_answer"
 			res.stdout = result.Stdout
@@ -350,10 +314,10 @@ func sortedLines(s string) string {
 
 func (w *Worker) fetchSubmission(ctx context.Context, id string) (submissionRecord, error) {
 	row := w.db.QueryRowContext(ctx,
-		`SELECT id, challenge_id, language, source_code, user_id, live_session_id, http_requests FROM submissions WHERE id = $1`, id)
+		`SELECT id, challenge_id, language, source_code FROM submissions WHERE id = $1`, id)
 
 	var submission submissionRecord
-	if err := row.Scan(&submission.ID, &submission.ChallengeID, &submission.Language, &submission.SourceCode, &submission.UserID, &submission.LiveSessionID, &submission.HTTPRequests); err != nil {
+	if err := row.Scan(&submission.ID, &submission.ChallengeID, &submission.Language, &submission.SourceCode); err != nil {
 		return submissionRecord{}, fmt.Errorf("scan submission %s: %w", id, err)
 	}
 	return submission, nil
@@ -461,12 +425,8 @@ func truncate(s string, max int) string {
 
 func (w *Worker) updateSubmissionResult(ctx context.Context, submissionID string, res evalResult) error {
 	stderrLog := truncate(res.stderr, maxStderrBytes)
-	outputLimit := maxOutputBytes
-	if res.httpResult {
-		outputLimit = maxRunOutput
-	}
-	stdoutLog := truncate(res.stdout, outputLimit)
-	expectedLog := truncate(res.expectedOutput, outputLimit)
+	stdoutLog := truncate(res.stdout, maxOutputBytes)
+	expectedLog := truncate(res.expectedOutput, maxOutputBytes)
 
 	// sql.NullString/NullBool, not NULLIF(x, ''): failedInput can
 	// legitimately BE an empty string for a sample case whose test input is

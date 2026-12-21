@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/caze/ascend/pkg/httplab"
 	"github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 )
@@ -144,18 +143,15 @@ type ChallengeFeedItem struct {
 }
 
 type Submission struct {
-	HTTPDebug        *httplab.Comparison `json:"http_debug,omitempty"`
-	HTTPFeedbackSafe bool                `json:"http_feedback_safe,omitempty"`
-	HTTPExploration  bool                `json:"http_exploration,omitempty"`
-	IsTestRun        bool                `json:"is_test_run"`
-	ID               string              `json:"id"`
-	ChallengeID      string              `json:"challenge_id"`
-	Language         string              `json:"language"`
-	SourceCode       string              `json:"source_code"`
-	Status           string              `json:"status"`
-	ExecTimeMs       *int                `json:"exec_time_ms"`
-	MemoryPeakMb     *int                `json:"memory_peak_mb"`
-	Stderr           *string             `json:"stderr"`
+	IsTestRun    bool    `json:"is_test_run"`
+	ID           string  `json:"id"`
+	ChallengeID  string  `json:"challenge_id"`
+	Language     string  `json:"language"`
+	SourceCode   string  `json:"source_code"`
+	Status       string  `json:"status"`
+	ExecTimeMs   *int    `json:"exec_time_ms"`
+	MemoryPeakMb *int    `json:"memory_peak_mb"`
+	Stderr       *string `json:"stderr"`
 	// Stdout/ExpectedOutput are only populated on a wrong_answer verdict —
 	// the failing case's actual vs. expected output, for the result page's
 	// diff display. NULL for every other verdict, and for submissions
@@ -179,7 +175,6 @@ type Submission struct {
 	MemoryLimitMb int       `json:"memory_limit_mb"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
-	LiveSessionID *string   `json:"live_session_id"`
 }
 
 type CreateSubmissionRequest struct {
@@ -189,10 +184,7 @@ type CreateSubmissionRequest struct {
 	SourceCode  string
 	// IsTestRun is derived server-side from the caller's JWT role — never
 	// trust this from client input.
-	HTTPRequests  json.RawMessage
-	IsTestRun     bool
-	LiveSessionID *string
-	LiveRoomID    *string
+	IsTestRun bool
 }
 
 type Store struct {
@@ -236,8 +228,7 @@ const challengeColumnsAliased = `c.id, c.slug, c.title, c.description, c.difficu
 // solvedExpr is the raw EXISTS(...) boolean expression reporting whether the
 // viewer (positional parameter paramIndex, ” for anonymous) has an
 // accepted, non-test-run submission for the challenge identified by
-// challengeIDExpr (e.g. "c.id", or "li.linked_challenge_id" for a list item
-// linked to a challenge) — the one place this rule is defined, reused by
+// challengeIDExpr (e.g. "c.id") — the one place this rule is defined, reused by
 // every query that needs it instead of a parallel copy. NULLIF(”, ”)::uuid
 // turns an empty viewerID into NULL, which never equals any user_id — so
 // anonymous viewers naturally always get false.
@@ -250,8 +241,7 @@ func solvedExpr(challengeIDExpr string, paramIndex int) string {
 }
 
 // solvedColumn is solvedExpr aliased as "solved", for queries that select it
-// directly as a column (as opposed to embedding it inside a larger
-// expression, like the list-item completion CASE in lists.go).
+// directly as a column.
 func solvedColumn(challengeIDExpr string, paramIndex int) string {
 	return solvedExpr(challengeIDExpr, paramIndex) + " AS solved"
 }
@@ -279,7 +269,6 @@ func (s *Store) ListChallengesForViewer(ctx context.Context, viewerID string, li
 	 FROM challenges c
 	 LEFT JOIN challenge_collections cc ON cc.id = c.collection_id
 	 LEFT JOIN challenge_groups cg ON cg.id = cc.group_id
- WHERE c.language IS DISTINCT FROM 'fastapi'
 	 ORDER BY (cg.id IS NULL) ASC, cg.ordinal ASC,
 	          (c.collection_id IS NULL) ASC, cc.ordinal ASC, c.created_at ASC
 	 LIMIT $1 OFFSET $2`
@@ -552,7 +541,7 @@ func languageAllowed(challengeLanguage sql.NullString, submissionLanguage string
 	if challengeLanguage.Valid {
 		return submissionLanguage == challengeLanguage.String
 	}
-	return submissionLanguage != "sql" && submissionLanguage != "fastapi"
+	return submissionLanguage != "sql"
 }
 
 func (s *Store) CreateSubmission(ctx context.Context, req CreateSubmissionRequest) (Submission, error) {
@@ -577,10 +566,10 @@ func (s *Store) CreateSubmission(ctx context.Context, req CreateSubmissionReques
 
 	var sub Submission
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO submissions (challenge_id, user_id, language, source_code, is_test_run, live_session_id, live_room_id, http_requests)
-		 VALUES ($1, NULLIF($2, '')::uuid, $3, $4, $5, NULLIF($6, '')::uuid, NULLIF($7, '')::uuid, $8)
+		`INSERT INTO submissions (challenge_id, user_id, language, source_code, is_test_run)
+		 VALUES ($1, NULLIF($2, '')::uuid, $3, $4, $5)
 		 RETURNING id, challenge_id, language, source_code, status, created_at, updated_at`,
-		req.ChallengeID, req.UserID, req.Language, req.SourceCode, req.IsTestRun, req.LiveSessionID, req.LiveRoomID, nullableJSON(req.HTTPRequests),
+		req.ChallengeID, req.UserID, req.Language, req.SourceCode, req.IsTestRun,
 	).Scan(&sub.ID, &sub.ChallengeID, &sub.Language, &sub.SourceCode,
 		&sub.Status, &sub.CreatedAt, &sub.UpdatedAt)
 	if err != nil {
@@ -614,7 +603,7 @@ func (s *Store) GetSubmission(ctx context.Context, id string) (Submission, error
 		        s.failed_input, s.failed_is_sample,
 		        s.passed_count, s.total_test_cases,
 		        c.time_limit_ms, c.memory_limit_mb,
-		        s.created_at, s.updated_at, s.live_session_id,s.is_test_run,(s.http_requests IS NOT NULL)
+		        s.created_at, s.updated_at, s.is_test_run
 		 FROM submissions s
 		 JOIN challenges c ON c.id = s.challenge_id
 		 WHERE s.id = $1`, id)
@@ -624,7 +613,7 @@ func (s *Store) GetSubmission(ctx context.Context, id string) (Submission, error
 		&sub.FailedInput, &sub.FailedIsSample,
 		&sub.PassedCount, &sub.TotalTestCases,
 		&sub.TimeLimitMs, &sub.MemoryLimitMb,
-		&sub.CreatedAt, &sub.UpdatedAt, &sub.LiveSessionID, &sub.IsTestRun, &sub.HTTPExploration); err != nil {
+		&sub.CreatedAt, &sub.UpdatedAt, &sub.IsTestRun); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Submission{}, ErrNotFound
 		}
@@ -863,11 +852,4 @@ func (s *Store) ListTestCases(ctx context.Context, challengeID string) ([]TestCa
 		tcs = append(tcs, tc)
 	}
 	return tcs, rows.Err()
-}
-
-func nullableJSON(raw json.RawMessage) any {
-	if len(raw) == 0 {
-		return nil
-	}
-	return string(raw)
 }

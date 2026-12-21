@@ -19,7 +19,6 @@ import (
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
 	appmw "github.com/caze/ascend/api/internal/middleware"
 	"github.com/caze/ascend/api/internal/router"
@@ -177,10 +176,6 @@ func main() {
 	slog.Info("connected to Redis")
 
 	s := store.New(db, rdb)
-	hub := handler.NewLiveHub()
-	go hub.Run(context.Background(), rdb)
-	roomHub := handler.NewRoomHub()
-	go roomHub.Run(context.Background(), rdb)
 
 	devFakeEmail := os.Getenv("DEV_FAKE_EMAIL")
 	if devFakeEmail != "" {
@@ -208,7 +203,7 @@ func main() {
 		slog.Info("lessons disabled: GDRIVE_SA_JSON / GDRIVE_FOLDER_ID not set")
 	}
 
-	r := router.New(s, pa, rl, hub, roomHub, routerOpts...)
+	r := router.New(s, pa, rl, routerOpts...)
 	srv := &http.Server{
 		Addr:    addr,
 		Handler: r,

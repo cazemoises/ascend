@@ -29,7 +29,7 @@ export const DIFFICULTY_LABELS: Record<ChallengeDifficulty, string> = {
   medium: 'Médio',
   hard: 'Difícil',
 }
-export type SubmissionLanguage = 'fastapi' | 'python' | 'go' | 'javascript' | 'sql' | 'java' | 'c' | 'cpp'
+export type SubmissionLanguage = 'python' | 'go' | 'javascript' | 'sql' | 'java' | 'c' | 'cpp'
 // A challenge's language: null keeps today's multi-language behavior (the
 // student picks from every SubmissionLanguage). A non-null value pins the
 // challenge to exactly that one — enforced generically server-side
@@ -114,22 +114,8 @@ export interface SubmissionSummary {
   created_at: string
 }
 
-export interface HTTPDifference {
-  path: string
-  kind: string
-  expected: string | null
-  actual: string | null
-  explanation: string
-}
-export interface HTTPComparison {
-  differences: HTTPDifference[]
-  truncated: boolean
-}
 export interface Submission {
-  http_feedback_safe?: boolean
-  http_debug?: HTTPComparison
-  http_exploration?: boolean
- is_test_run: boolean
+  is_test_run: boolean
   id: string
   challenge_id: string
   language: SubmissionLanguage
@@ -159,10 +145,8 @@ export interface Submission {
 }
 
 export interface CreateSubmissionRequest {
- http_requests?: HTTPRequest[]
   language: SubmissionLanguage
   source_code: string
-  live_session_id?: string
 }
 
 export interface CreateSubmissionResponse {
@@ -511,274 +495,18 @@ export interface StudentStats {
   timeout_count: number
 }
 
-export interface StudentListCompletion {
-  list_title: string
-  item_title: string
-  completed_at: string
-}
-
 export interface StudentOverview {
   student_id: string
   email: string
   weekly_progress: { week_start: string; attempts: number; newly_solved: number }[]
-  assessment_stats: { attempts: number; accepted_attempts: number; items_solved: number; recurring_difficulties: number }
   stats: StudentStats
   challenges: StudentChallengeSummary[]
-  list_completions: StudentListCompletion[]
 }
 
 export function getStudentsOverview() {
   return requestJSON<StudentOverview[]>('/api/v1/teacher/students-overview')
 }
 
-export type ListItemDifficulty = 'easy' | 'medium' | 'hard'
-
-export interface ProblemList {
-  id: string
-  teacher_id: string
-  title: string
-  week_label: string | null
-  week_start: string | null
-  week_end: string | null
-  description: string | null
-  published: boolean
-  created_at: string
-  updated_at: string
-  // Only present on the GET /lists collection response — derived server-side
-  // from week_start/week_end against today, not persisted. Mutually
-  // exclusive: a list is never both.
-  is_current?: boolean
-  is_upcoming?: boolean
-  // Only present on the GET /lists collection response. Count of this
-  // list's items with a linked_challenge_id set. A Live Session can only be
-  // created from a list with at least one such item (the backend rejects
-  // creation otherwise with 422 "problem list needs at least one linked
-  // challenge") — live_session_eligible is that same check (count > 0),
-  // precomputed so the UI doesn't have to duplicate the rule.
-  linked_challenge_count?: number
-  live_session_eligible?: boolean
-}
-
-export interface ListItem {
-  assessment_revision_id: string | null
-  id: string
-  list_id: string
-  ordinal: number
-  title: string
-  difficulty: ListItemDifficulty
-  is_bonus: boolean
-  body: string
-  // Only meaningful for a student viewer; null for a teacher's own view. For
-  // an item with linked_challenge_id set, this is derived automatically from
-  // the student having solved that challenge, not a self-declared checkbox.
-  completed: boolean | null
-  // When set, this item's completion is automatic — resolve the challenge at
-  // /challenges/{linked_challenge_id} instead of self-declaring via
-  // complete/uncomplete (the API rejects those calls for a linked item).
-  linked_challenge_id: string | null
-  challenge_title: string | null
-  challenge_slug: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface ProblemListDetail extends ProblemList {
-  items: ListItem[]
-}
-
-export interface CreateProblemListInput {
-  title: string
-  week_label?: string | null
-  week_start?: string | null
-  week_end?: string | null
-  description?: string | null
-}
-
-export interface UpdateProblemListInput {
-  title: string
-  week_label?: string | null
-  week_start?: string | null
-  week_end?: string | null
-  description?: string | null
-  published: boolean
-}
-
-export function listProblemLists() {
-  return requestJSON<ProblemList[]>('/api/v1/lists')
-}
-
-export function getProblemList(id: string) {
-  return requestJSON<ProblemListDetail>(`/api/v1/lists/${id}`)
-}
-
-export function createProblemList(body: CreateProblemListInput) {
-  return requestJSON<ProblemList>('/api/v1/lists', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-}
-
-export function updateProblemList(id: string, body: UpdateProblemListInput) {
-  return requestJSON<ProblemList>(`/api/v1/lists/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(body),
-  })
-}
-
-export function deleteProblemList(id: string) {
-  return requestJSON<void>(`/api/v1/lists/${id}`, { method: 'DELETE' })
-}
-
-export interface ImportListItemInput {
-  http_lab?: { starter_code: string; time_limit_ms: number; memory_limit_mb: number; test_cases: CreateTestCaseInput[] }
-  title: string
-  difficulty: ListItemDifficulty
-  is_bonus?: boolean
-  body: string
-}
-
-export interface ImportProblemListInput {
-  title: string
-  week_label?: string | null
-  week_start?: string | null
-  week_end?: string | null
-  description?: string | null
-  items: ImportListItemInput[]
-}
-
-export function importProblemList(body: ImportProblemListInput) {
-  return requestJSON<ProblemListDetail>('/api/v1/lists/import', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-}
-
-export interface CreateListItemInput {
-  title: string
-  difficulty: ListItemDifficulty
-  is_bonus: boolean
-  body: string
-  // When set, this item's completion is derived from the student having
-  // solved that challenge instead of a self-declared checkbox.
-  linked_challenge_id?: string | null
-}
-
-export function createListItem(listId: string, body: CreateListItemInput) {
-  return requestJSON<ListItem>(`/api/v1/lists/${listId}/items`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-}
-
-export function updateListItem(itemId: string, body: CreateListItemInput) {
-  return requestJSON<ListItem>(`/api/v1/list-items/${itemId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(body),
-  })
-}
-
-export function deleteListItem(itemId: string) {
-  return requestJSON<void>(`/api/v1/list-items/${itemId}`, { method: 'DELETE' })
-}
-
-export function reorderListItems(listId: string, items: { item_id: string; ordinal: number }[]) {
-  return requestJSON<void>(`/api/v1/lists/${listId}/reorder`, {
-    method: 'PATCH',
-    body: JSON.stringify({ items }),
-  })
-}
-
-export function completeListItem(itemId: string) {
-  return requestJSON<void>(`/api/v1/list-items/${itemId}/complete`, { method: 'POST' })
-}
-
-export function uncompleteListItem(itemId: string) {
-  return requestJSON<void>(`/api/v1/list-items/${itemId}/complete`, { method: 'DELETE' })
-}
-
-export interface LiveSession {
-  id: string; problem_list_id: string; created_by: string; status: 'waiting' | 'active' | 'finished'
-  mode: 'individual' | 'timed_challenge' | 'collaborative'
-  min_participants: number; started_at: string | null; finished_at: string | null; created_at: string
-  title: string; teacher_email: string; participant_count: number; joined: boolean; items: ListItem[]
-}
-export interface LiveParticipant { user_id: string; email: string; joined_at: string }
-export interface LiveSessionDetail { session: LiveSession; participants: LiveParticipant[] }
-export interface LiveCell { challenge_id: string; attempts: number; accepted: boolean }
-export interface LiveStudentProgress { user_id: string; email: string; challenges: Record<string, LiveCell>; attempts: number; accepted: number }
-export interface LiveDashboard { session: LiveSession; participants: LiveParticipant[]; students: LiveStudentProgress[]; challenge_attempts: Record<string, number>; challenge_accepted: Record<string, number> }
-export interface LiveSessionRound {
-  id: string; session_id: string; list_item_id: string; duration_seconds: number
-  started_at: string | null; ended_at: string | null; status: 'pending' | 'active' | 'ended'; sequence: number
-}
-export type LiveRoundSubmissionStatus = 'not_started' | 'submitted_pending' | 'passed' | 'failed'
-export interface LiveRoundStudentStatus { user_id: string; email: string; status: LiveRoundSubmissionStatus }
-export interface LiveRoundLiveStatus { round: LiveSessionRound; students: LiveRoundStudentStatus[] }
-export interface LiveRoomOutcome {
-  list_item_id: string; title: string; status: LiveRoomStatus | null; verdict: string | null
-  passed_count: number | null; total_test_cases: number | null
-}
-export interface LiveSessionResults {
-  session: LiveSession; students: LiveStudentProgress[]; rounds: LiveSessionRound[]
-  rooms: LiveRoomOutcome[]; pending_submissions: number; preparing_results: number
-}
-export function listLiveSessions(status: 'open' | 'finished' = 'open') { return requestJSON<LiveSession[]>(`/api/v1/live-sessions?status=${status}`) }
-export function getLiveSessionResults(id: string) { return requestJSON<LiveSessionResults>(`/api/v1/live-sessions/${id}/results`) }
-export function getLiveSession(id: string) { return requestJSON<LiveSessionDetail>(`/api/v1/live-sessions/${id}`) }
-export function createLiveSession(problem_list_id: string, min_participants: number, mode: LiveSession['mode'] = 'individual') { return requestJSON<LiveSession>('/api/v1/live-sessions', {method:'POST', body:JSON.stringify({problem_list_id,min_participants,mode})}) }
-export function joinLiveSession(id: string) { return requestJSON<LiveSession>(`/api/v1/live-sessions/${id}/join`, {method:'POST'}) }
-export function finishLiveSession(id: string) { return requestJSON<void>(`/api/v1/live-sessions/${id}/finish`, {method:'POST'}) }
-export function getLiveDashboard(id: string) { return requestJSON<LiveDashboard>(`/api/v1/live-sessions/${id}/dashboard`) }
-export function createLiveSessionRounds(id: string) { return requestJSON<LiveSessionRound[]>(`/api/v1/live-sessions/${id}/rounds`, {method:'POST'}) }
-export function startLiveSessionRound(sessionID: string, roundID: string, duration_seconds: number) { return requestJSON<LiveSessionRound>(`/api/v1/live-sessions/${sessionID}/rounds/${roundID}/start`, {method:'POST', body:JSON.stringify({duration_seconds})}) }
-export function endLiveSessionRound(sessionID: string, roundID: string) { return requestJSON<LiveSessionRound>(`/api/v1/live-sessions/${sessionID}/rounds/${roundID}/end`, {method:'POST'}) }
-export function getLiveRoundStatus(sessionID: string, roundID: string) { return requestJSON<LiveRoundLiveStatus>(`/api/v1/live-sessions/${sessionID}/rounds/${roundID}/live-status`) }
-export function getCurrentLiveSessionRound(sessionID: string) { return requestJSON<LiveSessionRound | null>(`/api/v1/live-sessions/${sessionID}/current-round`) }
-
-export type LiveRoomStatus = 'open' | 'frozen'
-export type LiveRoomFrozenReason = 'time_limit' | 'all_done' | 'teacher_forced'
-export interface LiveRoomSummary {
-  list_item_id: string
-  item_title: string
-  challenge_title: string | null
-  room_id: string | null
-  status: LiveRoomStatus | null
-  present_count: number
-  // Only populated for a teacher viewer (GET .../rooms).
-  participants?: LiveParticipant[]
-}
-export interface LiveSessionRoom {
-  id: string
-  session_id: string
-  list_item_id: string
-  status: LiveRoomStatus
-  text_snapshot: string
-  snapshot_updated_at: string | null
-  frozen_at: string | null
-  frozen_reason: LiveRoomFrozenReason | null
-}
-export interface LiveRoomResult { room: LiveSessionRoom; submission: Submission | null }
-export function listLiveRooms(sessionID: string) { return requestJSON<LiveRoomSummary[]>(`/api/v1/live-sessions/${sessionID}/rooms`) }
-export function markLiveRoomDone(sessionID: string, listItemID: string) { return requestJSON<void>(`/api/v1/live-sessions/${sessionID}/rooms/${listItemID}/mark-done`, { method: 'POST' }) }
-export function forceEndLiveRoom(sessionID: string, listItemID: string) { return requestJSON<void>(`/api/v1/live-sessions/${sessionID}/rooms/${listItemID}/force-end`, { method: 'POST' }) }
-export function getLiveRoomResult(sessionID: string, listItemID: string) { return requestJSON<LiveRoomResult>(`/api/v1/live-sessions/${sessionID}/rooms/${listItemID}/result`) }
-export function liveRoomWebsocketURL(sessionID: string, listItemID: string): string {
-  const base = API_BASE_URL ? API_BASE_URL.replace(/^http/, 'ws') : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`
-  return `${base}/api/v1/live-sessions/${sessionID}/rooms/${listItemID}/ws`
-}
-
-export type AssessmentKind = 'multiple_choice' | 'short_answer'
-export interface Assessment {
-  id: string; list_item_id: string; revision: number; kind: AssessmentKind
-  prompt: string; options: string[]; case_sensitive: boolean; created_at: string
-}
-export interface AssessmentInput {
-  kind: AssessmentKind; prompt: string; options: string[]; accepted_answers: string[]; case_sensitive: boolean
-}
-export interface AssessmentAuthoring extends Assessment { accepted_answers: string[] }
-export interface AssessmentAttempt {
-  id: string; exercise: Assessment; answer: string; accepted: boolean; created_at: string
-}
 // Aulas gravadas (Google Drive via API). Vídeo e ata são URLs carregadas
 // direto por <video>/<iframe>: a identidade vem do cookie do Pangolin.
 export interface Lesson {
@@ -807,15 +535,3 @@ export function setLessonVisibility(lessonID: string, visible: boolean | null) {
   })
 }
 export function lessonNotesURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/notes` }
-
-export function getAssessment(itemID: string) { return requestJSON<Assessment>(`/api/v1/list-items/${itemID}/assessment`) }
-export function getAssessmentAuthoring(itemID: string) { return requestJSON<AssessmentAuthoring>(`/api/v1/list-items/${itemID}/assessment/authoring`) }
-export function saveAssessment(itemID: string, input: AssessmentInput) { return requestJSON<AssessmentAuthoring>(`/api/v1/list-items/${itemID}/assessment`, { method: 'POST', body: JSON.stringify(input) }) }
-export function answerAssessment(itemID: string, revisionID: string, answer: string) { return requestJSON<AssessmentAttempt>(`/api/v1/list-items/${itemID}/answers`, { method: 'POST', body: JSON.stringify({ revision_id: revisionID, answer }) }) }
-export function getAssessmentAttempts(itemID: string) { return requestJSON<AssessmentAttempt[]>(`/api/v1/list-items/${itemID}/answers`) }
-
-export interface HTTPRequest { method: string; path: string; json?: unknown }
-export interface HTTPLabInput { starter_code: string; time_limit_ms: number; memory_limit_mb: number; test_cases: CreateTestCaseInput[] }
-export function createHTTPLab(itemId: string, body: HTTPLabInput) {
- return requestJSON<{challenge_id: string}>(`/api/v1/list-items/${itemId}/http-lab`, {method:'POST', body:JSON.stringify(body)})
-}

@@ -9,7 +9,7 @@ import (
 )
 
 // ChallengeCollection groups challenges by a named theme/cycle — order
-// only, no dates (unlike ProblemList's week-based grouping). GroupID
+// only, no dates. GroupID
 // optionally nests it under a ChallengeGroup; nil means it sits at the
 // top level alongside groups (see challenge_groups.go).
 type ChallengeCollection struct {
@@ -51,8 +51,7 @@ type queryRower interface {
 
 // validateCollectionID checks collectionID exists (a nil pointer, meaning
 // "uncategorized", always passes). Challenges have no per-teacher owner in
-// this system, so — like linked_challenge_id on list_items — this only
-// checks existence, not ownership.
+// this system, so this only checks existence, not ownership.
 func validateCollectionID(ctx context.Context, q queryRower, collectionID *string) error {
 	if collectionID == nil {
 		return nil
@@ -130,8 +129,7 @@ func (s *Store) ListChallengeCollections(ctx context.Context, teacherID string) 
 
 // UpdateChallengeCollection and DeleteChallengeCollection are
 // ownership-scoped in the query itself (WHERE ... AND teacher_id =
-// $teacherID), same pattern as UpdateProblemList/DeleteProblemList: a
-// non-owner's request matches zero rows and gets ErrNotFound.
+// $teacherID): a non-owner's request matches zero rows and gets ErrNotFound.
 func (s *Store) UpdateChallengeCollection(ctx context.Context, id, teacherID string, req UpdateChallengeCollectionRequest) (ChallengeCollection, error) {
 	if err := validateGroupID(ctx, s.db, req.GroupID, teacherID); err != nil {
 		return ChallengeCollection{}, err
@@ -161,9 +159,8 @@ type CollectionReorderItem struct {
 
 // ReorderChallengeCollections applies a batch of ordinal updates atomically:
 // any item that doesn't exist or isn't owned by teacherID rolls back the
-// whole batch instead of leaving it half-reordered. Unlike
-// ReorderListItems, there's no separate parent entity to check ownership
-// of first — collections carry teacher_id directly — so each row's own
+// whole batch instead of leaving it half-reordered. Collections carry
+// teacher_id directly, so each row's own
 // UPDATE ... WHERE id = $1 AND teacher_id = $2 does the ownership check.
 func (s *Store) ReorderChallengeCollections(ctx context.Context, teacherID string, items []CollectionReorderItem) error {
 	tx, err := s.db.BeginTx(ctx, nil)

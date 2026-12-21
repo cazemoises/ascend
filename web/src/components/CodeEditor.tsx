@@ -2,8 +2,8 @@ import Editor from '@monaco-editor/react'
 import { registerAscendSnippets } from '../lib/monacoSnippets'
 import { defineAscendMonacoTheme } from '../lib/monacoTheme'
 
-// One configuration for every challenge, including HTTP labs. Monaco owns
-// editing, search, undo/redo and completion keyboard shortcuts in both modes.
+// One configuration for every challenge. Monaco owns editing, search,
+// undo/redo and completion keyboard shortcuts.
 export function CodeEditor({ language, value, onChange, readOnly }: {
   language: string; value: string; onChange: (value: string) => void; readOnly: boolean
 }) {

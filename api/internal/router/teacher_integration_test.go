@@ -61,7 +61,7 @@ func TestPedagogicalDashboardIdentityAndResolution(t *testing.T) {
 		t.Fatal(err)
 	}
 	// This is the production router, including trusted-proxy identity and ViewAs.
-	r := router.New(s, appmw.NewPangolinAuth(s, ""), nil, nil, nil)
+	r := router.New(s, appmw.NewPangolinAuth(s, ""), nil)
 	get := func(email, viewAs string, want int) []store.StudentOverview {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/teacher/students-overview", nil)

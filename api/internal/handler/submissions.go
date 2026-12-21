@@ -14,11 +14,9 @@ import (
 
 	"github.com/caze/ascend/api/internal/auth"
 	"github.com/caze/ascend/api/internal/store"
-	"github.com/caze/ascend/pkg/httplab"
 )
 
 var validLanguages = map[string]bool{
-	"fastapi":    true,
 	"go":         true,
 	"python":     true,
 	"javascript": true,
@@ -29,10 +27,8 @@ var validLanguages = map[string]bool{
 }
 
 type createSubmissionBody struct {
-	HTTPRequests  []httplab.Request `json:"http_requests"`
-	Language      string            `json:"language"`
-	SourceCode    string            `json:"source_code"`
-	LiveSessionID *string           `json:"live_session_id"`
+	Language   string `json:"language"`
+	SourceCode string `json:"source_code"`
 }
 
 // CreateSubmission is registered by the router behind JWT auth, unlike the
@@ -66,32 +62,7 @@ func (h *ChallengesHandler) CreateSubmission(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	var requests json.RawMessage
-	if body.HTTPRequests != nil {
-		if body.Language != "fastapi" || len(body.HTTPRequests) < 1 || len(body.HTTPRequests) > 10 || body.LiveSessionID != nil {
-			writeError(w, 422, "exploration requires 1–10 HTTP requests and no live session")
-			return
-		}
-		for _, req := range body.HTTPRequests {
-			raw, _ := json.Marshal(req)
-			if _, err := httplab.ParseRequest(string(raw)); err != nil {
-				writeError(w, 422, err.Error())
-				return
-			}
-		}
-		requests, _ = json.Marshal(body.HTTPRequests)
-	}
 	challengeID := chi.URLParam(r, "id")
-	if body.Language == "fastapi" && body.LiveSessionID != nil {
-		writeError(w, 422, "HTTP labs are not supported in live sessions")
-		return
-	}
-	if body.LiveSessionID != nil && *body.LiveSessionID != "" {
-		if err := h.store.ValidateLiveSubmission(r.Context(), *body.LiveSessionID, claims.UserID, challengeID); err != nil {
-			writeError(w, http.StatusUnprocessableEntity, "live session is not active or does not include this challenge")
-			return
-		}
-	}
 	sub, err := h.store.CreateSubmission(r.Context(), store.CreateSubmissionRequest{
 		ChallengeID: challengeID,
 		UserID:      claims.UserID,
@@ -100,9 +71,7 @@ func (h *ChallengesHandler) CreateSubmission(w http.ResponseWriter, r *http.Requ
 		// Derived server-side from the verified JWT role — never trust this
 		// from the request body, since a teacher testing their own challenge
 		// shouldn't contaminate student-facing aggregate stats.
-		IsTestRun:     claims.RealRole == "teacher" || requests != nil,
-		HTTPRequests:  requests,
-		LiveSessionID: body.LiveSessionID,
+		IsTestRun: claims.RealRole == "teacher",
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -116,14 +85,6 @@ func (h *ChallengesHandler) CreateSubmission(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
-	if body.LiveSessionID != nil && *body.LiveSessionID != "" {
-		if err := h.store.PublishLiveSubmissionUpdate(r.Context(), *body.LiveSessionID, claims.UserID, challengeID, "submitted_pending"); err != nil {
-			// The submission is durable and queued; a transient live UI event must
-			// never turn that accepted submission into an HTTP failure.
-			// The dashboard's polling fallback will still observe it.
-		}
-	}
-
 	writeJSON(w, http.StatusAccepted, map[string]string{"submission_id": sub.ID})
 }
 
@@ -225,12 +186,5 @@ func (h *ChallengesHandler) GetSubmission(w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
-	if sub.Language == "fastapi" {
-		if err := h.store.PrepareHTTPFeedback(r.Context(), &sub); err != nil {
-			writeError(w, 500, "could not prepare HTTP feedback")
-			return
-		}
-	}
-
 	writeJSON(w, http.StatusOK, sub)
 }

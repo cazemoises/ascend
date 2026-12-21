@@ -29,6 +29,18 @@ func openTestDB(t *testing.T) *sql.DB {
 	return db
 }
 
+// createTestUser inserts a real user row for tests that need FK-valid
+// teacher/student ids, and deletes it when the test ends.
+func createTestUser(t *testing.T, s *store.Store, db *sql.DB, ctx context.Context, email string) store.User {
+	t.Helper()
+	u, err := s.CreateUser(ctx, email, "unused-hash")
+	if err != nil {
+		t.Fatalf("CreateUser(%s): %v", email, err)
+	}
+	t.Cleanup(func() { db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, u.ID) })
+	return u
+}
+
 func TestCreateAndGetChallenge(t *testing.T) {
 	db := openTestDB(t)
 	s := store.New(db, nil)

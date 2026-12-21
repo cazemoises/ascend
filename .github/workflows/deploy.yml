@@ -18,11 +18,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build sandbox images (sqlite, cpp, fastapi)
+      - name: Build sandbox images (sqlite, cpp)
         # build-only profile services aren't started by `up`, but the judge
         # launches them as sibling containers via docker.sock - must be
         # tagged before judge can use them.
-        run: docker compose build sqlite cpp fastapi
+        run: docker compose build sqlite cpp
 
       - name: Bring the stack up
         run: docker compose up -d --build postgres redis api judge web
@@ -54,7 +54,7 @@ jobs:
       - name: Smoke mounted Ascend routes
         run: |
           curl -fsS http://localhost:8000/ascend/ >/dev/null
-          curl -fsS http://localhost:8000/ascend/sessoes >/dev/null
+          curl -fsS http://localhost:8000/ascend/aulas >/dev/null
           status="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/ascend/api/v1/auth/me)"
           test "$status" = "401"
           status="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/ascend/api/v1/lessons)"
@@ -72,17 +72,6 @@ jobs:
           echo "::error::judge did not stay up"
           docker compose logs judge
           exit 1
-
-      - name: Smoke collaborative Yjs convergence on deployed stack
-        # Disposable users/list/session are created and cleaned by the test.
-        # Exercises the deployed API through nginx's actual /ascend/ mount.
-        run: |
-          docker build -f docker/live-room-tests.Dockerfile -t ascend-live-room-tests .
-          docker run --rm --network ascend_default \
-            -e DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable" \
-            -e REDIS_URL=redis://redis:6379 \
-            -e LIVE_ROOM_DEPLOYED_URL=http://web/ascend/api/v1 \
-            ascend-live-room-tests
 
       - name: Prune old images
         # Avoid unbounded disk growth from repeated --build deploys on a
