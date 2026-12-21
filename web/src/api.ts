@@ -535,3 +535,40 @@ export function setLessonVisibility(lessonID: string, visible: boolean | null) {
   })
 }
 export function lessonNotesURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/notes` }
+
+// Design de domínio (DDD/POO): casos abertos em quatro etapas.
+export interface DesignProgress { marked: boolean; model_status: 'none' | 'draft' | 'submitted'; solved: boolean; reviews_given: number }
+export interface DesignCaseSummary { slug: string; title: string; summary: string; challenge_id: string | null; progress: DesignProgress }
+export interface MarkFeedback { key: string; chosen: string; accept: string[]; correct: boolean; why: string }
+export interface MarkResult { correct: number; total: number; items: MarkFeedback[] }
+export interface DesignCaseDetail {
+  slug: string
+  title: string
+  summary: string
+  context: string
+  concepts: { key: string }[]
+  kinds: string[]
+  rules: { key: string; text: string }[]
+  challenge_id: string | null
+  marks: Record<string, string>
+  feedback: MarkResult | null
+}
+export interface DesignReview { id: string; reviewer_email: string; body: string; created_at: string }
+export interface StoredDesignModel { id: string; author_email: string; model: unknown; submitted_at: string | null; updated_at: string; reviews: DesignReview[] }
+export interface CheckItem { key: string; title: string; ok: boolean; detail: string }
+export interface DesignModelResponse { model: StoredDesignModel | null; checklist: CheckItem[] }
+
+const designPath = (slug: string) => `/api/v1/design/cases/${encodeURIComponent(slug)}`
+export function listDesignCases() { return requestJSON<DesignCaseSummary[]>('/api/v1/design/cases') }
+export function getDesignCase(slug: string) { return requestJSON<DesignCaseDetail>(designPath(slug)) }
+export function saveDesignMarks(slug: string, marks: Record<string, string>) {
+  return requestJSON<MarkResult>(`${designPath(slug)}/marks`, { method: 'PUT', body: JSON.stringify({ marks }) })
+}
+export function getDesignModel(slug: string) { return requestJSON<DesignModelResponse>(`${designPath(slug)}/model`) }
+export function saveDesignModel(slug: string, model: unknown, submit: boolean) {
+  return requestJSON<DesignModelResponse>(`${designPath(slug)}/model`, { method: 'PUT', body: JSON.stringify({ model, submit }) })
+}
+export function listDesignPeers(slug: string) { return requestJSON<StoredDesignModel[]>(`${designPath(slug)}/peers`) }
+export function reviewDesignModel(modelID: string, body: string) {
+  return requestJSON<DesignReview>(`/api/v1/design/models/${encodeURIComponent(modelID)}/reviews`, { method: 'POST', body: JSON.stringify({ body }) })
+}

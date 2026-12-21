@@ -4,7 +4,7 @@ Plataforma da mentoria de programação: desafios com avaliação automatizada e
 
 ## Como o sistema se organiza
 
-- [API em Go](api/) atende desafios, submissões, progresso dos alunos e aulas gravadas (Google Drive).
+- [API em Go](api/) atende desafios, submissões, progresso dos alunos, a jornada de design de domínio e as aulas gravadas (Google Drive).
 - [Judge](judge/) executa avaliações de código.
 - [Interface web](web/) reúne a experiência dos participantes.
 - [Migrações](migrations/) versionam o schema PostgreSQL.
@@ -22,6 +22,7 @@ A API é exposta em `http://localhost:9001`. O [Makefile](Makefile) documenta os
 
 ## Para explorar
 
+- [Jornada de design de domínio](api/internal/design/): casos abertos de DDD/POO em quatro etapas (ler e classificar, modelar, provar as regras em código, revisar colegas). Os casos e seus desafios são semeados pela migration `000033`.
 - [Testes de integração da API](api/internal/handler/)
 
 ## Referência técnica

@@ -1,0 +1,44 @@
+[
+ {
+  "name": "montar um pedido",
+  "sample": true,
+  "input": "produto BRI Brigadeiro 350\nproduto PAO Pao 120\npedido 1\nadicionar 1 BRI 2\nadicionar 1 PAO 3\nitens 1\ntotal 1",
+  "expected": "ok\nok\nok\nok\nok\nBRIx2,PAOx3\n1060"
+ },
+ {
+  "name": "mesmo produto soma a quantidade",
+  "sample": true,
+  "input": "produto BRI Brigadeiro 350\npedido 1\nadicionar 1 BRI 2\nadicionar 1 BRI 1\nitens 1\ntotal 1",
+  "expected": "ok\nok\nok\nok\nBRIx3\n1050"
+ },
+ {
+  "name": "quantidade mínima é 1",
+  "sample": false,
+  "input": "produto BRI Brigadeiro 350\npedido 1\nadicionar 1 BRI 0\nadicionar 1 BRI -2\nitens 1",
+  "expected": "ok\nok\nerro: ValueError\nerro: ValueError\n-"
+ },
+ {
+  "name": "pedido vazio não fecha",
+  "sample": false,
+  "input": "produto BRI Brigadeiro 350\npedido 1\nfechar 1\nadicionar 1 BRI 1\nremover 1 BRI\nfechar 1\nitens 1",
+  "expected": "ok\nok\nerro: PedidoVazio\nok\nok\nerro: PedidoVazio\n-"
+ },
+ {
+  "name": "pedido fechado não muda",
+  "sample": false,
+  "input": "produto BRI Brigadeiro 350\nproduto PAO Pao 120\npedido 1\nadicionar 1 BRI 1\nfechar 1\nadicionar 1 PAO 1\nremover 1 BRI\nfechar 1\nitens 1\ntotal 1",
+  "expected": "ok\nok\nok\nok\nok\nerro: PedidoFechado\nerro: PedidoFechado\nerro: PedidoFechado\nBRIx1\n350"
+ },
+ {
+  "name": "itens não vazam para fora do pedido",
+  "sample": false,
+  "input": "produto BRI Brigadeiro 350\npedido 1\nadicionar 1 BRI 1\nvazar_itens 1\nitens 1",
+  "expected": "ok\nok\nok\nerro: AttributeError\nBRIx1"
+ },
+ {
+  "name": "preço é objeto de valor",
+  "sample": false,
+  "input": "precos_iguais 350 350\nprecos_iguais 350 351\nsomar_precos 350 120\nmudar_preco 350 1\nproduto NEG Negativo -1\nprecos_iguais 0 0",
+  "expected": "True\nFalse\n470\nerro: AttributeError\nerro: ValueError\nTrue"
+ }
+]

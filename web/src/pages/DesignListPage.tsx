@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { listDesignCases, type DesignCaseSummary } from '../api'
+import { STEP_LABELS, stepsDone, type StepKey } from '../lib/design'
+import '../components/design/design.css'
+
+export function DesignListPage() {
+  const [cases, setCases] = useState<DesignCaseSummary[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    listDesignCases()
+      .then((data) => active && setCases(data))
+      .catch((err) => active && setError(err instanceof Error ? err.message : 'Falha ao carregar os casos'))
+      .finally(() => active && setLoading(false))
+    return () => {
+      active = false
+    }
+  }, [])
+
+  return (
+    <main className="page-shell design-page">
+      <header className="design-header">
+        <h1>Design de domínio</h1>
+        <p className="design-header__intro">
+          Casos de negócio sem resposta única. Você lê a história, desenha as classes, prova as regras em código e
+          comenta o modelo de um colega.
+        </p>
+      </header>
+
+      {loading ? <p className="design-muted">Carregando casos…</p> : null}
+      {error ? <p className="design-error">{error}</p> : null}
+
+      <ol className="case-list">
+        {cases.map((c) => {
+          const done = stepsDone(c.progress)
+          const count = Object.values(done).filter(Boolean).length
+          return (
+            <li key={c.slug} className="case-row">
+              <div className="case-row__body">
+                <h2>
+                  <Link to={`/design/${c.slug}`}>{c.title}</Link>
+                </h2>
+                <p>{c.summary}</p>
+              </div>
+              <ol className="case-row__steps" aria-label={`${count} de 4 etapas concluídas`}>
+                {(Object.keys(STEP_LABELS) as StepKey[]).map((step) => (
+                  <li key={step} className={done[step] ? 'is-done' : ''} title={STEP_LABELS[step]}>
+                    <span className="sr-only">
+                      {STEP_LABELS[step]}: {done[step] ? 'feito' : 'pendente'}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <Link className="design-btn" to={`/design/${c.slug}`}>
+                {count === 0 ? 'Começar' : count === 4 ? 'Rever' : 'Continuar'}
+              </Link>
+            </li>
+          )
+        })}
+      </ol>
+    </main>
+  )
+}

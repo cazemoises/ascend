@@ -119,6 +119,20 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 			r.With(teacherOnly).Put("/{id}/visibility", lsh.SetVisibility)
 		})
 
+		// Design journey: open-ended DDD/POO cases (classify concepts, model,
+		// prove the rules in code, review a colleague's model).
+		dh := handler.NewDesignHandler(s)
+		r.Route("/design", func(r chi.Router) {
+			r.Use(auth.RequireAuthenticated)
+			r.Get("/cases", dh.List)
+			r.Get("/cases/{slug}", dh.Get)
+			r.Put("/cases/{slug}/marks", dh.SaveMarks)
+			r.Get("/cases/{slug}/model", dh.GetModel)
+			r.Put("/cases/{slug}/model", dh.SaveModel)
+			r.Get("/cases/{slug}/peers", dh.Peers)
+			r.Post("/models/{id}/reviews", dh.Review)
+		})
+
 		th := handler.NewTeacherHandler(s)
 		r.With(auth.RequireAuthenticated, teacherOnly).Get("/teacher/students-overview", th.StudentsOverview)
 	})

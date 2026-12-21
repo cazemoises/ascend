@@ -57,7 +57,7 @@ jobs:
         run: |
           go run ./cmd/migrate up
           for package in ./api/internal/store ./api/internal/handler ./api/internal/router ./api/internal/middleware; do
-            timeout -k 2s 58s go test -race -timeout 45s -tags integration "$package" -run 'TestPangolinAuth_|TestTeacherStudentsOverview|TestStudentsOverview|TestPedagogicalDashboard'
+            timeout -k 2s 58s go test -race -timeout 45s -tags integration "$package" -run 'TestPangolinAuth_|TestTeacherStudentsOverview|TestStudentsOverview|TestPedagogicalDashboard|TestDesignJourney'
           done
       - name: Frontend tests, lint and build
         working-directory: web

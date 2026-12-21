@@ -1,0 +1,11 @@
+BEGIN;
+DROP TABLE IF EXISTS design_reviews;
+DROP TABLE IF EXISTS design_models;
+DROP TABLE IF EXISTS design_marks;
+DROP TABLE IF EXISTS design_cases;
+DELETE FROM submissions WHERE challenge_id IN (SELECT id FROM challenges WHERE slug IN ('design-conta-bancaria', 'design-pedido-confeitaria'));
+DELETE FROM test_cases  WHERE challenge_id IN (SELECT id FROM challenges WHERE slug IN ('design-conta-bancaria', 'design-pedido-confeitaria'));
+DELETE FROM challenges  WHERE slug IN ('design-conta-bancaria', 'design-pedido-confeitaria');
+DELETE FROM challenge_collections WHERE group_id IN (SELECT id FROM challenge_groups WHERE title = 'Design de domínio');
+DELETE FROM challenge_groups WHERE title = 'Design de domínio';
+COMMIT;

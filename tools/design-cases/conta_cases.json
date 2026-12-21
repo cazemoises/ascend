@@ -1,0 +1,56 @@
+[
+ {
+  "name": "movimentações básicas",
+  "sample": true,
+  "input": "nova A 001 Ana\ndepositar A 1000\nsacar A 300\nsaldo A",
+  "expected": "ok\nok\nok\n700"
+ },
+ {
+  "name": "valor precisa ser positivo",
+  "sample": true,
+  "input": "nova A 001 Ana\ndepositar A 0\ndepositar A -50\ndepositar A 200\nsacar A -10\nsaldo A",
+  "expected": "ok\nerro: ValueError\nerro: ValueError\nok\nerro: ValueError\n200"
+ },
+ {
+  "name": "saldo nunca fica negativo",
+  "sample": false,
+  "input": "nova A 001 Ana\ndepositar A 500\nsacar A 501\nsaldo A\nsacar A 500\nsaldo A\nsacar A 1\nsaldo A",
+  "expected": "ok\nok\nerro: SaldoInsuficiente\n500\nok\n0\nerro: SaldoInsuficiente\n0"
+ },
+ {
+  "name": "saldo protegido",
+  "sample": false,
+  "input": "nova A 001 Ana\ndepositar A 100\nforcar_saldo A 999999\nsaldo A",
+  "expected": "ok\nok\nerro: AttributeError\n100"
+ },
+ {
+  "name": "número nunca muda",
+  "sample": false,
+  "input": "nova A 001 Ana\ntrocar_numero A 999\nnumero A",
+  "expected": "ok\nerro: AttributeError\n001"
+ },
+ {
+  "name": "conta bloqueada não movimenta",
+  "sample": false,
+  "input": "nova A 001 Ana\ndepositar A 1000\nbloquear A\ndepositar A 10\nsacar A 10\nsaldo A",
+  "expected": "ok\nok\nok\nerro: ContaBloqueada\nerro: ContaBloqueada\n1000"
+ },
+ {
+  "name": "transferência conserva o dinheiro",
+  "sample": false,
+  "input": "nova A 001 Ana\nnova B 002 Beto\ndepositar A 1000\ntransferir A B 400\nsaldo A\nsaldo B\ntotal",
+  "expected": "ok\nok\nok\nok\n600\n400\n1000"
+ },
+ {
+  "name": "transferência sem saldo não mexe em nada",
+  "sample": false,
+  "input": "nova A 001 Ana\nnova B 002 Beto\ndepositar A 100\ntransferir A B 150\nsaldo A\nsaldo B\ntotal",
+  "expected": "ok\nok\nok\nerro: SaldoInsuficiente\n100\n0\n100"
+ },
+ {
+  "name": "transferência para conta bloqueada não debita a origem",
+  "sample": false,
+  "input": "nova A 001 Ana\nnova B 002 Beto\ndepositar A 1000\nbloquear B\ntransferir A B 300\nsaldo A\nsaldo B\ntotal",
+  "expected": "ok\nok\nok\nok\nerro: ContaBloqueada\n1000\n0\n1000"
+ }
+]
