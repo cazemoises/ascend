@@ -227,6 +227,9 @@ func parseMeetingFolder(name string) (time.Time, bool) {
 func folderLesson(files []File, start time.Time) (Lesson, bool) {
 	l := Lesson{RecordedAt: start}
 	for _, f := range files {
+		if isChatLog(f.Name) {
+			continue
+		}
 		switch {
 		case isVideo(f):
 			// Several recordings in one meeting: keep the longest.
@@ -339,7 +342,14 @@ func meetingTitle(name string) string {
 
 func isTranscript(name string) bool {
 	n := strings.ToLower(name)
-	return strings.Contains(n, "transcri")
+	return strings.Contains(n, "transcri") && !isChatLog(name)
+}
+
+// isChatLog spots Meet's chat export ("... - Transcrição do chat"), which is
+// not the meeting transcript and is never shown.
+func isChatLog(name string) bool {
+	n := strings.ToLower(name)
+	return strings.Contains(n, "transcrição do chat") || strings.Contains(n, "chat transcript")
 }
 
 // groupLessons turns a flat folder listing into lessons: each recording is a
@@ -352,6 +362,8 @@ func groupLessons(files []File) []Lesson {
 	var videos, docs []File
 	for _, f := range files {
 		switch {
+		case isChatLog(f.Name):
+			continue
 		case isVideo(f):
 			videos = append(videos, f)
 		case f.MimeType == googleDocMime:

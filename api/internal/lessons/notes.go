@@ -3,6 +3,7 @@ package lessons
 import (
 	"context"
 	"io"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -21,7 +22,15 @@ var (
 		"próximas etapas": true, "próximas etapas sugeridas": true,
 		"next steps": true, "suggested next steps": true,
 		"detalhes": true, "details": true,
+		"decisões": true, "decisions": true,
 	}
+	// Gemini writes a stub instead of a summary when it couldn't follow the
+	// meeting (silence, unsupported language); such notes carry nothing.
+	noSummaryMarkers = []string{
+		"não foi gerado", "central de ajuda", "wasn't generated", "was not generated",
+		"wasn't produced", "help center",
+	}
+	timestampLine = regexp.MustCompile(`^\d{1,2}:\d{2}(:\d{2})?$|\d{4}$`)
 )
 
 // maxTopics bounds what a card shows; Gemini usually writes three or four.
@@ -56,7 +65,14 @@ func parseNotes(text string) notesSummary {
 		return notesSummary{}
 	}
 
-	out := notesSummary{Summary: lines[start]}
+	summary := lines[start]
+	lower := strings.ToLower(summary)
+	for _, m := range noSummaryMarkers {
+		if strings.Contains(lower, m) {
+			return notesSummary{}
+		}
+	}
+	out := notesSummary{Summary: summary}
 	// Topics come as heading/paragraph pairs: a short line without final
 	// punctuation, followed by its paragraph.
 	for i := start + 1; i+1 < len(lines) && len(out.Topics) < maxTopics; i++ {
@@ -72,8 +88,13 @@ func parseNotes(text string) notesSummary {
 	return out
 }
 
+// isHeading accepts short multi-word lines that aren't sentences, and
+// rejects transcript noise: timestamps, dates, "Name: speech" lines.
 func isHeading(l string) bool {
-	if len([]rune(l)) > 90 {
+	if len([]rune(l)) > 90 || len(strings.Fields(l)) < 2 {
+		return false
+	}
+	if strings.Contains(l, ": ") || strings.HasPrefix(l, "[") || timestampLine.MatchString(l) {
 		return false
 	}
 	last := l[len(l)-1]

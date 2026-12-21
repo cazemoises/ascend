@@ -232,7 +232,7 @@ func meetFolderSource() *fakeSource {
 			"f-fri": {
 				{ID: "v-fri", Name: "vbr-vqki-nuw (2026-12-04 20:01 GMT-3)", MimeType: videoMime, Size: 450, CreatedTime: ts("2026-12-05T03:00:00Z")},
 				{ID: "n-fri", Name: "Reunião iniciada às 2026/12/04 20:01 GMT-03:00 - Anotações do Gemini", MimeType: docMime, CreatedTime: ts("2026-12-05T03:10:00Z")},
-				{ID: "c-fri", Name: "vbr-vqki-nuw (2026-12-04 20:01 GMT-3) - Transcrição do chat", MimeType: "text/plain"},
+				{ID: "c-fri", Name: "vbr-vqki-nuw (2026-12-04 20:01 GMT-3) - Transcrição do chat", MimeType: "application/vnd.google-apps.document"},
 			},
 			"f-fri-lunch": {
 				{ID: "v-lunch", Name: "geu-jujt-bnv (2026-10-02 13:55 GMT-3)", MimeType: videoMime, CreatedTime: ts("2026-10-02T18:00:00Z")},

@@ -44,6 +44,26 @@ func TestParseNotes(t *testing.T) {
 			want: notesSummary{Summary: "The session covered SQL indexes.", Topics: []string{"B-tree Indexes"}},
 		},
 		{
+			name: "gemini could not summarize the meeting",
+			in: "Reunião iniciada às 2026/07/20 16:45 GMT-03:00 - Anotações do Gemini\n\nResumo\n\n" +
+				"O resumo desta reunião não foi gerado porque não havia conversas suficientes em um idioma aceito.\n\n" +
+				"Acesse a Central de Ajuda para ver informações de solução de problemas\n" +
+				"jul. 20, 2026\n00:03:39\nAndré Luís Lessa Junior: Eu eu não\n",
+			want: notesSummary{},
+		},
+		{
+			name: "newer layout with decisions section and noise lines",
+			in: "Resumo\n\nA reunião analisou código e segurança de banco.\n\n" +
+				"Configuração de Câmeras e Código\nAnalisou-se o código.\n\n" +
+				"00:12:01\nCazé: vamos lá\n\n" +
+				"Operações de Banco de Dados\nDiscutiu-se SQL.\n\n" +
+				"Decisões\n\nAlinhada\nUsar Postgres.\n",
+			want: notesSummary{
+				Summary: "A reunião analisou código e segurança de banco.",
+				Topics:  []string{"Configuração de Câmeras e Código", "Operações de Banco de Dados"},
+			},
+		},
+		{
 			name: "not a gemini doc",
 			in:   "Lista de presença\nAna\nBruno\n",
 			want: notesSummary{},

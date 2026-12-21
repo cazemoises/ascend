@@ -9,7 +9,14 @@ interface LessonGroup {
   lessons: Lesson[]
 }
 
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
+const weekdayFormatter = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
+const shortMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
+const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 // Lessons arrive newest-first; month buckets keep that order. Most Meet
 // recordings are untitled, so the month is a steadier grouping than the title.
@@ -21,7 +28,7 @@ function groupByMonth(lessons: Lesson[]): LessonGroup[] {
     const key = `${date.getFullYear()}-${date.getMonth()}`
     let group = byKey.get(key)
     if (!group) {
-      group = { key, label: monthFormatter.format(date), lessons: [] }
+      group = { key, label: capitalize(monthFormatter.format(date)), lessons: [] }
       byKey.set(key, group)
       groups.push(group)
     }
@@ -30,19 +37,10 @@ function groupByMonth(lessons: Lesson[]): LessonGroup[] {
   return groups
 }
 
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
-  weekday: 'short',
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
 function formatSize(bytes?: number): string | null {
   if (!bytes) return null
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
-  return `${Math.round(bytes / 1024 ** 2)} MB`
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1).replace('.', ',')} GB`
+  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`
 }
 
 function matchesLessonSearch(lesson: Lesson, query: string): boolean {
@@ -52,55 +50,69 @@ function matchesLessonSearch(lesson: Lesson, query: string): boolean {
 
 type Panel = 'video' | 'notes' | 'transcript' | null
 
-function LessonCard({ lesson }: { lesson: Lesson }) {
+function LessonItem({ lesson }: { lesson: Lesson }) {
   const [panel, setPanel] = useState<Panel>(null)
+  const date = new Date(lesson.recorded_at)
   const size = formatSize(lesson.size_bytes)
+  // The title is usually the first topic already; list only the others.
+  const otherTopics = (lesson.topics ?? []).filter((topic) => topic !== lesson.title)
 
   function toggle(next: Exclude<Panel, null>) {
     setPanel((current) => (current === next ? null : next))
   }
 
   return (
-    <article className="challenge-row lesson-card">
-      <div className="lesson-card__header">
-        <div className="challenge-row__body">
-          <h2>
+    <article className={lesson.in_schedule ? 'lesson' : 'lesson lesson--hidden'}>
+      <div className="lesson__row">
+        <time className="lesson__date" dateTime={lesson.recorded_at}>
+          <span className="lesson__day">{String(date.getDate()).padStart(2, '0')}</span>
+          <span className="lesson__month">{shortMonthFormatter.format(date).replace('.', '')}</span>
+          <span className="lesson__weekday">{weekdayFormatter.format(date).replace('.', '')}</span>
+          <span className="lesson__weekday">{timeFormatter.format(date)}</span>
+        </time>
+
+        <div className="lesson__body">
+          <h2 className="lesson__title">
             {lesson.title}
             {!lesson.in_schedule ? (
-              <span className="verdict test-run-tag" title="Fora do horário da mentoria: alunos não veem este encontro">
-                SÓ PROFESSOR
+              <span className="lesson__badge" title="Fora do horário da mentoria: alunos não veem este encontro">
+                só professor
               </span>
             ) : null}
           </h2>
-          {lesson.summary ? <p className="muted lesson-card__summary">{lesson.summary}</p> : null}
-          {lesson.topics && lesson.topics.length > 1 ? (
-            <ul className="lesson-card__topics">
-              {lesson.topics.map((topic) => (
-                <li key={topic}>{topic}</li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="challenge-row__meta">
-            <span className="muted lesson-card__date">{dateFormatter.format(new Date(lesson.recorded_at))}</span>
-            {lesson.video_id ? <span className="muted">gravação{size ? ` · ${size}` : ''}</span> : null}
-            {lesson.notes_id ? <span className="muted">ata do Gemini</span> : null}
-            {lesson.transcript_id ? <span className="muted">transcrição</span> : null}
-          </div>
+          {lesson.summary ? <p className="lesson__summary">{lesson.summary}</p> : null}
+          {otherTopics.length > 0 ? <p className="lesson__topics">{otherTopics.join(' · ')}</p> : null}
         </div>
-        <div className="lesson-card__actions">
+
+        <div className="lesson__actions">
           {lesson.video_id ? (
-            <button type="button" className="challenge-submit" onClick={() => toggle('video')}>
-              {panel === 'video' ? 'fechar vídeo' : 'assistir'}
+            <button
+              type="button"
+              className={panel === 'video' ? 'lesson__btn lesson__btn--primary is-open' : 'lesson__btn lesson__btn--primary'}
+              onClick={() => toggle('video')}
+            >
+              {panel === 'video' ? 'fechar' : 'assistir'}
+              {size && panel !== 'video' ? <span className="lesson__btn-meta">{size}</span> : null}
             </button>
-          ) : null}
+          ) : (
+            <span className="lesson__no-video">sem gravação</span>
+          )}
           {lesson.notes_id ? (
-            <button type="button" className="btn-secondary btn-ghost" onClick={() => toggle('notes')}>
-              {panel === 'notes' ? 'fechar ata' : 'ata'}
+            <button
+              type="button"
+              className={panel === 'notes' ? 'lesson__btn is-open' : 'lesson__btn'}
+              onClick={() => toggle('notes')}
+            >
+              ata
             </button>
           ) : null}
           {lesson.transcript_id ? (
-            <button type="button" className="btn-secondary btn-ghost" onClick={() => toggle('transcript')}>
-              {panel === 'transcript' ? 'fechar transcrição' : 'transcrição'}
+            <button
+              type="button"
+              className={panel === 'transcript' ? 'lesson__btn is-open' : 'lesson__btn'}
+              onClick={() => toggle('transcript')}
+            >
+              transcrição
             </button>
           ) : null}
         </div>
@@ -109,25 +121,14 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
       {/* Only mounted while open, so the page never downloads videos nobody
           asked to watch. preload="metadata" fetches just enough to seek. */}
       {panel === 'video' && lesson.video_id ? (
-        <video
-          className="lesson-card__video"
-          controls
-          autoPlay
-          preload="metadata"
-          src={lessonVideoURL(lesson.video_id)}
-        />
+        <video className="lesson__video" controls autoPlay preload="metadata" src={lessonVideoURL(lesson.video_id)} />
       ) : null}
       {panel === 'notes' && lesson.notes_id ? (
-        <iframe
-          className="lesson-card__doc"
-          title={`Ata — ${lesson.title}`}
-          sandbox=""
-          src={lessonNotesURL(lesson.notes_id)}
-        />
+        <iframe className="lesson__doc" title={`Ata — ${lesson.title}`} sandbox="" src={lessonNotesURL(lesson.notes_id)} />
       ) : null}
       {panel === 'transcript' && lesson.transcript_id ? (
         <iframe
-          className="lesson-card__doc"
+          className="lesson__doc"
           title={`Transcrição — ${lesson.title}`}
           sandbox=""
           src={lessonNotesURL(lesson.transcript_id)}
@@ -190,11 +191,11 @@ export function LessonsPage() {
       {!loading && !error ? (
         groups.length > 0 ? (
           groups.map((group) => (
-            <section key={group.key} className="lesson-group">
-              <h2 className="list-section-header lesson-group__month">{group.label}</h2>
-              <div className="challenge-feed">
+            <section key={group.key} className="lessons-month">
+              <h2 className="lessons-month__label">{group.label}</h2>
+              <div className="lessons-list">
                 {group.lessons.map((lesson) => (
-                  <LessonCard key={lesson.id} lesson={lesson} />
+                  <LessonItem key={lesson.id} lesson={lesson} />
                 ))}
               </div>
             </section>
