@@ -6,11 +6,13 @@ import (
 	"io"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
 type fakeSource struct {
+	mu      sync.Mutex
 	files   []File
 	folders map[string][]File // subfolder id -> children
 	notes   map[string]string // doc id -> text/plain export
@@ -19,6 +21,8 @@ type fakeSource struct {
 }
 
 func (f *fakeSource) ListFolder(_ context.Context, id string) ([]File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if children, ok := f.folders[id]; ok {
 		return children, f.err
 	}

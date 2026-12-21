@@ -133,7 +133,9 @@ func TestHandler_ListUpstreamError(t *testing.T) {
 }
 
 func TestHandler_StudentsOnlyReachScheduledLessons(t *testing.T) {
-	src := &fakeMediaSource{fakeSource: *meetFolderSource()}
+	mf := meetFolderSource()
+	src := &fakeMediaSource{}
+	src.files, src.folders, src.notes = mf.files, mf.folders, mf.notes
 	h := NewHandler(NewService(src, "root", time.Minute).WithSchedule(fridayEvenings()))
 
 	if w := serve(h.Video, "v-lunch", ""); w.Code != http.StatusNotFound {

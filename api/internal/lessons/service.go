@@ -162,24 +162,44 @@ func (s *Service) load(ctx context.Context) ([]Lesson, error) {
 	if err != nil {
 		return nil, err
 	}
-	var lessons []Lesson
+	// List the meeting subfolders concurrently: one Drive call each, and
+	// there's one per recorded meeting.
+	var folders []File
 	var loose []File
 	for _, f := range root {
-		if f.MimeType != googleFolderMime {
+		if f.MimeType == googleFolderMime {
+			folders = append(folders, f)
+		} else {
 			loose = append(loose, f)
-			continue
 		}
-		children, err := s.src.ListFolder(ctx, f.ID)
-		if err != nil {
-			return nil, err
+	}
+	children := make([][]File, len(folders))
+	errs := make([]error, len(folders))
+	sem := make(chan struct{}, 6)
+	var wg sync.WaitGroup
+	for i, f := range folders {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, id string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			children[i], errs[i] = s.src.ListFolder(ctx, id)
+		}(i, f.ID)
+	}
+	wg.Wait()
+
+	var lessons []Lesson
+	for i, f := range folders {
+		if errs[i] != nil {
+			return nil, errs[i]
 		}
 		if start, ok := parseMeetingFolder(f.Name); ok {
-			if l, ok := folderLesson(children, start); ok {
+			if l, ok := folderLesson(children[i], start); ok {
 				lessons = append(lessons, l)
 			}
 			continue
 		}
-		loose = append(loose, children...)
+		loose = append(loose, children[i]...)
 	}
 	lessons = append(lessons, groupLessons(loose)...)
 	s.notes.summarize(ctx, s.src, lessons)
