@@ -792,11 +792,20 @@ export interface Lesson {
   // Lidos da ata do Gemini, quando existe.
   summary?: string
   topics?: string[]
-  // false = fora do horário da mentoria; só o professor recebe essas.
-  in_schedule: boolean
+  // Se os alunos veem a aula: escolha manual do professor (manual=true) ou,
+  // sem escolha, a regra de horário. Alunos só recebem as visíveis.
+  visible: boolean
+  manual?: boolean
 }
 export function listLessons() { return requestJSON<Lesson[]>('/api/v1/lessons') }
 export function lessonVideoURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/video` }
+// visible=null volta a aula pra regra automática de horário. Só professor.
+export function setLessonVisibility(lessonID: string, visible: boolean | null) {
+  return requestJSON<void>(`/api/v1/lessons/${encodeURIComponent(lessonID)}/visibility`, {
+    method: 'PUT',
+    body: JSON.stringify({ visible }),
+  })
+}
 export function lessonNotesURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/notes` }
 
 export function getAssessment(itemID: string) { return requestJSON<Assessment>(`/api/v1/list-items/${itemID}/assessment`) }

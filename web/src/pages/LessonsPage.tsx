@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { lessonNotesURL, lessonVideoURL, listLessons, type Lesson } from '../api'
+import { lessonNotesURL, lessonVideoURL, listLessons, setLessonVisibility, type Lesson } from '../api'
+import { useAuth } from '../auth/useAuth'
 import './LessonsPage.css'
 
 interface LessonGroup {
@@ -50,7 +51,13 @@ function matchesLessonSearch(lesson: Lesson, query: string): boolean {
 
 type Panel = 'video' | 'notes' | 'transcript' | null
 
-function LessonItem({ lesson }: { lesson: Lesson }) {
+interface LessonItemProps {
+  lesson: Lesson
+  canManage: boolean
+  onVisibilityChange: (lesson: Lesson, visible: boolean) => void
+}
+
+function LessonItem({ lesson, canManage, onVisibilityChange }: LessonItemProps) {
   const [panel, setPanel] = useState<Panel>(null)
   const date = new Date(lesson.recorded_at)
   const size = formatSize(lesson.size_bytes)
@@ -62,7 +69,7 @@ function LessonItem({ lesson }: { lesson: Lesson }) {
   }
 
   return (
-    <article className={lesson.in_schedule ? 'lesson' : 'lesson lesson--hidden'}>
+    <article className={lesson.visible ? 'lesson' : 'lesson lesson--hidden'}>
       <div className="lesson__row">
         <time className="lesson__date" dateTime={lesson.recorded_at}>
           <span className="lesson__day">{String(date.getDate()).padStart(2, '0')}</span>
@@ -74,9 +81,12 @@ function LessonItem({ lesson }: { lesson: Lesson }) {
         <div className="lesson__body">
           <h2 className="lesson__title">
             {lesson.title}
-            {!lesson.in_schedule ? (
-              <span className="lesson__badge" title="Fora do horário da mentoria: alunos não veem este encontro">
-                só professor
+            {!lesson.visible ? (
+              <span
+                className="lesson__badge"
+                title={lesson.manual ? 'Você escondeu este encontro dos alunos' : 'Fora do horário da mentoria: alunos não veem este encontro'}
+              >
+                {lesson.manual ? 'escondida' : 'só professor'}
               </span>
             ) : null}
           </h2>
@@ -115,6 +125,16 @@ function LessonItem({ lesson }: { lesson: Lesson }) {
               transcrição
             </button>
           ) : null}
+          {canManage ? (
+            <button
+              type="button"
+              className="lesson__btn lesson__btn--ghost"
+              title={lesson.visible ? 'Alunos deixam de ver este encontro' : 'Alunos passam a ver este encontro'}
+              onClick={() => onVisibilityChange(lesson, !lesson.visible)}
+            >
+              {lesson.visible ? 'esconder' : 'mostrar'}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -139,10 +159,12 @@ function LessonItem({ lesson }: { lesson: Lesson }) {
 }
 
 export function LessonsPage() {
+  const { isTeacher } = useAuth()
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -160,6 +182,18 @@ export function LessonsPage() {
       active = false
     }
   }, [])
+
+  // Optimistic: flip it right away, put it back if the save fails.
+  function handleVisibilityChange(lesson: Lesson, visible: boolean) {
+    const update = (patch: Partial<Lesson>) =>
+      setLessons((current) => current.map((l) => (l.id === lesson.id ? { ...l, ...patch } : l)))
+    setSaveError(null)
+    update({ visible, manual: true })
+    setLessonVisibility(lesson.id, visible).catch((err) => {
+      update({ visible: lesson.visible, manual: lesson.manual })
+      setSaveError(err instanceof Error ? err.message : 'Falha ao salvar a visibilidade')
+    })
+  }
 
   const query = searchQuery.trim().toLowerCase()
   const filtered = query === '' ? lessons : lessons.filter((l) => matchesLessonSearch(l, query))
@@ -187,6 +221,7 @@ export function LessonsPage() {
 
       {loading ? <p className="status-message">Carregando aulas...</p> : null}
       {error ? <p className="status-message status-error">{error}</p> : null}
+      {saveError ? <p className="status-message status-error">{saveError}</p> : null}
 
       {!loading && !error ? (
         groups.length > 0 ? (
@@ -195,7 +230,12 @@ export function LessonsPage() {
               <h2 className="lessons-month__label">{group.label}</h2>
               <div className="lessons-list">
                 {group.lessons.map((lesson) => (
-                  <LessonItem key={lesson.id} lesson={lesson} />
+                  <LessonItem
+                    key={lesson.id}
+                    lesson={lesson}
+                    canManage={isTeacher}
+                    onVisibilityChange={handleVisibilityChange}
+                  />
                 ))}
               </div>
             </section>

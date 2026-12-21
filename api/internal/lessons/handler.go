@@ -100,6 +100,35 @@ func (h *Handler) Notes(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(w, body)
 }
 
+// SetVisibility handles PUT /{id}/visibility with {"visible": true|false}
+// or {"visible": null} to go back to the schedule rule. Teacher only.
+func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
+	if !h.configured(w) {
+		return
+	}
+	if !h.IsTeacher(r) {
+		writeErr(w, http.StatusForbidden, "apenas o professor pode alterar a visibilidade")
+		return
+	}
+	var body struct {
+		Visible *bool `json:"visible"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "corpo inválido")
+		return
+	}
+	err := h.svc.SetVisibility(r.Context(), h.ID(r), body.Visible)
+	switch {
+	case errors.Is(err, ErrUnknownLesson):
+		writeErr(w, http.StatusNotFound, "aula não encontrada")
+	case err != nil:
+		slog.ErrorContext(r.Context(), "set lesson visibility", "err", err)
+		writeErr(w, http.StatusInternalServerError, "falha ao salvar")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 func (h *Handler) configured(w http.ResponseWriter) bool {
 	if h.svc == nil {
 		writeErr(w, http.StatusServiceUnavailable, "aulas não configuradas")

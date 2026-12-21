@@ -6,6 +6,7 @@ package lessons
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"regexp"
@@ -57,9 +58,14 @@ type Lesson struct {
 	// Summary and Topics come from the Gemini notes, when there are any.
 	Summary string   `json:"summary,omitempty"`
 	Topics  []string `json:"topics,omitempty"`
-	// InSchedule is false for meetings outside the mentoring slot (see
-	// Schedule): students don't see those, the teacher sees them flagged.
-	InSchedule bool `json:"in_schedule"`
+	// Visible says whether students see the lesson: the teacher's manual
+	// choice when there is one (Manual), otherwise the Schedule rule.
+	// Students only ever receive visible lessons; the teacher gets them all.
+	Visible bool `json:"visible"`
+	Manual  bool `json:"manual,omitempty"`
+
+	// scheduled is the Schedule rule's verdict, before any manual choice.
+	scheduled bool
 }
 
 // Schedule is the weekly mentoring slot: meetings that start on Weekday at
@@ -89,19 +95,20 @@ const (
 )
 
 type fileInfo struct {
-	kind       FileKind
-	inSchedule bool
+	kind     FileKind
+	lessonID string
 }
 
 // Service lists lessons from one Drive folder (Meet's "Google Meet" folder:
 // one subfolder per meeting, plus loose files), caching the listing so page
 // loads don't hit the Drive API every time.
 type Service struct {
-	src      Source
-	folderID string
-	ttl      time.Duration
-	schedule *Schedule
-	now      func() time.Time
+	src        Source
+	folderID   string
+	ttl        time.Duration
+	schedule   *Schedule
+	visibility VisibilityStore
+	now        func() time.Time
 
 	mu        sync.Mutex
 	fetchedAt time.Time
@@ -117,6 +124,12 @@ func NewService(src Source, folderID string, ttl time.Duration) *Service {
 // WithSchedule restricts what students see to the mentoring slot.
 func (s *Service) WithSchedule(sc *Schedule) *Service {
 	s.schedule = sc
+	return s
+}
+
+// WithVisibility lets the teacher override the schedule per lesson.
+func (s *Service) WithVisibility(v VisibilityStore) *Service {
+	s.visibility = v
 	return s
 }
 
@@ -137,13 +150,13 @@ func (s *Service) refresh(ctx context.Context) error {
 	files := make(map[string]fileInfo)
 	for i := range lessons {
 		l := &lessons[i]
-		l.InSchedule = s.schedule.includes(l.RecordedAt)
+		l.scheduled = s.schedule.includes(l.RecordedAt)
 		if l.VideoID != "" {
-			files[l.VideoID] = fileInfo{KindVideo, l.InSchedule}
+			files[l.VideoID] = fileInfo{KindVideo, l.ID}
 		}
 		for _, id := range []string{l.NotesID, l.TranscriptID} {
 			if id != "" {
-				files[id] = fileInfo{KindDocument, l.InSchedule}
+				files[id] = fileInfo{KindDocument, l.ID}
 			}
 		}
 	}
@@ -263,17 +276,40 @@ func folderLesson(files []File, start time.Time) (Lesson, bool) {
 	return l, true
 }
 
+// overrides loads the teacher's manual choices. Without a store there are
+// none. A failing store is an error, not "no overrides": falling back to the
+// schedule could show students a call the teacher hid.
+func (s *Service) overrides(ctx context.Context) (map[string]bool, error) {
+	if s.visibility == nil {
+		return nil, nil
+	}
+	return s.visibility.Overrides(ctx)
+}
+
+func resolve(l *Lesson, overrides map[string]bool) {
+	if v, ok := overrides[l.ID]; ok {
+		l.Visible, l.Manual = v, true
+		return
+	}
+	l.Visible, l.Manual = l.scheduled, false
+}
+
 // List returns lessons newest first. Unless includeAll (the teacher), only
-// lessons in the mentoring schedule are returned.
+// lessons visible to students are returned.
 func (s *Service) List(ctx context.Context, includeAll bool) ([]Lesson, error) {
 	if err := s.refresh(ctx); err != nil {
+		return nil, err
+	}
+	overrides, err := s.overrides(ctx)
+	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]Lesson, 0, len(s.lessons))
 	for _, l := range s.lessons {
-		if includeAll || l.InSchedule {
+		resolve(&l, overrides)
+		if includeAll || l.Visible {
 			out = append(out, l)
 		}
 	}
@@ -282,19 +318,65 @@ func (s *Service) List(ctx context.Context, includeAll bool) ([]Lesson, error) {
 
 // KindOf reports whether id is a file of a lesson the caller may see and
 // what it is. Anything else is KindUnknown, so the API never proxies files
-// the service account can read outside the lessons folder, nor off-schedule
+// the service account can read outside the lessons folder, nor hidden
 // meetings to students.
 func (s *Service) KindOf(ctx context.Context, id string, includeAll bool) (FileKind, error) {
 	if err := s.refresh(ctx); err != nil {
 		return KindUnknown, err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	fi, ok := s.files[id]
-	if !ok || !includeAll && !fi.inSchedule {
+	var lesson Lesson
+	for _, l := range s.lessons {
+		if l.ID == fi.lessonID {
+			lesson = l
+			break
+		}
+	}
+	s.mu.Unlock()
+	if !ok {
+		return KindUnknown, nil
+	}
+	if includeAll {
+		return fi.kind, nil
+	}
+	overrides, err := s.overrides(ctx)
+	if err != nil {
+		return KindUnknown, err
+	}
+	resolve(&lesson, overrides)
+	if !lesson.Visible {
 		return KindUnknown, nil
 	}
 	return fi.kind, nil
+}
+
+// ErrUnknownLesson is returned when setting visibility for an id that is
+// not a lesson of the folder.
+var ErrUnknownLesson = errors.New("lessons: unknown lesson")
+
+// SetVisibility records the teacher's choice for a lesson; nil goes back to
+// the schedule rule.
+func (s *Service) SetVisibility(ctx context.Context, lessonID string, visible *bool) error {
+	if s.visibility == nil {
+		return errors.New("lessons: visibility store not configured")
+	}
+	if err := s.refresh(ctx); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	known := false
+	for _, l := range s.lessons {
+		if l.ID == lessonID {
+			known = true
+			break
+		}
+	}
+	s.mu.Unlock()
+	if !known {
+		return ErrUnknownLesson
+	}
+	return s.visibility.Set(ctx, lessonID, visible)
 }
 
 func (s *Service) OpenMedia(ctx context.Context, id, rangeHeader string) (*Media, error) {

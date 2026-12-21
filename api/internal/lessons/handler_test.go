@@ -158,3 +158,42 @@ func TestHandler_StudentsOnlyReachScheduledLessons(t *testing.T) {
 		t.Errorf("teacher list has %d lessons, want 4", len(got))
 	}
 }
+
+func TestHandler_SetVisibility(t *testing.T) {
+	mf := meetFolderSource()
+	src := &fakeMediaSource{}
+	src.files, src.folders, src.notes = mf.files, mf.folders, mf.notes
+	vis := &fakeVisibility{overrides: map[string]bool{}}
+	h := NewHandler(NewService(src, "root", time.Minute).WithSchedule(fridayEvenings()).WithVisibility(vis))
+
+	put := func(id, body string) int {
+		req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(body))
+		req.SetPathValue("id", id)
+		w := httptest.NewRecorder()
+		h.SetVisibility(w, req)
+		return w.Code
+	}
+
+	if code := put("v-fri", `{"visible":false}`); code != http.StatusForbidden {
+		t.Errorf("student PUT status = %d, want 403", code)
+	}
+	h.IsTeacher = func(*http.Request) bool { return true }
+	if code := put("v-fri", `{"visible":false}`); code != http.StatusNoContent {
+		t.Errorf("teacher PUT status = %d, want 204", code)
+	}
+	if v, ok := vis.overrides["v-fri"]; !ok || v {
+		t.Errorf("override not stored: %+v", vis.overrides)
+	}
+	if code := put("v-fri", `{"visible":null}`); code != http.StatusNoContent {
+		t.Errorf("reset status = %d, want 204", code)
+	}
+	if _, ok := vis.overrides["v-fri"]; ok {
+		t.Error("null should clear the override")
+	}
+	if code := put("nope", `{"visible":true}`); code != http.StatusNotFound {
+		t.Errorf("unknown lesson status = %d, want 404", code)
+	}
+	if code := put("v-fri", `not json`); code != http.StatusBadRequest {
+		t.Errorf("bad body status = %d, want 400", code)
+	}
+}

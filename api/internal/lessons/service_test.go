@@ -263,18 +263,19 @@ func TestService_MeetingSubfoldersBecomeLessons(t *testing.T) {
 	want := []Lesson{
 		{
 			ID: "v-fri", Title: "Documentação e Regras de Negócio", RecordedAt: ts("2026-12-04T23:01:00Z"),
-			VideoID: "v-fri", NotesID: "n-fri", SizeBytes: 450, InSchedule: true,
+			VideoID: "v-fri", NotesID: "n-fri", SizeBytes: 450, Visible: true,
 			Summary: "Mentoria abordou APIs e regras de negócio, com transição para programação orientada a objetos e domínio.",
 			Topics:  []string{"Documentação e Regras de Negócio", "Transição para Orientação a Objetos", "Conceitos de Domain-Driven Design"},
 		},
-		{ID: "v-tue", Title: "Mentoria extra", RecordedAt: ts("2026-10-21T00:01:00Z"), VideoID: "v-tue", InSchedule: true},
-		{ID: "v-lunch", Title: "Encontro", RecordedAt: ts("2026-10-02T16:55:00Z"), VideoID: "v-lunch", InSchedule: true},
-		{ID: "v-old", Title: "Encontro", RecordedAt: ts("2026-04-03T22:07:00Z"), VideoID: "v-old", InSchedule: true},
+		{ID: "v-tue", Title: "Mentoria extra", RecordedAt: ts("2026-10-21T00:01:00Z"), VideoID: "v-tue", Visible: true},
+		{ID: "v-lunch", Title: "Encontro", RecordedAt: ts("2026-10-02T16:55:00Z"), VideoID: "v-lunch", Visible: true},
+		{ID: "v-old", Title: "Encontro", RecordedAt: ts("2026-04-03T22:07:00Z"), VideoID: "v-old", Visible: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d lessons, want %d: %+v", len(got), len(want), got)
 	}
 	for i := range want {
+		got[i].scheduled = false
 		if !got[i].RecordedAt.Equal(want[i].RecordedAt) {
 			t.Errorf("lesson[%d].RecordedAt = %v, want %v", i, got[i].RecordedAt, want[i].RecordedAt)
 		}
@@ -301,8 +302,8 @@ func TestService_ScheduleHidesOffSlotMeetingsFromStudents(t *testing.T) {
 		t.Fatalf("teacher sees %d lessons, want 4", len(teacher))
 	}
 	for _, l := range teacher {
-		if (l.ID == "v-fri" || l.ID == "v-old") != l.InSchedule {
-			t.Errorf("%s InSchedule = %v", l.ID, l.InSchedule)
+		if (l.ID == "v-fri" || l.ID == "v-old") != l.Visible {
+			t.Errorf("%s Visible = %v", l.ID, l.Visible)
 		}
 	}
 
@@ -383,4 +384,88 @@ type countingSource struct {
 func (c *countingSource) ExportText(ctx context.Context, id string) (io.ReadCloser, error) {
 	c.exports++
 	return c.fakeSource.ExportText(ctx, id)
+}
+
+type fakeVisibility struct {
+	mu        sync.Mutex
+	overrides map[string]bool
+	err       error
+}
+
+func (f *fakeVisibility) Overrides(context.Context) (map[string]bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make(map[string]bool, len(f.overrides))
+	for k, v := range f.overrides {
+		out[k] = v
+	}
+	return out, f.err
+}
+
+func (f *fakeVisibility) Set(_ context.Context, id string, visible *bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if visible == nil {
+		delete(f.overrides, id)
+	} else {
+		f.overrides[id] = *visible
+	}
+	return nil
+}
+
+func TestService_ManualVisibilityOverridesSchedule(t *testing.T) {
+	vis := &fakeVisibility{overrides: map[string]bool{}}
+	svc := NewService(meetFolderSource(), "root", time.Minute).WithSchedule(fridayEvenings()).WithVisibility(vis)
+	ctx := context.Background()
+	yes, no := true, false
+
+	// A Friday-evening call with friends: hide it.
+	if err := svc.SetVisibility(ctx, "v-fri", &no); err != nil {
+		t.Fatal(err)
+	}
+	// A Tuesday extra class: show it.
+	if err := svc.SetVisibility(ctx, "v-tue", &yes); err != nil {
+		t.Fatal(err)
+	}
+
+	student, err := svc.List(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, l := range student {
+		ids[l.ID] = l.Manual
+	}
+	if _, ok := ids["v-fri"]; ok {
+		t.Error("hidden Friday call still listed for students")
+	}
+	if manual, ok := ids["v-tue"]; !ok || !manual {
+		t.Errorf("manually shown Tuesday class missing or not marked manual: %+v", student)
+	}
+	if k, _ := svc.KindOf(ctx, "n-fri", false); k != KindUnknown {
+		t.Errorf("student can still open notes of a hidden lesson: %v", k)
+	}
+	if k, _ := svc.KindOf(ctx, "v-tue", false); k != KindVideo {
+		t.Errorf("student can't open a manually shown lesson: %v", k)
+	}
+
+	// Back to automatic.
+	if err := svc.SetVisibility(ctx, "v-fri", nil); err != nil {
+		t.Fatal(err)
+	}
+	if k, _ := svc.KindOf(ctx, "v-fri", false); k != KindVideo {
+		t.Errorf("v-fri should follow the schedule again, got %v", k)
+	}
+
+	if err := svc.SetVisibility(ctx, "not-a-lesson", &yes); !errors.Is(err, ErrUnknownLesson) {
+		t.Errorf("SetVisibility(unknown) err = %v, want ErrUnknownLesson", err)
+	}
+}
+
+func TestService_VisibilityStoreErrorHidesNothingSilently(t *testing.T) {
+	vis := &fakeVisibility{overrides: map[string]bool{}, err: errors.New("db down")}
+	svc := NewService(meetFolderSource(), "root", time.Minute).WithSchedule(fridayEvenings()).WithVisibility(vis)
+	if _, err := svc.List(context.Background(), false); err == nil {
+		t.Fatal("want error when manual choices can't be loaded")
+	}
 }

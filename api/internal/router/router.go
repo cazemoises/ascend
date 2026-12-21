@@ -125,9 +125,9 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *han
 		})
 
 		// Class recordings and Gemini notes from the mentoring Drive folder.
-		// Students see meetings in the mentoring slot (LESSONS_* env); the
-		// teacher sees all of them. Video/notes only serve files of lessons
-		// the caller can see.
+		// Students see meetings in the mentoring slot (LESSONS_* env) unless
+		// the teacher hid or showed one by hand; the teacher sees all of them.
+		// Video/notes only serve files of lessons the caller can see.
 		lsh := lessons.NewHandler(o.lessons)
 		lsh.ID = func(r *http.Request) string { return chi.URLParam(r, "id") }
 		// Effective role, so "ver como aluno" shows exactly what students see.
@@ -140,6 +140,7 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, hub *han
 			r.Get("/", lsh.List)
 			r.Get("/{id}/video", lsh.Video)
 			r.Get("/{id}/notes", lsh.Notes)
+			r.With(teacherOnly).Put("/{id}/visibility", lsh.SetVisibility)
 		})
 
 		th := handler.NewTeacherHandler(s)

@@ -72,7 +72,7 @@ func envInt(name string, fallback int) int {
 // default 5 = Friday, "all" to show every meeting), LESSONS_FROM_HOUR
 // (default 18) and LESSONS_TZ (default America/Sao_Paulo) define which
 // meetings count as classes for students.
-func newLessonsService() (*lessons.Service, error) {
+func newLessonsService(db *sql.DB) (*lessons.Service, error) {
 	rawCreds := os.Getenv("GDRIVE_SA_JSON")
 	folderID := os.Getenv("GDRIVE_FOLDER_ID")
 	if rawCreds == "" || folderID == "" {
@@ -91,7 +91,9 @@ func newLessonsService() (*lessons.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return lessons.NewService(client, folderID, ttl).WithSchedule(schedule), nil
+	return lessons.NewService(client, folderID, ttl).
+		WithSchedule(schedule).
+		WithVisibility(lessons.NewPGVisibility(db)), nil
 }
 
 func lessonsSchedule() (*lessons.Schedule, error) {
@@ -197,7 +199,7 @@ func main() {
 	}
 
 	var routerOpts []router.Option
-	if svc, err := newLessonsService(); err != nil {
+	if svc, err := newLessonsService(db); err != nil {
 		slog.Error("lessons disabled: invalid Drive configuration", "err", err)
 	} else if svc != nil {
 		routerOpts = append(routerOpts, router.WithLessons(svc))
