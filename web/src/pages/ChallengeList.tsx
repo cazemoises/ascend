@@ -34,6 +34,7 @@ import { SampleIO } from '../components/SampleIO'
 import { TelemetryChip } from '../components/TelemetryChip'
 import { LANGUAGE_LABELS } from '../lib/languages'
 import { usePageTitle } from '../lib/usePageTitle'
+import { readCollapsed, saveCollapsed, setAll, toggle } from '../lib/collapsed'
 import {
   buildTracks,
   defaultTrack,
@@ -201,28 +202,49 @@ function LevelSteps({
   level,
   nextId,
   showHead,
+  collapsed,
+  onToggle,
   onEdit,
 }: {
   level: Level
   // The first open challenge of the whole trilha, not of this level.
   nextId: string | null
   showHead: boolean
+  collapsed: boolean
+  // Absent in search results, which are always open.
+  onToggle?: () => void
   onEdit: ((challenge: Challenge) => void) | null
 }) {
   const progress = progressOf(level.challenges)
   const rail = railSteps(level.challenges)
 
+  const stepsId = `nivel-${level.key}`
+  const count = `Nível ${level.number}, ${progress.solved} de ${progress.total}`
+
   return (
-    <li className={showHead ? 'level' : 'level level--bare'}>
-      {showHead ? (
+    <li className={`level ${showHead ? '' : 'level--bare'} ${collapsed ? 'is-collapsed' : ''}`}>
+      {showHead && onToggle ? (
+        <h3 className="level__head">
+          <button type="button" className="level__toggle" aria-expanded={!collapsed} aria-controls={stepsId} onClick={onToggle}>
+            <IconChevron />
+            <span className="level__name">{level.name}</span>
+            <span className="level__count">{count}</span>
+          </button>
+        </h3>
+      ) : showHead ? (
         <div className="level__head">
           <h3>{level.name}</h3>
-          <p>
-            Nível {level.number}, {progress.solved} de {progress.total}
-          </p>
+          <p>{count}</p>
         </div>
       ) : null}
-      <ol className="steps">
+      {collapsed ? (
+        <div className="level__dots" aria-hidden="true">
+          {level.challenges.map((c) => (
+            <span key={c.id} className={c.solved ? 'is-solved' : ''} />
+          ))}
+        </div>
+      ) : null}
+      <ol className="steps" id={stepsId} hidden={collapsed}>
         {level.challenges.map((challenge, i) => {
           const { railIn, railOut, inSeg, nodeSeg, outSeg } = rail[i]
           const isNext = challenge.id === nextId
@@ -259,15 +281,53 @@ function LevelSteps({
   )
 }
 
-function TrackLevels({ track, unfoldNext, onEdit }: { track: Track; unfoldNext: boolean; onEdit: ((challenge: Challenge) => void) | null }) {
+function TrackLevels({
+  track,
+  unfoldNext,
+  collapsible = false,
+  onEdit,
+}: {
+  track: Track
+  unfoldNext: boolean
+  collapsible?: boolean
+  onEdit: ((challenge: Challenge) => void) | null
+}) {
+  const [saved, setSaved] = useState(readCollapsed)
+  const keys = track.levels.map((l) => l.key)
+  const canCollapse = collapsible && track.levels.length > 1
+  const collapsed = canCollapse ? saved : []
+  const allCollapsed = keys.every((k) => collapsed.includes(k))
+
+  function change(next: string[]) {
+    setSaved(next)
+    saveCollapsed(next)
+  }
+
   const showHeads = track.levels.length > 1 || track.levels[0]?.name !== ''
   const nextId = unfoldNext ? (firstUnsolved(track)?.id ?? null) : null
   return (
-    <ol className="levels">
-      {track.levels.map((level) => (
-        <LevelSteps key={level.key} level={level} nextId={nextId} showHead={showHeads} onEdit={onEdit} />
-      ))}
-    </ol>
+    <>
+      {canCollapse ? (
+        <div className="levels__bar">
+          <button type="button" className="link-btn" onClick={() => change(setAll(saved, keys, !allCollapsed))}>
+            {allCollapsed ? 'Expandir todos os níveis' : 'Recolher todos os níveis'}
+          </button>
+        </div>
+      ) : null}
+      <ol className="levels">
+        {track.levels.map((level) => (
+          <LevelSteps
+            key={level.key}
+            level={level}
+            nextId={nextId}
+            showHead={showHeads}
+            collapsed={collapsed.includes(level.key)}
+            onToggle={canCollapse ? () => change(toggle(saved, level.key)) : undefined}
+            onEdit={onEdit}
+          />
+        ))}
+      </ol>
+    </>
   )
 }
 
@@ -1391,7 +1451,7 @@ export function ChallengeList() {
             role={allTracks.length > 1 ? 'tabpanel' : undefined}
             aria-labelledby={allTracks.length > 1 ? `aba-${activeTrack.key}` : undefined}
           >
-            <TrackLevels track={activeTrack} unfoldNext={!isTeacher} onEdit={edit} />
+            <TrackLevels track={activeTrack} unfoldNext={!isTeacher} collapsible onEdit={edit} />
           </div>
         </>
       ) : null}
