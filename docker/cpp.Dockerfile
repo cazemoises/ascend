@@ -1,4 +1,4 @@
-# Sandbox image for C/C++ challenges: gcc/g++ only, no network access is
+# Sandbox image for C++ challenges: g++ only, no network access is
 # needed at runtime because submissions run with --network none. There's no
 # official minimal Alpine image that ships both compilers pre-installed (the
 # official `gcc` image is the much larger buildpack-deps/Debian one), so —

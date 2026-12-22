@@ -27,8 +27,7 @@ const (
 	LanguageJavaScript Language = "javascript"
 	LanguageGo         Language = "go"
 	LanguageSQL        Language = "sql"
-	LanguageJava       Language = "java"
-	LanguageC          Language = "c"
+	LanguageCSharp     Language = "csharp"
 	LanguageCPP        Language = "cpp"
 )
 
@@ -214,48 +213,19 @@ func containerConfig(language Language) (image string, command []string, fileNam
 		return "ascend-sqlite:latest",
 			[]string{"sh", "-c", "tar -xf - -C /tmp && sqlite3 -list -separator '|' :memory: < /tmp/solution.sql"},
 			"solution.sql", nil
-	case LanguageJava:
-		// eclipse-temurin:21-jdk-alpine (~550MB) is far larger than the other
-		// language images (python:3.11-alpine is ~85MB) — a node that has
-		// never run a Java submission will spend ~25s+ on the first `docker
-		// run` just pulling it, which the per-test-case context.WithTimeout
-		// in evaluate() (wrapping this entire command, pull included) will
-		// read as a false time_limit_exceeded until the image is cached
-		// locally. Known, accepted risk, same class as any uncached image,
-		// just a bigger one here — not fixed by this change (that would be
-		// separating pull time from the execution clock, a judge-wide
-		// change, not a language-specific one). javac+JVM startup overhead
-		// per invocation (recompiled from scratch every run, like Go's `go
-		// run`) is also higher than the interpreted languages even once
-		// warm, worth accounting for in time_limit_ms on Java challenges.
-		// The public class must be named Solution to match the filename —
-		// javac enforces this. Marker-split harnesses (see worker.go
-		// runnerMarker) put main() in a second, non-public "Runner" class in
-		// the same file instead of reopening the student's Solution class,
-		// so the student's visible stub can stay a normal, fully-closed
-		// class. javac compiles every top-level class in Solution.java
-		// regardless of which one is public, so Runner.class exists
-		// whenever a harness used that convention; plain (non-marker)
-		// submissions never produce a Runner.class and keep running via
-		// Solution's own main(), unchanged.
-		return "eclipse-temurin:21-jdk-alpine",
-			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && javac Solution.java && if [ -f Runner.class ]; then java Runner < input.txt; else java Solution < input.txt; fi"},
-			"Solution.java", nil
-	case LanguageC:
-		// ascend-cpp:latest (docker/cpp.Dockerfile) — no official minimal
-		// Alpine image ships gcc/g++ pre-installed, same reasoning as
-		// ascend-sqlite:latest next to it. A failed compile makes gcc exit
-		// non-zero, so `&&` short-circuits before the run step and the
-		// existing generic ExitError handling in Run() reports it as
-		// ErrRuntimeError — the same verdict path every other language's
-		// runtime failures already take, no new machinery needed. Same for
-		// a submission that compiles but segfaults at runtime: the killed
-		// process's exit code propagates through sh -c the same way, still
-		// just an ErrRuntimeError return value, never a worker crash.
-		return "ascend-cpp:latest",
-			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && gcc -O2 -std=c11 -o solution solution.c && ./solution < input.txt"},
-			"solution.c", nil
+	case LanguageCSharp:
+		// docker/csharp: the compiler and runtime without the rest of the SDK.
+		// csharp-run compiles straight with Roslyn (about 1.3s under this
+		// sandbox's half CPU, close to what javac took) and starts in the
+		// hidden harness when there is one. A failed compile exits non-zero
+		// with the compiler's message on stderr, so it takes the same
+		// ErrRuntimeError path as every other language.
+		return "ascend-csharp:latest",
+			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && csharp-run solution.cs < input.txt"},
+			"solution.cs", nil
 	case LanguageCPP:
+		// docker/cpp.Dockerfile: no official minimal Alpine image ships g++
+		// pre-installed, same reasoning as ascend-sqlite next to it.
 		return "ascend-cpp:latest",
 			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && g++ -O2 -std=c++17 -o solution solution.cpp && ./solution < input.txt"},
 			"solution.cpp", nil

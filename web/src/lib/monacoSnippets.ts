@@ -7,7 +7,7 @@ import type { editor, Position } from 'monaco-editor'
 // language, no config needed — confirmed by reading
 // node_modules/monaco-editor's own editorConfigurationSchema.js rather than
 // assuming. What's actually missing is syntax snippets: grepping
-// basic-languages/{python,go,java,cpp,javascript}/*.js for
+// basic-languages/{python,go,csharp,cpp,javascript}/*.js for
 // registerCompletionItemProvider turns up nothing — the basic-languages
 // bundle only ships tokenizers (syntax highlighting) and language
 // configuration (brackets/comments), never completion items. Even
@@ -57,32 +57,17 @@ const SNIPPETS: Partial<Record<string, SnippetSpec[]>> = {
     },
     { label: 'log', detail: 'console.log', insertText: 'console.log($0);' },
   ],
-  java: [
+  csharp: [
     {
       label: 'for',
       detail: 'for loop',
-      insertText: 'for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n\t$0\n}',
+      insertText: 'for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++)\n{\n\t$0\n}',
     },
-    { label: 'if', detail: 'if statement', insertText: 'if (${1:condition}) {\n\t$0\n}' },
-    { label: 'while', detail: 'while loop', insertText: 'while (${1:condition}) {\n\t$0\n}' },
-    {
-      label: 'main',
-      detail: 'main method',
-      insertText: 'public static void main(String[] args) {\n\t$0\n}',
-    },
-    { label: 'sout', detail: 'System.out.println', insertText: 'System.out.println($0);' },
-  ],
-  c: [
-    {
-      label: 'for',
-      detail: 'for loop',
-      insertText: 'for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n\t$0\n}',
-    },
-    { label: 'if', detail: 'if statement', insertText: 'if (${1:condition}) {\n\t$0\n}' },
-    { label: 'while', detail: 'while loop', insertText: 'while (${1:condition}) {\n\t$0\n}' },
-    { label: 'main', detail: 'main function', insertText: 'int main(void) {\n\t$0\n\treturn 0;\n}' },
-    { label: 'printf', detail: 'printf', insertText: 'printf("$1\\n"$0);' },
-    { label: 'scanf', detail: 'scanf', insertText: 'scanf("$1", $0);' },
+    { label: 'foreach', detail: 'foreach loop', insertText: 'foreach (var ${1:item} in ${2:lista})\n{\n\t$0\n}' },
+    { label: 'if', detail: 'if statement', insertText: 'if (${1:condition})\n{\n\t$0\n}' },
+    { label: 'while', detail: 'while loop', insertText: 'while (${1:condition})\n{\n\t$0\n}' },
+    { label: 'main', detail: 'Main method', insertText: 'static void Main()\n{\n\t$0\n}' },
+    { label: 'cw', detail: 'Console.WriteLine', insertText: 'Console.WriteLine($0);' },
   ],
   cpp: [
     {
@@ -136,242 +121,144 @@ export function registerAscendSnippets(monaco: Monaco): void {
     })
   }
 
-  registerJavaMemberCompletions(monaco)
+  registerCSharpMemberCompletions(monaco)
 }
 
-// Cheaper alternative to a real language server (see
-// docs/superpowers/plans/2026-08-10-lsp-java-autocomplete.md — full jdtls
-// was evaluated and rejected: no official Docker image, 300MB+ per active
-// session, a whole new backend subsystem). This is a static, curated map of
-// the JDK types most common in algorithm/data-structure exercises to their
-// common instance methods, plus a source-scan heuristic to guess which type
-// a variable is — not real type inference (doesn't survive chained calls
-// like `texto.trim().`), just enough to make `.` after a variable of one of
-// these types suggest its real methods instead of only whatever identifiers
-// already appear in the buffer.
-//
-// This is NOT "every Java type" — it's the curated short list that actually
-// shows up across the 41 trilha-* challenges plus the general-purpose types
-// (List/Map/Set) any algorithm exercise reaches for. A class the STUDENT
-// defines (e.g. `FilaAtendimento` in trilha-n3-fila-fifo) will never get
-// member completion through this mechanism — there's no static list to look
-// it up in, and there never will be without a real language server (already
-// evaluated and rejected on cost). That's an accepted, permanent limitation
-// of this approach, not a gap to fill in a future pass.
-//
-// Scope: String/Scanner/StringBuilder approved 2026-08-10; List/ArrayList,
-// Map/HashMap, Set/HashSet, Integer/Double statics, and the array `.length`
-// field added in this pass. LinkedList still deferred (uses the same List
-// surface students actually reach for elsewhere, so New Value Small — can
-// come back if a real challenge needs it explicitly).
-const JAVA_MEMBER_TYPES = [
-  'String',
-  'Scanner',
-  'StringBuilder',
-  'List',
-  'ArrayList',
-  'Map',
-  'HashMap',
-  'Set',
-  'HashSet',
-] as const
-
-// List and Map and Set are commonly declared by their interface type
-// (`List<String> nomes = new ArrayList<>();`) as often as by their concrete
-// class — both spellings need to resolve to the same member list, since a
-// student calling `.add` doesn't care which one they wrote on the left.
-const LIST_MEMBERS: SnippetSpec[] = [
-  { label: 'add', detail: 'boolean add(E element)', insertText: 'add(${1:element})' },
-  { label: 'get', detail: 'E get(int index)', insertText: 'get(${1:index})' },
-  { label: 'size', detail: 'int size()', insertText: 'size()' },
-  { label: 'remove', detail: 'E remove(int index)', insertText: 'remove(${1:index})' },
-  { label: 'contains', detail: 'boolean contains(Object o)', insertText: 'contains(${1:o})' },
-  { label: 'indexOf', detail: 'int indexOf(Object o)', insertText: 'indexOf(${1:o})' },
-  { label: 'isEmpty', detail: 'boolean isEmpty()', insertText: 'isEmpty()' },
-  { label: 'set', detail: 'E set(int index, E element)', insertText: 'set(${1:index}, ${2:element})' },
+// Cheaper alternative to a real language server (evaluated and rejected on
+// cost for this VM): a curated map of the .NET types these exercises use to
+// their common members, plus a source scan that guesses a variable's type.
+// Not real type inference — it doesn't survive chained calls like
+// `texto.Trim().` and knows nothing about classes the student defines.
+const LINQ: SnippetSpec[] = [
+  { label: 'Sum', detail: 'LINQ: soma', insertText: 'Sum()' },
+  { label: 'Average', detail: 'LINQ: média', insertText: 'Average()' },
+  { label: 'Min', detail: 'LINQ: menor valor', insertText: 'Min()' },
+  { label: 'Max', detail: 'LINQ: maior valor', insertText: 'Max()' },
+  { label: 'Where', detail: 'LINQ: filtra', insertText: 'Where(${1:x} => ${2:condicao})' },
+  { label: 'Select', detail: 'LINQ: transforma', insertText: 'Select(${1:x} => ${2:valor})' },
+  { label: 'OrderBy', detail: 'LINQ: ordena', insertText: 'OrderBy(${1:x} => ${2:x})' },
+  { label: 'GroupBy', detail: 'LINQ: agrupa', insertText: 'GroupBy(${1:x} => ${2:x})' },
+  { label: 'ToList', detail: 'LINQ: vira List', insertText: 'ToList()' },
 ]
 
-const MAP_MEMBERS: SnippetSpec[] = [
-  { label: 'put', detail: 'V put(K key, V value)', insertText: 'put(${1:key}, ${2:value})' },
-  { label: 'get', detail: 'V get(Object key)', insertText: 'get(${1:key})' },
-  { label: 'containsKey', detail: 'boolean containsKey(Object key)', insertText: 'containsKey(${1:key})' },
-  { label: 'keySet', detail: 'Set<K> keySet()', insertText: 'keySet()' },
-  { label: 'values', detail: 'Collection<V> values()', insertText: 'values()' },
-  { label: 'entrySet', detail: 'Set<Map.Entry<K,V>> entrySet()', insertText: 'entrySet()' },
-  { label: 'remove', detail: 'V remove(Object key)', insertText: 'remove(${1:key})' },
-  { label: 'size', detail: 'int size()', insertText: 'size()' },
-  {
-    label: 'getOrDefault',
-    detail: 'V getOrDefault(Object key, V defaultValue)',
-    insertText: 'getOrDefault(${1:key}, ${2:defaultValue})',
-  },
-]
-
-const SET_MEMBERS: SnippetSpec[] = [
-  { label: 'add', detail: 'boolean add(E element)', insertText: 'add(${1:element})' },
-  { label: 'contains', detail: 'boolean contains(Object o)', insertText: 'contains(${1:o})' },
-  { label: 'remove', detail: 'boolean remove(Object o)', insertText: 'remove(${1:o})' },
-  { label: 'size', detail: 'int size()', insertText: 'size()' },
-  { label: 'isEmpty', detail: 'boolean isEmpty()', insertText: 'isEmpty()' },
-]
-
-const JAVA_MEMBERS: Record<(typeof JAVA_MEMBER_TYPES)[number], SnippetSpec[]> = {
-  List: LIST_MEMBERS,
-  ArrayList: LIST_MEMBERS,
-  Map: MAP_MEMBERS,
-  HashMap: MAP_MEMBERS,
-  Set: SET_MEMBERS,
-  HashSet: SET_MEMBERS,
-  String: [
-    { label: 'length', detail: 'int length()', insertText: 'length()' },
-    { label: 'charAt', detail: 'char charAt(int index)', insertText: 'charAt(${1:index})' },
-    { label: 'substring', detail: 'String substring(int beginIndex)', insertText: 'substring(${1:beginIndex})' },
-    {
-      label: 'substring',
-      detail: 'String substring(int beginIndex, int endIndex)',
-      insertText: 'substring(${1:beginIndex}, ${2:endIndex})',
-    },
-    { label: 'indexOf', detail: 'int indexOf(String str)', insertText: 'indexOf(${1:str})' },
-    { label: 'lastIndexOf', detail: 'int lastIndexOf(String str)', insertText: 'lastIndexOf(${1:str})' },
-    { label: 'contains', detail: 'boolean contains(CharSequence s)', insertText: 'contains(${1:s})' },
-    { label: 'startsWith', detail: 'boolean startsWith(String prefix)', insertText: 'startsWith(${1:prefix})' },
-    { label: 'endsWith', detail: 'boolean endsWith(String suffix)', insertText: 'endsWith(${1:suffix})' },
-    { label: 'toUpperCase', detail: 'String toUpperCase()', insertText: 'toUpperCase()' },
-    { label: 'toLowerCase', detail: 'String toLowerCase()', insertText: 'toLowerCase()' },
-    { label: 'trim', detail: 'String trim()', insertText: 'trim()' },
-    { label: 'strip', detail: 'String strip()', insertText: 'strip()' },
-    {
-      label: 'replace',
-      detail: 'String replace(CharSequence target, CharSequence replacement)',
-      insertText: 'replace(${1:target}, ${2:replacement})',
-    },
-    { label: 'split', detail: 'String[] split(String regex)', insertText: 'split(${1:regex})' },
-    { label: 'equals', detail: 'boolean equals(Object obj)', insertText: 'equals(${1:obj})' },
-    {
-      label: 'equalsIgnoreCase',
-      detail: 'boolean equalsIgnoreCase(String other)',
-      insertText: 'equalsIgnoreCase(${1:other})',
-    },
-    { label: 'isEmpty', detail: 'boolean isEmpty()', insertText: 'isEmpty()' },
-    { label: 'isBlank', detail: 'boolean isBlank()', insertText: 'isBlank()' },
-    { label: 'toCharArray', detail: 'char[] toCharArray()', insertText: 'toCharArray()' },
-    { label: 'concat', detail: 'String concat(String str)', insertText: 'concat(${1:str})' },
-    { label: 'compareTo', detail: 'int compareTo(String other)', insertText: 'compareTo(${1:other})' },
-    { label: 'matches', detail: 'boolean matches(String regex)', insertText: 'matches(${1:regex})' },
-    { label: 'repeat', detail: 'String repeat(int count)', insertText: 'repeat(${1:count})' },
+const CSHARP_MEMBERS: Record<string, SnippetSpec[]> = {
+  List: [
+    { label: 'Add', detail: 'void Add(T item)', insertText: 'Add(${1:item})' },
+    { label: 'Count', detail: 'int Count', insertText: 'Count' },
+    { label: 'Contains', detail: 'bool Contains(T item)', insertText: 'Contains(${1:item})' },
+    { label: 'Remove', detail: 'bool Remove(T item)', insertText: 'Remove(${1:item})' },
+    { label: 'RemoveAt', detail: 'void RemoveAt(int index)', insertText: 'RemoveAt(${1:index})' },
+    { label: 'Insert', detail: 'void Insert(int index, T item)', insertText: 'Insert(${1:index}, ${2:item})' },
+    { label: 'IndexOf', detail: 'int IndexOf(T item)', insertText: 'IndexOf(${1:item})' },
+    { label: 'Sort', detail: 'void Sort()', insertText: 'Sort()' },
+    { label: 'Reverse', detail: 'void Reverse()', insertText: 'Reverse()' },
+    { label: 'Clear', detail: 'void Clear()', insertText: 'Clear()' },
+    ...LINQ,
   ],
-  Scanner: [
-    { label: 'nextInt', detail: 'int nextInt()', insertText: 'nextInt()' },
-    { label: 'nextLong', detail: 'long nextLong()', insertText: 'nextLong()' },
-    { label: 'nextDouble', detail: 'double nextDouble()', insertText: 'nextDouble()' },
-    { label: 'next', detail: 'String next()', insertText: 'next()' },
-    { label: 'nextLine', detail: 'String nextLine()', insertText: 'nextLine()' },
-    { label: 'nextBoolean', detail: 'boolean nextBoolean()', insertText: 'nextBoolean()' },
-    { label: 'hasNext', detail: 'boolean hasNext()', insertText: 'hasNext()' },
-    { label: 'hasNextInt', detail: 'boolean hasNextInt()', insertText: 'hasNextInt()' },
-    { label: 'hasNextLine', detail: 'boolean hasNextLine()', insertText: 'hasNextLine()' },
-    { label: 'close', detail: 'void close()', insertText: 'close()' },
+  Dictionary: [
+    { label: 'ContainsKey', detail: 'bool ContainsKey(TKey key)', insertText: 'ContainsKey(${1:key})' },
+    { label: 'TryGetValue', detail: 'bool TryGetValue(TKey key, out TValue value)', insertText: 'TryGetValue(${1:key}, out var ${2:valor})' },
+    { label: 'GetValueOrDefault', detail: 'TValue GetValueOrDefault(TKey key)', insertText: 'GetValueOrDefault(${1:key})' },
+    { label: 'Add', detail: 'void Add(TKey key, TValue value)', insertText: 'Add(${1:key}, ${2:value})' },
+    { label: 'Remove', detail: 'bool Remove(TKey key)', insertText: 'Remove(${1:key})' },
+    { label: 'Keys', detail: 'KeyCollection Keys', insertText: 'Keys' },
+    { label: 'Values', detail: 'ValueCollection Values', insertText: 'Values' },
+    { label: 'Count', detail: 'int Count', insertText: 'Count' },
+  ],
+  HashSet: [
+    { label: 'Add', detail: 'bool Add(T item)', insertText: 'Add(${1:item})' },
+    { label: 'Count', detail: 'int Count', insertText: 'Count' },
+    { label: 'Contains', detail: 'bool Contains(T item)', insertText: 'Contains(${1:item})' },
+    { label: 'Remove', detail: 'bool Remove(T item)', insertText: 'Remove(${1:item})' },
+  ],
+  Queue: [
+    { label: 'Enqueue', detail: 'void Enqueue(T item)', insertText: 'Enqueue(${1:item})' },
+    { label: 'Dequeue', detail: 'T Dequeue()', insertText: 'Dequeue()' },
+    { label: 'Peek', detail: 'T Peek()', insertText: 'Peek()' },
+    { label: 'Count', detail: 'int Count', insertText: 'Count' },
+    { label: 'Contains', detail: 'bool Contains(T item)', insertText: 'Contains(${1:item})' },
+  ],
+  Stack: [
+    { label: 'Push', detail: 'void Push(T item)', insertText: 'Push(${1:item})' },
+    { label: 'Pop', detail: 'T Pop()', insertText: 'Pop()' },
+    { label: 'Peek', detail: 'T Peek()', insertText: 'Peek()' },
+    { label: 'Count', detail: 'int Count', insertText: 'Count' },
+    { label: 'Contains', detail: 'bool Contains(T item)', insertText: 'Contains(${1:item})' },
+  ],
+  string: [
+    { label: 'Length', detail: 'int Length', insertText: 'Length' },
+    { label: 'ToUpper', detail: 'string ToUpper()', insertText: 'ToUpper()' },
+    { label: 'ToLower', detail: 'string ToLower()', insertText: 'ToLower()' },
+    { label: 'Trim', detail: 'string Trim()', insertText: 'Trim()' },
+    { label: 'Split', detail: 'string[] Split(char separator)', insertText: 'Split(${1:\' \'})' },
+    { label: 'Substring', detail: 'string Substring(int start, int length)', insertText: 'Substring(${1:start}, ${2:length})' },
+    { label: 'IndexOf', detail: 'int IndexOf(string value)', insertText: 'IndexOf(${1:value})' },
+    { label: 'Contains', detail: 'bool Contains(string value)', insertText: 'Contains(${1:value})' },
+    { label: 'StartsWith', detail: 'bool StartsWith(string value)', insertText: 'StartsWith(${1:value})' },
+    { label: 'EndsWith', detail: 'bool EndsWith(string value)', insertText: 'EndsWith(${1:value})' },
+    { label: 'Replace', detail: 'string Replace(string old, string new)', insertText: 'Replace(${1:old}, ${2:new})' },
+    { label: 'ToCharArray', detail: 'char[] ToCharArray()', insertText: 'ToCharArray()' },
   ],
   StringBuilder: [
-    { label: 'append', detail: 'StringBuilder append(String str)', insertText: 'append(${1:str})' },
-    { label: 'toString', detail: 'String toString()', insertText: 'toString()' },
-    { label: 'reverse', detail: 'StringBuilder reverse()', insertText: 'reverse()' },
-    {
-      label: 'insert',
-      detail: 'StringBuilder insert(int offset, String str)',
-      insertText: 'insert(${1:offset}, ${2:str})',
-    },
-    { label: 'deleteCharAt', detail: 'StringBuilder deleteCharAt(int index)', insertText: 'deleteCharAt(${1:index})' },
-    {
-      label: 'delete',
-      detail: 'StringBuilder delete(int start, int end)',
-      insertText: 'delete(${1:start}, ${2:end})',
-    },
-    { label: 'length', detail: 'int length()', insertText: 'length()' },
-    { label: 'charAt', detail: 'char charAt(int index)', insertText: 'charAt(${1:index})' },
-    {
-      label: 'setCharAt',
-      detail: 'void setCharAt(int index, char ch)',
-      insertText: 'setCharAt(${1:index}, ${2:ch})',
-    },
-    { label: 'indexOf', detail: 'int indexOf(String str)', insertText: 'indexOf(${1:str})' },
-    {
-      label: 'replace',
-      detail: 'StringBuilder replace(int start, int end, String str)',
-      insertText: 'replace(${1:start}, ${2:end}, ${3:str})',
-    },
+    { label: 'Append', detail: 'StringBuilder Append(object value)', insertText: 'Append(${1:value})' },
+    { label: 'AppendLine', detail: 'StringBuilder AppendLine(string value)', insertText: 'AppendLine(${1:value})' },
+    { label: 'Insert', detail: 'StringBuilder Insert(int index, string value)', insertText: 'Insert(${1:index}, ${2:value})' },
+    { label: 'Length', detail: 'int Length', insertText: 'Length' },
+    { label: 'ToString', detail: 'string ToString()', insertText: 'ToString()' },
   ],
 }
 
-// Static methods called directly on the type name — `Integer.parseInt(s)`,
-// not on an instance — so these need no declaration lookup at all: if the
-// identifier right before the `.` is literally one of these keys, that's
-// the whole match. Deliberately narrow (only the statics asked for): a
-// boxed Integer/Double INSTANCE's own methods (intValue(), compareTo(),
-// ...) are out of scope here, not part of this request.
-const JAVA_STATIC_MEMBERS: Partial<Record<string, SnippetSpec[]>> = {
-  Integer: [
-    { label: 'parseInt', detail: 'static int parseInt(String s)', insertText: 'parseInt(${1:s})' },
-    { label: 'toString', detail: 'static String toString(int i)', insertText: 'toString(${1:i})' },
-    { label: 'valueOf', detail: 'static Integer valueOf(String s)', insertText: 'valueOf(${1:s})' },
+// Members called on the type itself, like `int.Parse(s)`: the identifier
+// before the dot is the whole match, no variable to look up.
+const CSHARP_STATIC_MEMBERS: Record<string, SnippetSpec[]> = {
+  Console: [
+    { label: 'WriteLine', detail: 'void WriteLine(object value)', insertText: 'WriteLine(${1:value})' },
+    { label: 'Write', detail: 'void Write(object value)', insertText: 'Write(${1:value})' },
+    { label: 'ReadLine', detail: 'string ReadLine()', insertText: 'ReadLine()' },
   ],
-  Double: [
-    { label: 'parseDouble', detail: 'static double parseDouble(String s)', insertText: 'parseDouble(${1:s})' },
-    { label: 'toString', detail: 'static String toString(double d)', insertText: 'toString(${1:d})' },
-    { label: 'valueOf', detail: 'static Double valueOf(String s)', insertText: 'valueOf(${1:s})' },
+  Math: [
+    { label: 'Max', detail: 'Max(a, b)', insertText: 'Max(${1:a}, ${2:b})' },
+    { label: 'Min', detail: 'Min(a, b)', insertText: 'Min(${1:a}, ${2:b})' },
+    { label: 'Abs', detail: 'Abs(value)', insertText: 'Abs(${1:value})' },
+    { label: 'Pow', detail: 'double Pow(double x, double y)', insertText: 'Pow(${1:x}, ${2:y})' },
+    { label: 'Sqrt', detail: 'double Sqrt(double d)', insertText: 'Sqrt(${1:d})' },
+    { label: 'Round', detail: 'double Round(double value, int digits)', insertText: 'Round(${1:value}, ${2:digits})' },
+    { label: 'PI', detail: 'const double PI', insertText: 'PI' },
+  ],
+  int: [
+    { label: 'Parse', detail: 'static int Parse(string s)', insertText: 'Parse(${1:s})' },
+    { label: 'TryParse', detail: 'static bool TryParse(string s, out int result)', insertText: 'TryParse(${1:s}, out var ${2:valor})' },
+  ],
+  double: [
+    { label: 'Parse', detail: 'static double Parse(string s)', insertText: 'Parse(${1:s})' },
+    { label: 'TryParse', detail: 'static bool TryParse(string s, out double result)', insertText: 'TryParse(${1:s}, out var ${2:valor})' },
+  ],
+  string: [
+    { label: 'Join', detail: 'static string Join(string separator, IEnumerable values)', insertText: 'Join(${1:separator}, ${2:values})' },
+    { label: 'IsNullOrEmpty', detail: 'static bool IsNullOrEmpty(string value)', insertText: 'IsNullOrEmpty(${1:value})' },
+  ],
+  char: [
+    { label: 'IsUpper', detail: 'static bool IsUpper(char c)', insertText: 'IsUpper(${1:c})' },
+    { label: 'IsLower', detail: 'static bool IsLower(char c)', insertText: 'IsLower(${1:c})' },
+    { label: 'IsDigit', detail: 'static bool IsDigit(char c)', insertText: 'IsDigit(${1:c})' },
+    { label: 'IsLetter', detail: 'static bool IsLetter(char c)', insertText: 'IsLetter(${1:c})' },
+    { label: 'ToUpper', detail: 'static char ToUpper(char c)', insertText: 'ToUpper(${1:c})' },
+    { label: 'ToLower', detail: 'static char ToLower(char c)', insertText: 'ToLower(${1:c})' },
   ],
 }
 
-// `.length` is a FIELD on every array type (`int[]`, `String[]`, a custom
-// type's array, doesn't matter), not a method — no parentheses, and no
-// per-element-type list to look up since every array has exactly this one
-// member. Handled as its own case rather than folded into JAVA_MEMBERS,
-// which is keyed by declared type name and has no entry that means "any
-// array of anything."
-const ARRAY_LENGTH_FIELD: SnippetSpec = {
-  label: 'length',
-  detail: 'int length (campo do array, sem parênteses)',
-  insertText: 'length',
-}
+const CSHARP_ARRAY_MEMBERS: SnippetSpec[] = [{ label: 'Length', detail: 'int Length', insertText: 'Length' }, ...LINQ]
 
-// Scans everything in the buffer before the cursor for a declaration or
-// parameter of one of JAVA_MEMBER_TYPES naming this exact variable —
-// `String texto = ...`, `Scanner scanner = ...`, `List<String> nomes = ...`,
-// or a method parameter like `(String texto)` all match. The optional
-// `(?:<[\s\S]*?>)?` segment skips over generic type arguments (including
-// nested ones like `Map<String, List<Integer>>`) without trying to parse
-// them for real. Source-order only (a declaration after the use site won't
-// be found), which matches how these single-file student submissions
-// actually read.
-function inferJavaVariableType(
-  model: editor.ITextModel,
-  position: Position,
-  varName: string,
-): (typeof JAVA_MEMBER_TYPES)[number] | undefined {
-  const textBefore = model.getValueInRange({
-    startLineNumber: 1,
-    startColumn: 1,
-    endLineNumber: position.lineNumber,
-    endColumn: position.column,
-  })
-  const declRe = new RegExp(`\\b(${JAVA_MEMBER_TYPES.join('|')})(?:<[\\s\\S]*?>)?\\s+${varName}\\s*[=;,)]`)
-  const match = declRe.exec(textBefore)
-  return match?.[1] as (typeof JAVA_MEMBER_TYPES)[number] | undefined
-}
-
-// Same shape as inferJavaVariableType but for `SomeType[] varName` — the
-// element type is intentionally unconstrained (`\w+`, not JAVA_MEMBER_TYPES)
-// since `.length` applies identically to an array of anything, including
-// types this curated map has never heard of (e.g. `FilaAtendimento[]`).
-function isJavaArrayVariable(model: editor.ITextModel, position: Position, varName: string): boolean {
-  const textBefore = model.getValueInRange({
-    startLineNumber: 1,
-    startColumn: 1,
-    endLineNumber: position.lineNumber,
-    endColumn: position.column,
-  })
-  const declRe = new RegExp(`\\b\\w+(?:<[\\s\\S]*?>)?\\[\\]\\s+${varName}\\s*[=;,)]`)
-  return declRe.test(textBefore)
+// Finds the members of a variable declared before the cursor, either with
+// its type (`List<int> notas`, `string texto`, `int[] valores`) or with
+// `var x = new List<int>()`.
+export function csharpMembersOf(source: string, name: string): SnippetSpec[] | undefined {
+  const types = Object.keys(CSHARP_MEMBERS).join('|')
+  if (new RegExp(`\\b\\w+(?:<[^;=()]*>)?(?:\\[\\])+\\s+${name}\\s*(?:[=;,)]|\\bin\\b)`).test(source)) return CSHARP_ARRAY_MEMBERS
+  const typed = new RegExp(`\\b(${types})(?:<[^;=()]*>)?\\s+${name}\\s*(?:[=;,)]|\\bin\\b)`).exec(source)
+  const inferred = new RegExp(`\\bvar\\s+${name}\\s*=\\s*new\\s+(${types})\\b`).exec(source)
+  const type = typed?.[1] ?? inferred?.[1]
+  return type ? CSHARP_MEMBERS[type] : undefined
 }
 
 function toSuggestions(
@@ -390,42 +277,26 @@ function toSuggestions(
   }))
 }
 
-function registerJavaMemberCompletions(monaco: Monaco): void {
-  monaco.languages.registerCompletionItemProvider('java', {
+function registerCSharpMemberCompletions(monaco: Monaco): void {
+  monaco.languages.registerCompletionItemProvider('csharp', {
     triggerCharacters: ['.'],
     provideCompletionItems(model: editor.ITextModel, position: Position) {
-      const lineUpToCursor = model.getValueInRange({
-        startLineNumber: position.lineNumber,
+      const before = model.getValueInRange({
+        startLineNumber: 1,
         startColumn: 1,
         endLineNumber: position.lineNumber,
         endColumn: position.column,
       })
-      const varMatch = /([A-Za-z_]\w*)\.$/.exec(lineUpToCursor)
-      if (!varMatch) return { suggestions: [] }
-      const varName = varMatch[1]
-
+      const target = /([A-Za-z_]\w*)\.$/.exec(before)?.[1]
+      if (!target) return { suggestions: [] }
+      const members = CSHARP_STATIC_MEMBERS[target] ?? csharpMembersOf(before, target)
+      if (!members) return { suggestions: [] }
       const range = {
         startLineNumber: position.lineNumber,
         endLineNumber: position.lineNumber,
         startColumn: position.column,
         endColumn: position.column,
       }
-
-      // Static call on the type name itself (`Integer.parseInt(...)`) takes
-      // priority — it's an exact match on the identifier, not a guess.
-      const staticMembers = JAVA_STATIC_MEMBERS[varName]
-      if (staticMembers) {
-        return { suggestions: toSuggestions(monaco, staticMembers, monaco.languages.CompletionItemKind.Method, range) }
-      }
-
-      if (isJavaArrayVariable(model, position, varName)) {
-        return { suggestions: toSuggestions(monaco, [ARRAY_LENGTH_FIELD], monaco.languages.CompletionItemKind.Field, range) }
-      }
-
-      const type = inferJavaVariableType(model, position, varName)
-      const members = type ? JAVA_MEMBERS[type] : undefined
-      if (!members) return { suggestions: [] }
-
       return { suggestions: toSuggestions(monaco, members, monaco.languages.CompletionItemKind.Method, range) }
     },
   })

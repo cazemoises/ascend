@@ -67,34 +67,17 @@ process.stdin.on('end', () => {
   console.log();
 });
 `,
-  // Plain and complete, like the go/javascript templates above — not using
-  // the [[ASCEND::RUNNER]] marker split. That convention is scoped to a
-  // challenge's own custom starter_code (Python tab only, see templateFor
-  // below), not these generic per-language fallbacks; go/javascript don't
-  // use it here either, so this stays consistent with them rather than
-  // inventing a new split just for Java's default template. The judge
-  // compiles this as Solution.java and runs `java Solution`, so the
-  // runnable class must keep this exact name.
-  java: `import java.util.Scanner;
-
-public class Solution {
-    public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
-        int a = scanner.nextInt();
-        int b = scanner.nextInt();
+  // Plain and complete, without the [[ASCEND::RUNNER]] split: that belongs
+  // to a challenge's own starter code (see templateFor below).
+  csharp: `class Program
+{
+    static void Main()
+    {
+        int a = int.Parse(Console.ReadLine());
+        int b = int.Parse(Console.ReadLine());
         // TODO
-        System.out.println();
+        Console.WriteLine();
     }
-}
-`,
-  c: `#include <stdio.h>
-
-int main(void) {
-    int a, b;
-    scanf("%d %d", &a, &b);
-    // TODO
-    printf("\\n");
-    return 0;
 }
 `,
   cpp: `#include <iostream>
@@ -130,15 +113,14 @@ function visibleTemplate(starter: string): string {
 
 // SQL is deliberately excluded: it has no tab of its own (see the editor
 // toolbar below), so it never needs a template swap or a tab label.
-const LANGUAGES: SubmissionLanguage[] = ['python', 'go', 'javascript', 'java', 'c', 'cpp']
+const LANGUAGES: SubmissionLanguage[] = ['python', 'go', 'javascript', 'csharp', 'cpp']
 
 const FILE_NAMES: Record<SubmissionLanguage, string> = {
   sql: 'query.sql',
   python: 'solution.py',
   go: 'main.go',
   javascript: 'solution.js',
-  java: 'Solution.java',
-  c: 'solution.c',
+  csharp: 'solution.cs',
   cpp: 'solution.cpp',
 }
 

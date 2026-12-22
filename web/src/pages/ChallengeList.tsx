@@ -79,7 +79,7 @@ const EMPTY_TEST_CASE: TestCaseDraft = {
 }
 
 const DIFFICULTY_FILTER_OPTIONS: ChallengeDifficulty[] = ['easy', 'medium', 'hard']
-const LANGUAGE_FILTER_OPTIONS: SubmissionLanguage[] = ['python', 'javascript', 'go', 'sql', 'java', 'c', 'cpp']
+const LANGUAGE_FILTER_OPTIONS: SubmissionLanguage[] = ['python', 'javascript', 'go', 'sql', 'csharp', 'cpp']
 
 type JsonImportPreview = {
   collectionTitle: string
@@ -120,7 +120,7 @@ function readSavedTrack(): string | null {
 // page offers (keep in sync with ChallengePage's LANGUAGES).
 function acceptedLanguages(challenge: Challenge): SubmissionLanguage[] {
   if (challenge.language) return [challenge.language]
-  return ['python', 'go', 'javascript', 'java', 'c', 'cpp']
+  return ['python', 'go', 'javascript', 'csharp', 'cpp']
 }
 
 function matchesFilters(

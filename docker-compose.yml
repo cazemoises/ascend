@@ -72,7 +72,7 @@ services:
     profiles: ["build-only"]
     command: ["true"]
 
-  # Sandbox image for C/C++ challenges — same build-only shape as sqlite
+  # Sandbox image for C++ challenges — same build-only shape as sqlite
   # above, tags ascend-cpp:latest for the judge to launch as a sibling
   # container (see executor.go).
   cpp:
@@ -80,6 +80,15 @@ services:
       context: .
       dockerfile: docker/cpp.Dockerfile
     image: ascend-cpp:latest
+    profiles: ["build-only"]
+    command: ["true"]
+
+  # Sandbox image for C# challenges, same build-only shape as the two above.
+  csharp:
+    build:
+      context: .
+      dockerfile: docker/csharp/Dockerfile
+    image: ascend-csharp:latest
     profiles: ["build-only"]
     command: ["true"]
 

@@ -21,8 +21,7 @@ var validLanguages = map[string]bool{
 	"python":     true,
 	"javascript": true,
 	"sql":        true,
-	"java":       true,
-	"c":          true,
+	"csharp":     true,
 	"cpp":        true,
 }
 
@@ -44,7 +43,7 @@ func (h *ChallengesHandler) CreateSubmission(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if !validLanguages[body.Language] {
-		writeError(w, http.StatusUnprocessableEntity, "language must be go, python, javascript, java, c, cpp, or sql")
+		writeError(w, http.StatusUnprocessableEntity, "language must be go, python, javascript, csharp, cpp, or sql")
 		return
 	}
 	if len(body.SourceCode) > 65536 {

@@ -29,7 +29,7 @@ export const DIFFICULTY_LABELS: Record<ChallengeDifficulty, string> = {
   medium: 'Médio',
   hard: 'Difícil',
 }
-export type SubmissionLanguage = 'python' | 'go' | 'javascript' | 'sql' | 'java' | 'c' | 'cpp'
+export type SubmissionLanguage = 'python' | 'go' | 'javascript' | 'sql' | 'csharp' | 'cpp'
 // A challenge's language: null keeps today's multi-language behavior (the
 // student picks from every SubmissionLanguage). A non-null value pins the
 // challenge to exactly that one — enforced generically server-side

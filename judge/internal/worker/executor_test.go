@@ -12,8 +12,7 @@ func TestContainerConfig(t *testing.T) {
 		{LanguageJavaScript, "node:20-alpine", "solution.js"},
 		{LanguageGo, "golang:1.26-alpine", "solution.go"},
 		{LanguageSQL, "ascend-sqlite:latest", "solution.sql"},
-		{LanguageJava, "eclipse-temurin:21-jdk-alpine", "Solution.java"},
-		{LanguageC, "ascend-cpp:latest", "solution.c"},
+		{LanguageCSharp, "ascend-csharp:latest", "solution.cs"},
 		{LanguageCPP, "ascend-cpp:latest", "solution.cpp"},
 	}
 
@@ -37,8 +36,9 @@ func TestContainerConfig(t *testing.T) {
 }
 
 func TestContainerConfig_UnsupportedLanguage(t *testing.T) {
-	_, _, _, err := containerConfig(Language("ruby"))
-	if err == nil {
-		t.Fatal("expected an error for an unsupported language")
+	for _, lang := range []Language{"ruby", "java", "c"} {
+		if _, _, _, err := containerConfig(lang); err == nil {
+			t.Errorf("containerConfig(%q): expected an error for an unsupported language", lang)
+		}
 	}
 }
