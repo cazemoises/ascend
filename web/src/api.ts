@@ -12,6 +12,9 @@ export interface AuthUser {
   // gate on everywhere except the toggle's own visibility.
   real_role: UserRole
   effective_role: UserRole
+  // Which optional sections this person has; absent from an older API.
+  sees_recordings?: boolean
+  has_courses?: boolean
 }
 
 export class ApiError extends Error {
@@ -611,3 +614,147 @@ export function resetDesignStep(slug: string, step: 'montar' | 'proteger') {
 export function getApiVersion() {
   return requestJSON<{ version: string }>('/api/v1/version')
 }
+
+// ---------- Cursos e turmas ----------
+
+export interface CourseSummary {
+  slug: string
+  title: string
+  tagline: string
+  published: boolean
+  // Whether the viewer may open its lessons.
+  open: boolean
+  expires_on: string | null
+  lessons: number
+  lessons_done: number
+  exercises: number
+  exercises_solved: number
+}
+export interface CourseLessonSummary {
+  id: string
+  title: string
+  summary: string
+  minutes: number
+  published: boolean
+  preview: boolean
+  open: boolean
+  has_video: boolean
+  done: boolean
+  exercises: number
+  exercises_solved: number
+}
+export interface CourseDetail extends CourseSummary {
+  description: string
+  offer: string
+  requested: boolean
+  outline: CourseLessonSummary[]
+}
+export interface CourseItem {
+  kind: 'challenge' | 'design'
+  // Challenge id, or design case slug.
+  ref: string
+  title: string
+  difficulty?: ChallengeDifficulty
+  solved: boolean
+  course_only: boolean
+}
+export interface CourseLesson extends CourseLessonSummary {
+  course_slug: string
+  course_title: string
+  notes: string
+  items: CourseItem[]
+  // Only for the teacher.
+  video_link?: string
+}
+export interface CoursePlayback {
+  kind: 'drive' | 'youtube'
+  embed_url: string
+  link?: string
+  share_with?: string
+}
+export interface CourseInput {
+  slug: string
+  title: string
+  tagline: string
+  description: string
+  offer: string
+  published: boolean
+}
+export interface CourseLessonInput {
+  title: string
+  summary: string
+  notes: string
+  minutes: number
+  published: boolean
+  preview: boolean
+  video_link: string
+  items: Pick<CourseItem, 'kind' | 'ref' | 'course_only'>[]
+}
+export interface ClassMember {
+  email: string
+  expires_on: string | null
+  active: boolean
+  joined: boolean
+}
+export interface StudentClass {
+  id: string
+  name: string
+  sees_recordings: boolean
+  courses: string[]
+  members: ClassMember[]
+}
+export interface CourseRequest {
+  course_slug: string
+  course_title: string
+  user_id: string
+  email: string
+  created_at: string
+}
+
+const send = <T>(method: string, path: string, body?: unknown) =>
+  requestJSON<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+const coursePath = (slug: string) => `/api/v1/courses/${encodeURIComponent(slug)}`
+const courseLessonPath = (slug: string, id: string) => `${coursePath(slug)}/lessons/${encodeURIComponent(id)}`
+
+export const listCourses = () => requestJSON<CourseSummary[]>('/api/v1/courses')
+export const getCourse = (slug: string) => requestJSON<CourseDetail>(coursePath(slug))
+export const requestCourse = (slug: string) => send<void>('POST', `${coursePath(slug)}/request`)
+export const getCourseLesson = (slug: string, id: string) => requestJSON<CourseLesson>(courseLessonPath(slug, id))
+export const playCourseLesson = (slug: string, id: string) =>
+  send<CoursePlayback>('POST', `${courseLessonPath(slug, id)}/play`)
+export const setCourseLessonDone = (slug: string, id: string, done: boolean) =>
+  send<void>('PUT', `${courseLessonPath(slug, id)}/done`, { done })
+
+export const createCourse = (input: CourseInput) => send<{ slug: string }>('POST', '/api/v1/courses', input)
+export const updateCourse = (slug: string, input: CourseInput) => send<{ slug: string }>('PUT', coursePath(slug), input)
+export const deleteCourse = (slug: string) => send<void>('DELETE', coursePath(slug))
+export const saveCourseLesson = (slug: string, id: string | null, input: CourseLessonInput) =>
+  id
+    ? send<{ id: string; warning?: string }>('PUT', courseLessonPath(slug, id), input)
+    : send<{ id: string; warning?: string }>('POST', `${coursePath(slug)}/lessons`, input)
+export const deleteCourseLesson = (slug: string, id: string) => send<void>('DELETE', courseLessonPath(slug, id))
+export const orderCourseLessons = (slug: string, ids: string[]) =>
+  send<void>('PUT', `${coursePath(slug)}/lessons/order`, { ids })
+
+export const listClasses = () => requestJSON<StudentClass[]>('/api/v1/classes')
+export const saveClass = (id: string | null, input: Pick<StudentClass, 'name' | 'sees_recordings' | 'courses'>) =>
+  send<{ id: string }>(id ? 'PUT' : 'POST', id ? `/api/v1/classes/${id}` : '/api/v1/classes', {
+    name: input.name,
+    sees_recordings: input.sees_recordings,
+    courses: input.courses,
+  })
+export const deleteClass = (id: string) => send<void>('DELETE', `/api/v1/classes/${id}`)
+export const addClassMembers = (id: string, emails: string[], expiresOn: string | null) =>
+  send<void>('POST', `/api/v1/classes/${id}/members`, { emails, expires_on: expiresOn })
+export const removeClassMember = (id: string, email: string) =>
+  send<void>('DELETE', `/api/v1/classes/${id}/members/${encodeURIComponent(email)}`)
+export const listCourseRequests = () => requestJSON<CourseRequest[]>('/api/v1/course-requests')
+export const approveCourseRequest = (request: CourseRequest, classId: string, expiresOn: string | null) =>
+  send<void>('POST', '/api/v1/course-requests/approve', {
+    course_slug: request.course_slug,
+    user_id: request.user_id,
+    class_id: classId,
+    expires_on: expiresOn,
+  })
+export const dismissCourseRequest = (request: CourseRequest) =>
+  send<void>('DELETE', `/api/v1/course-requests/${encodeURIComponent(request.course_slug)}/${request.user_id}`)

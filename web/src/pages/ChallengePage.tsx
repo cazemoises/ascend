@@ -1,7 +1,7 @@
 import { CodeEditor } from '../components/CodeEditor'
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import rehypeHighlight from 'rehype-highlight'
 
 import {
@@ -23,6 +23,7 @@ import { languageLabel } from '../lib/languages'
 import { BackLink } from '../components/BackLink'
 import { SampleIO } from '../components/SampleIO'
 import { usePageTitle } from '../lib/usePageTitle'
+import { returnPath } from '../lib/courses'
 import { AcceptedNext } from '../components/AcceptedNext'
 import { ErrorState } from '../components/ErrorState'
 import { Verdict } from '../components/Verdict'
@@ -133,6 +134,9 @@ export function ChallengePage() {
 
 function Workspace({ id }: { id: string }) {
   const { isTeacher, user, role } = useAuth()
+  const [params] = useSearchParams()
+  const lesson = returnPath(params)
+  const back = lesson ? <BackLink to={lesson}>Voltar à aula</BackLink> : <BackLink to="/">Desafios</BackLink>
 
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   usePageTitle(challenge?.title)
@@ -305,7 +309,7 @@ function Workspace({ id }: { id: string }) {
   if (error && !challenge) {
     return (
       <main className="page-shell">
-        <BackLink to="/">Desafios</BackLink>
+        {back}
         <ErrorState title="Não consegui abrir o desafio" message={error} />
       </main>
     )
@@ -315,13 +319,13 @@ function Workspace({ id }: { id: string }) {
     <main className="page-shell page-shell--workspace">
       {loading || !challenge || challenge.id !== id ? (
         <>
-          <BackLink to="/">Desafios</BackLink>
+          {back}
           <p className="status-message" role="status">Carregando desafio…</p>
         </>
       ) : (
         <div className="workspace">
           <section className="workspace__brief">
-            <BackLink to="/">Desafios</BackLink>
+            {back}
             <div>
               <h1>{challenge.title}</h1>
               <p className="workspace__limits">
@@ -409,7 +413,15 @@ function Workspace({ id }: { id: string }) {
               ) : null}
               {!running && result ? (
                 <Verdict key={result.id} submission={result}>
-                  {result.status === 'accepted' ? <AcceptedNext challengeId={challenge.id} title={challenge.title} /> : null}
+                  {result.status === 'accepted' ? (
+                    lesson ? (
+                      <div className="verdict-panel__next">
+                        <Link className="btn btn--primary" to={lesson}>Voltar à aula</Link>
+                      </div>
+                    ) : (
+                      <AcceptedNext challengeId={challenge.id} title={challenge.title} />
+                    )
+                  ) : null}
                 </Verdict>
               ) : null}
               {!running && !result && !submitError ? (

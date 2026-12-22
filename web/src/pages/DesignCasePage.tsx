@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BackLink } from '../components/BackLink'
 import { ErrorState } from '../components/ErrorState'
 import { usePageTitle } from '../lib/usePageTitle'
+import { returnPath } from '../lib/courses'
 import { useParams, useSearchParams } from 'react-router-dom'
 
 import { getDesignCase, type DesignCaseDetail, type DesignExercise } from '../api'
@@ -23,7 +24,12 @@ export function DesignCasePage() {
 
   const requested = params.get('etapa') as StepKey | null
   const step: StepKey = requested && STEPS.includes(requested) ? requested : 'ler'
-  const goTo = (next: StepKey) => setParams({ etapa: next }, { replace: false })
+  const lesson = returnPath(params)
+  const back = lesson ? <BackLink to={lesson}>Voltar à aula</BackLink> : <BackLink to="/design">Casos de design</BackLink>
+  const goTo = (next: StepKey) => setParams((p) => {
+      p.set('etapa', next)
+      return p
+    })
 
   // Answers update the page in place; what's done follows from them.
   function setExercise(exercise: DesignExercise) {
@@ -51,7 +57,7 @@ export function DesignCasePage() {
   if (error) {
     return (
       <main className="page-shell design-page">
-        <BackLink to="/design">Casos de design</BackLink>
+        {back}
         <ErrorState title="Não consegui abrir o caso" message={error} />
       </main>
     )
@@ -68,7 +74,7 @@ export function DesignCasePage() {
 
   return (
     <main className="page-shell design-page">
-      <BackLink to="/design">Casos de design</BackLink>
+      {back}
       <header className="page-head">
         <h1>{designCase.title}</h1>
       </header>

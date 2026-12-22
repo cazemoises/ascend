@@ -1,0 +1,359 @@
+/* Cursos: catálogo, ementa, aula, edição e acessos. */
+
+.course-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-list > li {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s5) 0;
+  border-top: 1px solid var(--line);
+}
+
+.course-list a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.course-list a:hover h2 {
+  text-decoration: underline;
+}
+
+.course-list a p {
+  max-width: 64ch;
+  margin-top: var(--s1);
+  color: var(--ink-2);
+}
+
+.course-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s5);
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.course-actions,
+.course-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.page-head .course-actions {
+  margin-top: var(--s4);
+}
+
+.course-actions:empty {
+  display: none;
+}
+
+.course-h2 {
+  margin: var(--s8) 0 var(--s3);
+}
+
+.course-sell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--s10);
+  align-items: start;
+}
+
+.offer {
+  position: sticky;
+  top: var(--s6);
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+}
+
+.lesson-step {
+  display: flex;
+  gap: var(--s4);
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 11px 0;
+}
+
+.lesson-step a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lesson-step a:hover {
+  text-decoration: underline;
+}
+
+.lesson-step p {
+  max-width: 60ch;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.lesson-step__locked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--ink-2);
+}
+
+.lesson-step .step__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--s3);
+}
+
+.course-lesson {
+  max-width: 960px;
+}
+
+.course-notes {
+  margin-top: var(--s8);
+}
+
+.course-foot {
+  margin-top: var(--s10);
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+
+.course-foot__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pass);
+}
+
+/* Edição */
+
+.course-edit {
+  max-width: 900px;
+}
+
+.course-edit__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s3);
+}
+
+.stack-form {
+  display: grid;
+  gap: var(--s5);
+}
+
+.course-edit section + .stack-form {
+  margin-top: var(--s10);
+}
+
+.stack-form label:not(.check),
+.inline-form label,
+.request-form label {
+  display: grid;
+  gap: 6px;
+}
+
+/* Só o rótulo pesa; o que se digita e as dicas, não. */
+.course-edit label :is(input, textarea, select) {
+  font-weight: 400;
+}
+
+.field-hint {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-2);
+  font-size: var(--t-s);
+}
+
+.field-hint.tone--warn {
+  color: var(--warn);
+}
+
+.form-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: var(--s4);
+  align-items: end;
+}
+
+.form-pair + .field-hint {
+  margin-top: calc(var(--s3) * -1);
+}
+
+.check {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+  color: var(--ink);
+  font-size: var(--t-m);
+}
+
+.check input {
+  flex: none;
+  margin: 2px 0 0;
+}
+
+.plain-fieldset {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plain-fieldset legend {
+  margin-bottom: var(--s2);
+  color: var(--ink-2);
+  font-size: var(--t-s);
+}
+
+.edit-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edit-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  min-height: 52px;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.edit-rows > li > a,
+.edit-rows__title {
+  flex: 1;
+  min-width: 180px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.edit-rows__meta {
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.order-buttons {
+  display: inline-flex;
+}
+
+.order-buttons button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.order-buttons button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+
+.order-buttons button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.btn--danger,
+.btn--danger:hover {
+  border-color: var(--fail);
+  color: var(--fail);
+}
+
+.class-section {
+  display: grid;
+  gap: var(--s5);
+  margin-bottom: var(--s10);
+  padding-top: var(--s6);
+  border-top: 1px solid var(--line-strong);
+}
+
+.class-section .course-edit__bar {
+  margin: 0;
+}
+
+input.title-input:not([type='checkbox']):not([type='radio']) {
+  flex: 1;
+  min-width: 0;
+  margin-left: calc(var(--s3) * -1);
+  border-color: transparent;
+  background: transparent;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+input.title-input:hover:not(:focus):not([type='checkbox']) {
+  border-color: var(--line-strong);
+}
+
+.inline-form,
+.request-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: flex-end;
+}
+
+.inline-form label {
+  flex: 0 1 260px;
+}
+
+.inline-form .inline-form__wide {
+  flex: 1 1 320px;
+}
+
+.inline-form label:has(input[type='date']),
+.request-form label:has(input[type='date']) {
+  flex: 0 0 170px;
+}
+
+.request-form select {
+  min-width: 150px;
+}
+
+.member-until {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .course-sell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s6);
+  }
+
+  .offer {
+    position: static;
+    grid-row: 1;
+  }
+
+  .lesson-step {
+    display: grid;
+    gap: var(--s1);
+  }
+
+  .lesson-step .step__meta {
+    justify-content: flex-start;
+  }
+}
