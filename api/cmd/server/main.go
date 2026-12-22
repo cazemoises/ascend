@@ -20,6 +20,7 @@ import (
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/caze/ascend/api/internal/courses"
 	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
 	appmw "github.com/caze/ascend/api/internal/middleware"
@@ -206,12 +207,14 @@ func main() {
 		addr = "0.0.0.0:8080"
 	}
 
-	var routerOpts []router.Option
+	courseStore := courses.NewStore(db)
+	routerOpts := []router.Option{router.WithCourses(courseStore)}
 	if svc, err := newLessonsService(db); err != nil {
 		slog.Error("lessons disabled: invalid Drive configuration", "err", err)
 	} else if svc != nil {
 		routerOpts = append(routerOpts, router.WithLessons(svc))
 		go svc.KeepWarm(context.Background())
+		go courses.Sweep(context.Background(), courseStore, svc.Revoke, 15*time.Minute)
 		slog.Info("lessons enabled")
 	} else {
 		slog.Info("lessons disabled: GDRIVE_SA_JSON / GDRIVE_FOLDER_ID not set")

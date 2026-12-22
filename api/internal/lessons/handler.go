@@ -24,6 +24,9 @@ type Handler struct {
 	IsTeacher func(r *http.Request) bool
 	// Email is the caller's address, the one recordings are opened to.
 	Email func(r *http.Request) string
+	// SeesRecordings reports whether the caller's classes let them see the
+	// mentoring recordings; defaults to true.
+	SeesRecordings func(r *http.Request) bool
 }
 
 func NewHandler(svc *Service) *Handler {
@@ -32,11 +35,17 @@ func NewHandler(svc *Service) *Handler {
 		ID:        func(r *http.Request) string { return r.PathValue("id") },
 		IsTeacher: func(*http.Request) bool { return false },
 		Email:     func(*http.Request) string { return "" },
+
+		SeesRecordings: func(*http.Request) bool { return true },
 	}
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	if !h.configured(w) {
+		return
+	}
+	if !h.SeesRecordings(r) {
+		writeJSON(w, http.StatusOK, []Lesson{})
 		return
 	}
 	lessons, err := h.svc.List(r.Context(), h.IsTeacher(r))
@@ -132,6 +141,10 @@ func (h *Handler) configured(w http.ResponseWriter) bool {
 
 func (h *Handler) allowed(w http.ResponseWriter, r *http.Request, want FileKind) (string, bool) {
 	if !h.configured(w) {
+		return "", false
+	}
+	if !h.SeesRecordings(r) {
+		writeErr(w, http.StatusNotFound, "aula não encontrada")
 		return "", false
 	}
 	id := h.ID(r)

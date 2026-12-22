@@ -282,7 +282,7 @@ func TestListChallengesForViewer_GroupedByCollectionOrdinalThenCreatedAt(t *test
 	}
 	t.Cleanup(func() { s.DeleteChallenge(ctx, chUncategorized.ID) })
 
-	items, err := s.ListChallengesForViewer(ctx, "", 100, 0)
+	items, err := s.ListChallengesForViewer(ctx, "", 100, 0, true)
 	if err != nil {
 		t.Fatalf("ListChallengesForViewer: %v", err)
 	}

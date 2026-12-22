@@ -263,16 +263,18 @@ func scanChallengeFeedItem(row interface {
 // have no group (and the challenges within them) sorted right after all
 // grouped ones, uncategorized challenges last of all — each item annotated
 // with whether viewerID has already solved it.
-func (s *Store) ListChallengesForViewer(ctx context.Context, viewerID string, limit, offset int) ([]ChallengeFeedItem, error) {
+func (s *Store) ListChallengesForViewer(ctx context.Context, viewerID string, limit, offset int, seesAll bool) ([]ChallengeFeedItem, error) {
 	query := `SELECT ` + challengeColumnsAliased + `, ` + solvedColumn("c.id", 3) + `,
 	        cc.title AS collection_title, cg.id AS group_id, cg.title AS group_title
 	 FROM challenges c
 	 LEFT JOIN challenge_collections cc ON cc.id = c.collection_id
 	 LEFT JOIN challenge_groups cg ON cg.id = cc.group_id
+	 WHERE $4::boolean OR NOT c.course_only
+	    OR can_see_challenge((SELECT u.email FROM users u WHERE u.id = NULLIF($3, '')::uuid), c.id)
 	 ORDER BY (cg.id IS NULL) ASC, cg.ordinal ASC,
 	          (c.collection_id IS NULL) ASC, cc.ordinal ASC, c.created_at ASC
 	 LIMIT $1 OFFSET $2`
-	args := []any{limit, offset, viewerID}
+	args := []any{limit, offset, viewerID, seesAll}
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -375,6 +377,18 @@ func (s *Store) UpdateChallenge(ctx context.Context, id string, req CreateChalle
 		return Challenge{}, err
 	}
 	return c, nil
+}
+
+// CanSeeChallenge applies the course-only rule for a student (or for nobody,
+// when email is empty). A missing challenge can't be seen.
+func (s *Store) CanSeeChallenge(ctx context.Context, email, id string) (bool, error) {
+	var ok bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COALESCE((SELECT can_see_challenge($1, ch.id) FROM challenges ch WHERE ch.id::text = $2), false)`, email, id).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("query challenge access: %w", err)
+	}
+	return ok, nil
 }
 
 func (s *Store) GetChallenge(ctx context.Context, id string) (Challenge, error) {

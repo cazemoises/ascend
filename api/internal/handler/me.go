@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/caze/ascend/api/internal/auth"
@@ -16,6 +17,36 @@ type MeResponse struct {
 	// RealRole is "teacher".
 	RealRole      string `json:"real_role"`
 	EffectiveRole string `json:"effective_role"`
+	// What the navigation offers: the mentoring recordings, and the courses
+	// once there is one to show.
+	SeesRecordings bool `json:"sees_recordings"`
+	HasCourses     bool `json:"has_courses"`
+}
+
+// Sections says which optional parts of the site a student gets.
+type Sections func(ctx context.Context, email string) (recordings, courses bool, err error)
+
+// MeWith is Me plus the sections the caller has; teachers have all of them.
+func MeWith(sections Sections) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, ok := auth.FromContext(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "not authenticated")
+			return
+		}
+		recordings, courses := true, true
+		if claims.Role != "teacher" {
+			var err error
+			if recordings, courses, err = sections(r.Context(), claims.Email); err != nil {
+				writeError(w, http.StatusInternalServerError, "internal server error")
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, MeResponse{
+			ID: claims.UserID, Email: claims.Email, RealRole: claims.RealRole, EffectiveRole: claims.Role,
+			SeesRecordings: recordings, HasCourses: courses,
+		})
+	}
 }
 
 // Me returns the caller's identity as resolved by middleware.PangolinAuth
@@ -32,5 +63,7 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		Email:         claims.Email,
 		RealRole:      claims.RealRole,
 		EffectiveRole: claims.Role,
+		// Without courses configured, everyone sees the recordings.
+		SeesRecordings: true,
 	})
 }

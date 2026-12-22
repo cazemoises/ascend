@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/caze/ascend/api/internal/auth"
+	"github.com/caze/ascend/api/internal/courses"
 	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
 	appmw "github.com/caze/ascend/api/internal/middleware"
@@ -25,6 +26,12 @@ type Option func(*options)
 
 type options struct {
 	lessons *lessons.Service
+	courses *courses.Store
+}
+
+// WithCourses enables the recorded courses and the classes that open them.
+func WithCourses(s *courses.Store) Option {
+	return func(o *options) { o.courses = s }
 }
 
 // WithLessons enables the /lessons routes backed by the Drive folder. Without
@@ -56,16 +63,20 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 		// RequireRole check.
 		r.Use(appmw.ViewAs)
 
-		r.Get("/auth/me", handler.Me)
+		if o.courses != nil {
+			r.Get("/auth/me", handler.MeWith(o.courses.Sections))
+		} else {
+			r.Get("/auth/me", handler.Me)
+		}
 
 		ch := handler.NewChallengesHandler(s)
 		teacherOnly := auth.RequireRole("teacher")
 		r.Route("/challenges", func(r chi.Router) {
 			ch.Routes(r)
 			r.Get("/", ch.List)
-			r.With(auth.RequireAuthenticated).Get("/{id}/stats", ch.Stats)
+			r.With(auth.RequireAuthenticated, ch.RequireVisible).Get("/{id}/stats", ch.Stats)
 			r.With(auth.RequireAuthenticated).Get("/{id}/submissions/last", ch.GetLastSubmission)
-			r.With(auth.RequireAuthenticated, rl.Handler).Post("/{id}/submissions", ch.CreateSubmission)
+			r.With(auth.RequireAuthenticated, ch.RequireVisible, rl.Handler).Post("/{id}/submissions", ch.CreateSubmission)
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireAuthenticated, teacherOnly)
 				r.Post("/", ch.Create)
@@ -117,6 +128,33 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 		lsh.Email = func(r *http.Request) string {
 			claims, _ := auth.FromContext(r.Context())
 			return claims.Email
+		}
+		if o.courses != nil {
+			lsh.SeesRecordings = func(r *http.Request) bool {
+				claims, _ := auth.FromContext(r.Context())
+				if claims.Role == "teacher" {
+					return true
+				}
+				ok, err := o.courses.SeesRecordings(r.Context(), claims.Email)
+				if err != nil {
+					slog.ErrorContext(r.Context(), "check recordings access", "err", err)
+				}
+				return ok
+			}
+
+			// Not o.lessons directly: a nil *Service in the interface isn't nil.
+			var drive courses.Drive
+			if o.lessons != nil {
+				drive = o.lessons
+			}
+			csh := courses.NewHandler(o.courses, drive, func(r *http.Request) courses.Viewer {
+				claims, _ := auth.FromContext(r.Context())
+				return courses.Viewer{UserID: claims.UserID, Email: claims.Email, Teacher: claims.Role == "teacher"}
+			})
+			r.Group(func(r chi.Router) {
+				r.Use(auth.RequireAuthenticated)
+				csh.Routes(r, teacherOnly)
+			})
 		}
 		r.Route("/lessons", func(r chi.Router) {
 			r.Use(auth.RequireAuthenticated)

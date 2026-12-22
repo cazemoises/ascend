@@ -32,6 +32,8 @@ type Sharer interface {
 	Permissions(ctx context.Context, fileID string) ([]Permission, error)
 	Share(ctx context.Context, fileID, email string) (permissionID string, err error)
 	Unshare(ctx context.Context, fileID, permissionID string) error
+	// Protect stops readers from downloading or copying the file.
+	Protect(ctx context.Context, fileID string) error
 	// Account is the address the teacher must add as an editor.
 	Account() string
 }
@@ -116,16 +118,28 @@ func (s *Service) revoke(ctx context.Context, fileID string) error {
 	}
 	var errs []error
 	for _, g := range grants {
-		// Already gone in Drive counts as taken back.
-		if err := s.sharer.Unshare(ctx, g.FileID, g.PermissionID); err != nil && !errors.Is(err, ErrNotFound) {
-			errs = append(errs, err)
-			continue
-		}
-		if err := s.grants.Delete(ctx, g); err != nil {
-			errs = append(errs, err)
-		}
+		errs = append(errs, s.Revoke(ctx, g))
 	}
 	return errors.Join(errs...)
+}
+
+// Revoke takes back one permission Ascend created. On failure the grant
+// stays recorded, so it can be tried again.
+func (s *Service) Revoke(ctx context.Context, g Grant) error {
+	// Already gone in Drive counts as taken back.
+	if err := s.sharer.Unshare(ctx, g.FileID, g.PermissionID); err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return s.grants.Delete(ctx, g)
+}
+
+// Protect makes sure Ascend controls the file, by turning off downloads for
+// readers. When it can't, account is who must be made an editor.
+func (s *Service) Protect(ctx context.Context, fileID string) (account string, err error) {
+	if s.sharer == nil {
+		return "", nil
+	}
+	return s.sharer.Account(), s.sharer.Protect(ctx, fileID)
 }
 
 // PGGrants stores grants in the lesson_grants table (migration 000034).

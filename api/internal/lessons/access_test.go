@@ -21,6 +21,8 @@ type fakeSharer struct {
 
 func (f *fakeSharer) Account() string { return "ascend@sa" }
 
+func (f *fakeSharer) Protect(context.Context, string) error { return nil }
+
 func (f *fakeSharer) Permissions(_ context.Context, id string) ([]Permission, error) {
 	return f.perms[id], f.listErr
 }

@@ -24,8 +24,8 @@ func NewChallengesHandler(s *store.Store) *ChallengesHandler {
 // teacher-only management, and the authenticated submission route are wired
 // by the router with the appropriate middleware.
 func (h *ChallengesHandler) Routes(r chi.Router) {
-	r.Get("/{id}", h.get)
-	r.Get("/{id}/submissions", h.listSubmissions)
+	r.With(h.RequireVisible).Get("/{id}", h.get)
+	r.With(h.RequireVisible).Get("/{id}/submissions", h.listSubmissions)
 }
 
 var validDifficulties = map[string]bool{
@@ -48,6 +48,26 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 // requesting viewer has already solved it. Identity (if any) comes from
 // middleware.PangolinAuth, which runs globally and never rejects a request
 // by itself.
+// RequireVisible answers 404 for a course-only challenge the caller has no
+// course for, as if it didn't exist.
+func (h *ChallengesHandler) RequireVisible(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims, _ := auth.FromContext(r.Context())
+		if claims.Role != "teacher" {
+			ok, err := h.store.CanSeeChallenge(r.Context(), claims.Email, chi.URLParam(r, "id"))
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "internal server error")
+				return
+			}
+			if !ok {
+				writeError(w, http.StatusNotFound, "challenge not found")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (h *ChallengesHandler) List(w http.ResponseWriter, r *http.Request) {
 	limit := 50
 	offset := 0
@@ -62,12 +82,12 @@ func (h *ChallengesHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	viewerID := ""
+	viewerID, seesAll := "", false
 	if claims, ok := auth.FromContext(r.Context()); ok {
-		viewerID = claims.UserID
+		viewerID, seesAll = claims.UserID, claims.Role == "teacher"
 	}
 
-	challenges, err := h.store.ListChallengesForViewer(r.Context(), viewerID, limit, offset)
+	challenges, err := h.store.ListChallengesForViewer(r.Context(), viewerID, limit, offset, seesAll)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return

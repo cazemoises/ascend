@@ -24,7 +24,7 @@ func TestMe_Authenticated(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	want := MeResponse{ID: "user-1", Email: "a@b.com", RealRole: "teacher", EffectiveRole: "teacher"}
+	want := MeResponse{ID: "user-1", Email: "a@b.com", RealRole: "teacher", EffectiveRole: "teacher", SeesRecordings: true}
 	if got != want {
 		t.Errorf("body = %+v, want %+v", got, want)
 	}
@@ -45,7 +45,7 @@ func TestMe_ViewingAsStudent_ReturnsBothRealAndEffectiveRole(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	want := MeResponse{ID: "user-1", Email: "a@b.com", RealRole: "teacher", EffectiveRole: "student"}
+	want := MeResponse{ID: "user-1", Email: "a@b.com", RealRole: "teacher", EffectiveRole: "student", SeesRecordings: true}
 	if got != want {
 		t.Errorf("body = %+v, want %+v", got, want)
 	}

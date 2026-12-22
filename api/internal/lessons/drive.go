@@ -360,6 +360,17 @@ func (c *DriveClient) Unshare(ctx context.Context, fileID, permissionID string) 
 	return resp.Body.Close()
 }
 
+// Protect turns off download, print and copy for readers.
+func (c *DriveClient) Protect(ctx context.Context, fileID string) error {
+	q := url.Values{"fields": {"id"}, "supportsAllDrives": {"true"}}
+	body := []byte(`{"copyRequiresWriterPermission":true}`)
+	resp, err := c.do(ctx, http.MethodPatch, "/files/"+url.PathEscape(fileID), q, body, driveSharingScope)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
 func permissionsPath(fileID string) string {
 	return "/files/" + url.PathEscape(fileID) + "/permissions"
 }
