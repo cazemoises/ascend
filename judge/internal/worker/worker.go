@@ -71,6 +71,9 @@ type testCaseRecord struct {
 	IsSample bool
 }
 
+// queueKey is the Redis list the api pushes submissions to.
+const queueKey = "submissions"
+
 type queue interface {
 	pop(ctx context.Context) (string, error)
 }
@@ -101,7 +104,7 @@ type Worker struct {
 
 func New(client *redis.Client, db *sql.DB, executor DockerExecutor, logger *slog.Logger) *Worker {
 	return &Worker{
-		queue:    &redisQueue{client: client, key: "submissions"},
+		queue:    &redisQueue{client: client, key: queueKey},
 		redis:    client,
 		db:       db,
 		executor: executor,
@@ -109,9 +112,13 @@ func New(client *redis.Client, db *sql.DB, executor DockerExecutor, logger *slog
 	}
 }
 
-// Run judges up to concurrency submissions at a time until ctx ends. A class
-// submitting together would otherwise wait in a single line.
+// Run judges up to concurrency submissions at a time until ctx ends. It then
+// stops taking new ones and returns once those in progress are done, so a
+// deploy never throws away a student's submission.
 func (w *Worker) Run(ctx context.Context, concurrency int) {
+	if err := w.recoverLost(ctx); err != nil {
+		w.logger.Error("recover lost submissions", "err", err)
+	}
 	var wg sync.WaitGroup
 	for range max(concurrency, 1) {
 		wg.Add(1)
@@ -121,6 +128,55 @@ func (w *Worker) Run(ctx context.Context, concurrency int) {
 		}()
 	}
 	wg.Wait()
+}
+
+// recoverLost puts back in the queue submissions that are pending but not
+// waiting there: the judge died while judging them, or Redis restarted. Only
+// one judge runs at a time, and it hasn't taken anything yet at this point.
+func (w *Worker) recoverLost(ctx context.Context) error {
+	if w.db == nil || w.redis == nil {
+		return nil
+	}
+	queued, err := w.redis.LRange(ctx, queueKey, 0, -1).Result()
+	if err != nil {
+		return fmt.Errorf("read queue: %w", err)
+	}
+	waiting := make(map[string]bool, len(queued))
+	for _, raw := range queued {
+		if job, err := parseSubmissionJob(raw); err == nil {
+			waiting[job.SubmissionID] = true
+		}
+	}
+	rows, err := w.db.QueryContext(ctx, `
+		SELECT id, challenge_id FROM submissions
+		 WHERE status = 'pending' AND created_at > now() - interval '1 day'
+		 ORDER BY created_at`)
+	if err != nil {
+		return fmt.Errorf("query pending submissions: %w", err)
+	}
+	defer rows.Close()
+	recovered := 0
+	for rows.Next() {
+		var job SubmissionJob
+		if err := rows.Scan(&job.SubmissionID, &job.ChallengeID); err != nil {
+			return fmt.Errorf("scan pending submission: %w", err)
+		}
+		if waiting[job.SubmissionID] {
+			continue
+		}
+		payload, err := json.Marshal(job)
+		if err != nil {
+			return err
+		}
+		if err := w.redis.RPush(ctx, queueKey, payload).Err(); err != nil {
+			return fmt.Errorf("requeue submission %s: %w", job.SubmissionID, err)
+		}
+		recovered++
+	}
+	if recovered > 0 {
+		w.logger.Info("recovered lost submissions", "count", recovered)
+	}
+	return rows.Err()
 }
 
 func (w *Worker) loop(ctx context.Context) {
@@ -149,7 +205,8 @@ func (w *Worker) loop(ctx context.Context) {
 			continue
 		}
 
-		if err := w.processSubmission(ctx, job); err != nil {
+		// Not ctx: a submission already taken is judged to the end.
+		if err := w.processSubmission(context.WithoutCancel(ctx), job); err != nil {
 			w.logger.Error("submission processing failed", "submission_id", job.SubmissionID, "challenge_id", job.ChallengeID, "err", err)
 		}
 	}

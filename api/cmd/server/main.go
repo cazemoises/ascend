@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,6 +20,7 @@ import (
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
 	appmw "github.com/caze/ascend/api/internal/middleware"
 	"github.com/caze/ascend/api/internal/router"
@@ -45,6 +47,16 @@ func runMigrations(dbURL string) error {
 		if errors.Is(err, migrate.ErrNoChange) {
 			slog.Info("database schema up to date")
 			return nil
+		}
+		// The database already has a migration this binary doesn't know: an
+		// older version coming back in a rollback. Migrations only add things
+		// the previous version can ignore (see docs/deploy.md), so it runs.
+		if errors.Is(err, fs.ErrNotExist) {
+			version, dirty, verr := m.Version()
+			if verr == nil && !dirty {
+				slog.Warn("database schema is newer than this version", "schema", version)
+				return nil
+			}
 		}
 		return fmt.Errorf("apply migrations: %w", err)
 	}
@@ -206,9 +218,17 @@ func main() {
 	}
 
 	r := router.New(s, pa, rl, routerOpts...)
+	ready := handler.NewReadiness(os.Getenv("ASCEND_VERSION"))
+	mux := http.NewServeMux()
+	mux.Handle("GET /readyz", ready)
+	mux.Handle("/", r)
 	srv := &http.Server{
-		Addr:    addr,
-		Handler: r,
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		// Longer than the gateway keeps its idle connections, so it's never
+		// the api that closes one the gateway is about to reuse.
+		IdleTimeout: 5 * time.Minute,
 	}
 
 	go func() {
@@ -223,7 +243,17 @@ func main() {
 	signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
 	<-quit
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Stay up while the gateway notices this instance is leaving, then let
+	// the requests in progress finish.
+	ready.Drain()
+	drain := time.Duration(envInt("DRAIN_S", 5)) * time.Second
+	slog.Info("server draining", "for", drain.String())
+	select {
+	case <-time.After(drain):
+	case <-quit: // a second signal skips the wait
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
 	slog.Info("server shutting down")
