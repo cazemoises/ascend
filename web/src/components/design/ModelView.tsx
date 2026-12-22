@@ -3,7 +3,7 @@ import { CLASS_KIND_LABELS, RELATION_KIND_LABELS, type DesignModel } from '../..
 // Read-only rendering of a class model, used for colleagues' models.
 export function ModelView({ model, rules }: { model: DesignModel; rules: { key: string; text: string }[] }) {
   const names = new Map(model.classes.map((c) => [c.id, c.name || 'sem nome']))
-  if (model.classes.length === 0) return <p className="design-muted">Modelo vazio.</p>
+  if (model.classes.length === 0) return <p className="muted">Modelo vazio.</p>
   return (
     <div className="model-view">
       {model.classes.map((c) => (
@@ -62,7 +62,7 @@ export function ModelView({ model, rules }: { model: DesignModel; rules: { key: 
             <li key={rule.key}>
               <span>{rule.text}</span>
               <span className={link ? '' : 'is-missing'}>
-                {link ? `${names.get(link.class) ?? '?'}: ${link.member}` : 'sem lugar no modelo'}
+                {link ? `${names.get(link.class) ?? '?'}${link.member !== rule.text ? `, em ${link.member}` : ''}` : 'sem lugar no modelo'}
               </span>
             </li>
           )

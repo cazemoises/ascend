@@ -49,28 +49,27 @@ function readToken(name: string): string {
   return resolveToHex(raw)
 }
 
-// Monaco's built-in tokenizers expose one generic "keyword" category per
-// language (not a def/return-vs-for/in split like the source design's
-// illustrative mockup) — this maps what Monaco actually gives us: keywords
-// in the primary brand color, types in the secondary one, on the
-// always-dark code surface (--code-* tokens, theme-invariant, so this
-// never needs to redefine itself when the app theme toggles).
+// Monaco gives one generic category per kind of token. Each gets its own
+// --code-* color, read from index.css, on the always-dark code surface, so
+// the theme never needs redefining when the app theme toggles.
 export const defineAscendMonacoTheme: BeforeMount = (monaco) => {
   const codeBg = readToken('--code-bg')
   const codeInk = readToken('--code-ink')
   const codeMuted = readToken('--code-muted')
-  const terracota = readToken('--accent-terracota')
-  const teal = readToken('--accent-teal')
-  const amber = readToken('--accent-amber')
+  const keyword = readToken('--code-keyword')
+  const type = readToken('--code-type')
+  const number = readToken('--code-number')
+  const string = readToken('--code-string')
 
   monaco.editor.defineTheme('ascend', {
     base: 'vs-dark',
     inherit: true,
     rules: [
-      { token: 'keyword', foreground: terracota },
-      { token: 'type', foreground: teal },
-      { token: 'type.identifier', foreground: teal },
-      { token: 'number', foreground: amber },
+      { token: 'keyword', foreground: keyword },
+      { token: 'type', foreground: type },
+      { token: 'type.identifier', foreground: type },
+      { token: 'number', foreground: number },
+      { token: 'string', foreground: string },
       { token: 'comment', foreground: codeMuted, fontStyle: 'italic' },
     ],
     colors: {
@@ -78,6 +77,8 @@ export const defineAscendMonacoTheme: BeforeMount = (monaco) => {
       'editor.foreground': `#${codeInk}`,
       'editorLineNumber.foreground': `#${codeMuted}`,
       'editorLineNumber.activeForeground': `#${codeInk}`,
+      'editor.lineHighlightBackground': '#ffffff08',
+      'editorGutter.background': `#${codeBg}`,
     },
   })
 }

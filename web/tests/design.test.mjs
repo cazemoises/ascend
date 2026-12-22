@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { conceptTexts, newClass, parseStory, removeClass, ruleTargets, stepsDone } from '../src/lib/design.ts'
+import { conceptTexts, newClass, parseStory, placeRule, removeClass, ruleHome, ruleTargets, stepsDone, unplaceRule } from '../src/lib/design.ts'
 
 test('parses a story into paragraphs of text and concept spans', () => {
   const story = 'Cada [[conta|conta]] tem um [[numero|número]].\n\nA [[agencia|agência]] não importa.'
@@ -44,4 +44,20 @@ test('progress maps to the four steps', () => {
   assert.deepEqual(stepsDone({ marked: true, model_status: 'draft', solved: false, reviews_given: 2 }), {
     ler: true, modelar: false, provar: false, revisar: true,
   })
+})
+
+test('placing a rule makes it an invariant of one class at a time', () => {
+  const rule = { key: 'saldo', text: 'O saldo nunca fica negativo' }
+  const a = { ...newClass([]), name: 'Conta' }
+  const b = { ...newClass([a]), name: 'Dinheiro', invariants: ['centavos inteiros'] }
+  const base = { classes: [a, b], rule_links: {} }
+  const inB = placeRule(base, rule, b.id)
+  assert.equal(ruleHome(inB, 'saldo'), b.id)
+  assert.deepEqual(inB.classes[1].invariants, ['centavos inteiros', rule.text])
+  const inA = placeRule(inB, rule, a.id)
+  assert.equal(ruleHome(inA, 'saldo'), a.id)
+  assert.deepEqual(inA.classes[1].invariants, ['centavos inteiros'])
+  const out = unplaceRule(inA, rule)
+  assert.equal(ruleHome(out, 'saldo'), null)
+  assert.deepEqual(out.classes[0].invariants, [])
 })

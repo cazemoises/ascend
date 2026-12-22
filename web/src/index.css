@@ -1,2178 +1,1315 @@
-/* =====================================================================
-   Ascend — "Trilha de Execução" design system
-   Warm editorial identity anchored in how code is executed and measured,
-   not a generic dark-terminal look. Three brand hues doing three distinct
-   jobs — terracota (primary/CTA), teal (secondary/navigation), a separate
-   verdict green — plus a dedicated purple for runtime/system errors.
-   Flat, border-defined surfaces; near-no drop shadow.
-   ===================================================================== */
+/* Ascend — sistema visual
+   Cores: as mesmas do Portal (o Ascend roda dentro dele), com um único
+   destaque (índigo) para ação e três cores de estado (passou, falhou,
+   atenção) que só aparecem em resultado. Tipo: Atkinson Hyperlegible
+   Next e Mono, feitas para não confundir 0/O e 1/l/I. Dois raios: 8px
+   para superfícies e controles, pílula só para estado. Espaços em
+   múltiplos de 4. Movimento só quando conta algo: o trilho que se
+   desenha até onde você está, os testes que acendem na ordem em que o
+   juiz rodou, o painel que abre. Tudo desliga com reduced motion. */
 
-/* Fonte de verdade: ../../../portal/design/tokens.json (v1, 2026-09-01) — não
-   editar valor aqui sem atualizar lá primeiro. Ver DESIGN_TOKENS.md pro
-   racional de cada token. */
 :root {
   color-scheme: dark;
 
-  /* Primitive tokens — neutrals, tokens EXATOS do Yamabiko (web/src/
-     index.css, bloco :root[data-theme="dark"]): --bg-base = --bg
-     (#1b1815), --bg-surface = --bg-card (#242019), --bg-surface-alt =
-     --bg-sunken (#18150f, mesmo papel — recesso/inset, ver .volume-meter
-     lá), --border-hairline = --border (#38322a), --text-primary = --text
-     (#f2ece4), --text-secondary = --text-secondary (#a79e92, mesmo nome
-     nos dois arquivos). Substitui o marrom-azulado (oklch hue 280) próprio
-     do Ascend pelo marrom-escuro quente característico do Yamabiko. */
-  --bg-base: #14151b;
-  --bg-surface: #1c1e26;
-  --bg-surface-alt: #101116;
-  --border-hairline: #2c2f3a;
-  --text-primary: #eceef3;
-  --text-secondary: #a2a7ba;
+  --bg: #14151b;
+  --surface: #1c1e26;
+  --sunken: #101116;
+  --line: #2c2f3a;
+  --line-strong: #40444f;
+  --ink: #eceef3;
+  --ink-2: #a2a7ba;
+  --ink-3: #7c8194;
 
-  /* Primitive tokens — brand e verdict hues, tokens EXATOS do Yamabiko
-     (web/src/index.css), aplicados sem reinterpretar valor nenhum:
-     --accent-terracota = --accent-base (#4b4a99), --accent-green = --pass
-     (#4b7a5b), --accent-amber = --partial (#b98a2e), --accent-red = --fail
-     (#b4483a). Yamabiko não muda esses 4 entre claro/escuro (só
-     --accent-soft/--accent-text/--accent-ring mudam lá) — por isso não são
-     mais redeclarados no bloco [data-theme='light'] abaixo, igual lá.
+  --accent: #4b4a99;
+  --accent-hover: #5a59ad;
+  --accent-ink: #b3b2f0;
+  --accent-soft: color-mix(in srgb, #4b4a99 22%, var(--surface));
+  --on-accent: #ffffff;
 
-     --accent-teal e --accent-purple não têm equivalente no Yamabiko
-     ("dificuldade" e "erro de execução" são conceitos que ele nunca teve) —
-     são EXTENSÕES da paleta, não substituições: mesma fórmula de
-     saturação/luminosidade (~45%/43% em HSL, a mesma família dos 4 tokens
-     acima), só variando o matiz pra abrir 2 hues novos que não colidem com
-     nenhum dos existentes (teal ~190°, roxo ~280°, contra green 140°/
-     amber 40°/red 7°). Mesmo tratamento pro --blue (usado como "info/
-     pendente", também sem par no Yamabiko) — hue ~215°, igualmente extensão. */
-  --accent-terracota: #4b4a99;
-  --accent-teal: #3c8f9f;
-  --accent-green: #4b7a5b;
-  --accent-amber: #b98a2e;
-  --accent-red: #b4483a;
-  --accent-purple: #7e3c9f;
-  --accent-teal-dim: color-mix(in srgb, var(--accent-teal) 18%, var(--panel));
-  --accent-green-dim: color-mix(in srgb, var(--accent-green) 18%, var(--panel));
-  --accent-amber-dim: color-mix(in srgb, var(--accent-amber) 18%, var(--panel));
-  --accent-red-dim: color-mix(in srgb, var(--accent-red) 18%, var(--panel));
-  --accent-purple-dim: color-mix(in srgb, var(--accent-purple) 18%, var(--panel));
+  --pass: #7cc08f;
+  --pass-fill: #4b7a5b;
+  --pass-soft: color-mix(in srgb, #4b7a5b 24%, var(--surface));
+  --fail: #ec8b7d;
+  --fail-fill: #b4483a;
+  --fail-soft: color-mix(in srgb, #b4483a 22%, var(--surface));
+  --warn: #e0b660;
+  --warn-soft: color-mix(in srgb, #b98a2e 22%, var(--surface));
 
-  /* Pill text ("ink") — no esquema OKLCH antigo, um tom dedicado (mais claro
-     no escuro, mais escuro no claro) diferente do swatch sólido. Com hex
-     fixo (mesmo valor nos 2 temas, igual --pass/--partial/--fail no
-     Yamabiko), o "ink" passa a ser o próprio tom base — já legível em cima
-     do "-dim" (que sim reage ao tema, via --panel no color-mix acima). */
-  --accent-teal-ink: var(--accent-teal);
-  --accent-green-ink: var(--accent-green);
-  --accent-amber-ink: var(--accent-amber);
-  --accent-red-ink: var(--accent-red);
-  --accent-purple-ink: var(--accent-purple);
-  --blue-ink: var(--blue);
+  /* Código fica sempre num poço escuro, nos dois temas. */
+  --code-bg: #111218;
+  --code-line: #262935;
+  --code-ink: #e6e8ef;
+  --code-muted: #737890;
+  --code-keyword: #b3b0fb;
+  --code-type: #8ccad6;
+  --code-number: #e3b66b;
+  --code-string: #a9d08f;
 
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --font-sans: 'Public Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
 
-  /* Code surfaces (Monaco pane, submitted-code panels) are always dark,
-     regardless of app theme — same "code renders on a dark well" idea the
-     Monaco editor already followed, now extended to the static code
-     panels too. Theme-invariant: declared once here, never overridden in
-     the light block. */
-  --code-bg: oklch(24% 0.02 280);
-  --code-surface-alt: oklch(28% 0.024 280);
-  --code-border: oklch(34% 0.02 280);
-  --code-ink: oklch(93% 0.01 80);
-  --code-muted: oklch(45% 0.02 280);
+  --t-s: 0.8125rem;
+  --t-m: 0.9375rem;
+  --t-b: 1rem;
+  --t-l: 1.25rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 2.5rem;
 
-  /* Elevation ladder: base → surface → alt surface (all solid, no alpha) */
-  --canvas: var(--bg-base);
-  --panel: var(--bg-surface);
-  --panel-solid: var(--bg-surface);
-  --panel-alt: var(--bg-surface-alt);
-  --inset: var(--bg-surface-alt);
-  --border: var(--border-hairline);
-  --border-strong: var(--border-hairline);
-  --shadow-card: 0 1px 3px -1px rgba(0, 0, 0, 0.3);
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+  --s16: 64px;
 
-  --title: var(--text-primary);
-  --text: var(--text-primary);
-  --muted: var(--text-secondary);
+  --r: 8px;
+  --r-pill: 999px;
 
-  /* Group/collection hierarchy (challenge list): LIGHT theme only (see that
-     block) moves the tinted step from the nested collection up to the
-     outer group — manually tested and approved there: the group gets one
-     more tinted step in the same cream family as the rest of the
-     elevation ladder, while the collection stays a solid, plain block
-     (same background a top-level/ungrouped collection already uses) —
-     the tint only ever shows as a frame around it, never behind its own
-     header/cards, so no border/text token dedicated to "reads against
-     the tint" is needed anywhere below the group itself. Hierarchy below
-     the group reads from spacing/border/type-weight alone (already
-     reinforced earlier this session), not a second color layer. Dark
-     theme is deliberately UNCHANGED here pending its own review —
-     --group-bg/--nested-bg below alias exactly what --panel/
-     --bg-surface-alt already gave .challenge-group/.challenge-collection-
-     group--nested before this move (24%/28%, the existing "panel ->
-     surface-alt already reads as raised" elevation step), so dark
-     theme's rendering is byte-for-byte identical to before it. Light
-     theme overrides --group-bg below — see that block for the actual
-     tint; --nested-bg's light value is set right after it. The component
-     rules only ever read these vars, never data-theme itself — same rule
-     as every other color in this file. */
-  --group-bg: var(--panel);
-  --nested-bg: var(--bg-surface-alt);
-  /* Independent of the tint above — the nested collection's own label
-     stays dimmer/lighter-weight than the group header's bold --title, a
-     typographic (not color-surface) hierarchy cue that isn't affected by
-     which level owns the background tint. */
-  --nested-label: var(--text-secondary);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* "green" keeps its name for backward compat but is no longer the brand
-     color — it's the accepted-verdict hue only. Anything that wants the
-     primary brand/CTA color reaches for --accent-terracota directly, or
-     the --grad-cta/--grad-accent aliases below. */
-  --green: var(--accent-green);
-  /* Mesma fórmula do --accent-text do Yamabiko (color-mix do accent com
-     white/black — só que ali é aplicada ao --accent-base, aqui ao
-     --accent-terracota que agora tem o mesmo valor). 60% white é o lado
-     escuro (ver bloco :root); o lado claro redeclara com 75% black abaixo. */
-  --green-hover: color-mix(in srgb, var(--accent-terracota) 60%, white);
-  --green-soft: var(--accent-green-dim);
-  /* = --accent-on do Yamabiko (#faf8f5) — mesmo fundo de botão
-     (--accent-terracota agora = --accent-base), mesmo texto por cima. */
-  --on-green: #faf8f5;
-
-  --blue: #3c659f;
-  --blue-soft: color-mix(in srgb, var(--blue) 18%, var(--panel));
-  --amber: var(--accent-amber);
-  --amber-soft: var(--accent-amber-dim);
-  --red: var(--accent-red);
-  --red-soft: var(--accent-red-dim);
-  --purple: var(--accent-purple);
-  --purple-soft: var(--accent-purple-dim);
-
-  /* No color gradients anywhere: both resolve to a solid accent fill. */
-  --grad-cta: var(--accent-terracota);
-  --grad-accent: var(--accent-terracota);
-
-  --radius: 10px;
-  --radius-s: 8px;
-  --radius-l: 14px;
-  --radius-pill: 999px;
-
-  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
-
-  --sans: var(--font-sans);
+  /* Nomes usados pelas folhas da jornada de design e das aulas. */
+  --muted: var(--ink-2);
+  --border: var(--line);
+  --text: var(--ink);
+  --title: var(--ink);
+  --panel: var(--surface);
+  --inset: var(--sunken);
+  --display: var(--font);
+  --sans: var(--font);
   --mono: var(--font-mono);
-  --display: var(--font-display);
-
-  font-family: var(--sans);
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--text);
-  background: var(--canvas);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --font-display: var(--font);
+  --radius: var(--r);
+  --radius-s: var(--r);
+  --accent-terracota: var(--accent);
+  --accent-green: var(--pass-fill);
+  --accent-red: var(--fail-fill);
+  --accent-amber: #b98a2e;
 }
 
-/* Light mode is the primary, most-elaborated palette in the source design
-   (a warm cream canvas, not the inverse of dark) — only the color
-   primitives are redeclared here; every derived token above (--canvas,
-   --panel, --title, --grad-cta, ...) is a var() reference to one of these
-   and re-resolves automatically, so the rest of the stylesheet needs no
-   changes. Dark stays the app's default; this is the alternate. */
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* Tokens EXATOS do Yamabiko, bloco :root claro (mesmo raciocínio do
-     comentário em :root acima). */
-  --bg-base: #f6f7fa;
-  --bg-surface: #ffffff;
-  --bg-surface-alt: #eef0f5;
-  --border-hairline: #dfe3ea;
-  --text-primary: #1a1c23;
-  --text-secondary: #5b6072;
+  --bg: #f6f7fa;
+  --surface: #ffffff;
+  --sunken: #eef0f5;
+  --line: #dfe3ea;
+  --line-strong: #c4c9d4;
+  --ink: #1a1c23;
+  --ink-2: #555a6c;
+  --ink-3: #737889;
 
-  /* --accent-terracota/teal/green/amber/red/purple, seus -dim/-ink, e
-     --blue* NÃO são redeclarados aqui de propósito: são hex fixos (ver
-     :root acima) — Yamabiko não varia --accent-base/--pass/--partial/
-     --fail entre claro/escuro, e as extensões (teal/purple/blue) seguem o
-     mesmo tratamento. -dim já reage ao tema sozinho, via --panel dentro do
-     color-mix. */
+  --accent-hover: #3f3e86;
+  --accent-ink: #4b4a99;
 
-  --inset: var(--bg-surface-alt);
-  --border-strong: var(--border-hairline);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
-
-  /* One more step in the same cold gray-blue family as --bg-base ->
-     --bg-surface-alt above, not a jump to the --code-* (always-dark)
-     palette — a subtle tint reads as "the group is one level deeper than
-     the page" without clashing against the rest of the light theme. Hue
-     230 to match the rest of the ladder post-migration (this was left at
-     the pre-migration cream hue, 75, when --bg-base/--bg-surface-alt
-     moved to the cold palette — missed because it's derived via oklch()
-     instead of one of the hex vars those two use, so it didn't show up in
-     a grep for the old hex values). Chroma bumped past the plain
-     --bg-surface-alt step so the tint still reads as a deliberate step
-     rather than vanishing into the parent panel despite the two sitting
-     close in raw lightness (88% here vs. --bg-surface-alt's 93%).
-
-     Only ever painted where nothing sits directly on it: the nested
-     collection below (--nested-bg) is its own solid --panel, not
-     transparent, so this tint only shows as a frame in
-     .challenge-group-body's own padding around each nested collection —
-     never directly behind header/card text, which is why this doesn't
-     need its own contrast check the way --nested-bg's comment below
-     does. No --group-border is needed either, for the same reason: with
-     the tint confined to a frame no text or card border ever sits
-     directly on, every nested-scoped border reverted to the plain
-     var(--border) a top-level collection already uses (see the removed-
-     override comments further down). */
-  --group-bg: rgba(231, 240, 245, 1);
-  /* Solid --panel, same as a top-level (ungrouped) collection's own
-     background — not transparent. A first attempt at this move left it
-     transparent so the group's tint would show straight through, but
-     that just blended group and collection into one undifferentiated
-     tinted mass instead of reading as "tinted frame around a plain
-     block": with --nested-bg opaque, the tint only appears in the ring
-     of padding around the collection (.challenge-group-body's own 20/24
-     padding, plus the margin between multiple collections), and the
-     collection's own header + card grid reads as one solid, plain block
-     — visually continuous with a top-level collection's own look, since
-     both now use the same --panel background. --muted is the binding
-     contrast case again here (not against this tint, against --panel,
-     which only improves on the tint's own 4.57:1 — see .challenge-card__
-     description/--group-bg's history above for that original check). */
-  --nested-bg: var(--panel);
-
-  /* Lado claro da mesma fórmula --accent-text do Yamabiko: 75% black em
-     vez dos 60% white do escuro (ver :root). --on-green e --blue* não são
-     redeclarados — mesmo hex fixo nos dois temas, ver comentário acima. */
-  --green-hover: color-mix(in srgb, var(--accent-terracota) 75%, black);
+  --pass: #2f6b44;
+  --fail: #a33a2d;
+  --warn: #85601a;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--bg-base);
-}
-
-/* Minimal rounded scrollbars across the app (panes, code wells, body). */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--t-b);
+  line-height: 1.55;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
-  width: 100%;
-}
-
-a {
-  color: var(--accent-teal);
-  text-decoration: none;
-}
-
-/* :not(.challenge-submit) — this is meant for plain inline text links
-   (prose, back-links), not button-styled anchors. .challenge-submit is
-   a <Link> in several places (ChallengeList, SubmissionPage, ListsPage),
-   so without the exclusion this rule's (0,1,1) specificity beats the
-   *base* .challenge-submit class rule's (0,1,0) and repaints the button
-   label terracota on hover — which is also the hover fill color, so the
-   text visually vanished into its own background. */
-a:hover:not(.challenge-submit) {
-  color: var(--accent-terracota);
-}
-
-::selection {
-  background: var(--accent-teal);
-  color: var(--bg-base);
+  min-height: 100vh;
 }
 
 h1,
 h2,
-p {
-  margin-top: 0;
+h3,
+h4 {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.2;
+  font-weight: 700;
+  text-wrap: balance;
 }
 
 h1 {
-  color: var(--title);
-  font-family: var(--display);
-  font-size: 1.6rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-  margin-bottom: 8px;
+  font-size: var(--t-2xl);
+  letter-spacing: -0.01em;
 }
 
 h2 {
-  color: var(--title);
-  font-family: var(--display);
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin-bottom: 8px;
+  font-size: var(--t-l);
+}
+
+h3 {
+  font-size: var(--t-b);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent-ink);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
 }
 
 code,
-pre {
-  font-family: var(--mono);
+pre,
+kbd {
+  font-family: var(--font-mono);
 }
 
-:is(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent-terracota);
+::selection {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
-  border-radius: var(--radius-s);
 }
 
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
-/* ===================== Shell & page scaffolding ===================== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+/* ---------- Shell ---------- */
 
 .app-shell {
-  position: relative;
-  z-index: 1;
-  display: flex;
   min-height: 100vh;
 }
 
 .app-main {
-  flex: 1;
-  min-width: 0;
+  min-height: 100vh;
 }
+
+.app-toolbar {
+  position: fixed;
+  top: var(--s3);
+  right: var(--s4);
+  z-index: 20;
+  display: flex;
+  gap: var(--s2);
+}
+
+.app-toolbar__view-as,
+.app-toolbar__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--t-s);
+  cursor: pointer;
+}
+
+.app-toolbar__icon-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.app-toolbar__view-as:hover,
+.app-toolbar__icon-btn:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+/* ---------- Páginas ---------- */
 
 .page-shell {
-  width: min(1080px, 100% - 48px);
+  width: 100%;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 28px 0 64px;
-  animation: fadeInUp 0.4s var(--ease-spring) both;
+  padding: var(--s12) var(--s8) var(--s16);
 }
 
-/* Locks the whole workspace page to the viewport height — the back-link
-   and .workspace below it become a flex column instead of the page itself
-   growing past 100vh and scrolling. .workspace fills the remainder via
-   flex: 1 (see below) rather than a hand-computed calc(100vh - Npx), so it
-   automatically adapts if the back-link's own height ever changes.
-   Reverted back to a normal scrolling page below 1020px, matching
-   .workspace's existing single-column fallback there. */
-.page-shell--workspace {
-  width: min(1640px, 100% - 48px);
-  height: 100vh;
+.page-head {
+  display: grid;
+  gap: var(--s2);
+  margin-bottom: var(--s8);
+  max-width: 68ch;
+}
+
+.page-head__lead {
+  color: var(--ink-2);
+  font-size: var(--t-b);
+}
+
+.lost-rail {
+  display: block;
+  max-width: 100%;
+  margin: var(--s8) 0;
+}
+
+.page-head--bar {
   display: flex;
-  flex-direction: column;
-  padding: 16px 0;
-  /* Belt-and-suspenders: .workspace's own min-height (520px) plus
-     .workspace__editor's internal scroll fallback handle almost every
-     real screen height, but if a viewport is short enough that even
-     those floors don't leave room, the page itself can still scroll as
-     a last resort — silently clipping the submit button is never
-     acceptable, even in a case this extreme. */
-  overflow-x: hidden;
-  overflow-y: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4) var(--s8);
+  max-width: none;
 }
 
-/* Same viewport-lock as .page-shell--workspace, for the submission result
-   page: back-link fixed at top, .submission-panel/.submission-pending fill
-   the rest via flex: 1 and scroll internally if their content is taller
-   than that (see the rule below). overflow-y is a last-resort fallback
-   for the same reason as .page-shell--workspace's — normally never
-   engages. Reverted below 920px, the app's general mobile breakpoint. */
-.page-shell--submission {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  padding: 16px 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
-
-.page-shell--submission .submission-panel,
-.page-shell--submission .submission-pending {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.hero {
-  margin-bottom: 24px;
-}
-
-.eyebrow {
-  margin: 0 0 6px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.section-title {
-  margin: 0 0 12px;
-  color: var(--title);
-  font-size: 0.95rem;
-  font-weight: 600;
+.page-head.page-head--bar > input[type='search'] {
+  width: 280px;
 }
 
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  color: var(--muted);
-  font-size: 0.85rem;
-  transition: color 140ms ease, transform 140ms var(--ease-spring);
+  gap: var(--s1);
+  margin-bottom: var(--s5);
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  text-decoration: none;
 }
 
 .back-link:hover {
-  color: var(--text);
-  transform: translateX(-3px);
+  color: var(--ink);
+}
+
+.back-link svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.back-link:hover svg {
+  transform: translateX(-2px);
 }
 
 .status-message {
-  margin: 16px 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  font-size: 0.9rem;
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  padding: var(--s3) 0;
 }
 
 .status-error {
-  color: var(--red);
-  border-color: rgba(240, 86, 90, 0.4);
-  background: var(--red-soft);
+  color: var(--fail);
 }
 
-.panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-card);
-}
+/* ---------- Botões ---------- */
 
-/* ===================== Buttons ===================== */
-
-.challenge-submit {
+.btn,
+.challenge-submit,
+.btn-secondary,
+.btn-add {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 10px 22px;
-  border: none;
-  border-radius: 10px;
-  background: var(--grad-cta);
-  color: var(--on-green);
-  font-family: var(--sans);
-  font-size: 0.88rem;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-m);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.btn:hover,
+.btn-secondary:hover,
+.btn-add:hover {
+  border-color: var(--ink-3);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.btn--primary,
+.challenge-submit {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--primary:hover,
+.challenge-submit:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.btn:active,
+.challenge-submit:active,
+.btn-secondary:active {
+  transform: translateY(1px);
+}
+
+.btn--quiet,
+.btn-ghost {
+  border-color: transparent;
+  color: var(--ink-2);
+}
+
+.btn--quiet:hover,
+.btn-ghost:hover {
+  border-color: transparent;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.btn:disabled,
+.challenge-submit:disabled,
+.btn-secondary:disabled,
+.btn-add:disabled,
+.btn-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.challenge-submit:disabled:hover,
+.btn--primary:disabled:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-remove {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--fail);
+  font: inherit;
+  font-size: var(--t-s);
   font-weight: 600;
   cursor: pointer;
-  box-shadow:
-    0 2px 14px -4px color-mix(in oklch, var(--accent-terracota) 50%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition:
-    transform 180ms var(--ease-spring),
-    box-shadow 180ms ease,
-    filter 180ms ease;
 }
 
-.challenge-submit:hover:not(:disabled) {
-  color: var(--on-green);
-  transform: scale(1.03);
-  filter: brightness(1.08);
-  box-shadow:
-    0 4px 22px -4px color-mix(in oklch, var(--accent-terracota) 60%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+.btn-remove:hover {
+  background: var(--fail-soft);
 }
 
-.challenge-submit:active:not(:disabled) {
-  transform: scale(0.98);
+.icon-btn,
+.list-item__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
 }
 
-.challenge-submit:disabled {
-  opacity: 0.55;
+.icon-btn:hover,
+.list-item__icon-btn:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.icon-btn:disabled,
+.list-item__icon-btn:disabled {
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
-.btn-secondary,
-.load-more {
-  display: inline-flex;
-  align-items: center;
-  padding: 9px 18px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: var(--panel-alt);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 130ms ease, color 130ms ease;
-}
-
-.btn-secondary:hover,
-.load-more:hover {
-  border-color: var(--muted);
-  color: var(--title);
-}
-
-.load-more {
-  margin-top: 16px;
-}
-
-/* ===================== Sidebar ===================== */
-
-/* Sidebar própria removida (Ascend embutido no Portal, ver
-   PORTAL_SHELL_PROTOCOL.md no repo do portal) — só sobra este toolbar
-   flutuante pras duas coisas que não são shell nem identidade de conta:
-   "Ver como aluno" (funcional, ver AppLayout.tsx) e o toggle de som
-   (preferência do app). Tokens gerais (--border/--muted/--accent-terracota),
-   não os --sidebar-* (removidos com o resto da sidebar) — este toolbar
-   flutua sobre o conteúdo, que já reage ao tema normalmente, ao contrário
-   da chrome de sidebar que era sempre escura de propósito. */
-.app-toolbar {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 20;
+.list-item__actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: var(--s1);
 }
 
-.app-toolbar__view-as {
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--panel);
-  color: var(--muted);
+/* ---------- Campos ---------- */
+
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--sunken);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-m);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-3);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+select {
+  appearance: none;
+  padding-right: var(--s8);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-2) 50%),
+    linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 50%,
+    calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.input-code {
+  min-height: 120px;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: var(--t-s);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-color: var(--code-line);
+}
+
+.input-code--tall {
+  min-height: 320px;
+}
+
+label {
+  color: var(--ink-2);
+  font-size: var(--t-s);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.app-toolbar__view-as:hover {
-  color: var(--accent-terracota);
-  border-color: var(--accent-terracota);
-}
-
-/* Mesma convenção de botão-ícone já usada em .list-item__icon-btn/
-   .challenge-row__edit (e antes, .sidebar__icon-toggle). */
-.app-toolbar__icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--panel);
-  color: var(--muted);
-  cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease;
-}
-
-.app-toolbar__icon-btn:hover {
-  border-color: var(--accent-terracota);
-  color: var(--accent-terracota);
-}
-
-/* ===================== Verdict readouts ===================== */
-/* Solid rounded pill — tinted fill + a dedicated same-hue "ink" text
-   color, no border, no brackets. runtime_error/error get their own
-   purple, split off from wrong_answer's red (they used to share it). */
+/* ---------- Estados (veredito, dificuldade, limites) ---------- */
 
 .verdict {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  font-family: var(--sans);
-  font-size: 0.72rem;
+  gap: 6px;
+  padding: 2px var(--s2) 2px 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink-2);
+  font-size: var(--t-s);
   font-weight: 600;
+  line-height: 1.5;
   white-space: nowrap;
-  color: var(--text-secondary);
-  background: var(--bg-surface-alt);
+}
+
+.verdict::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .verdict--accepted {
-  color: var(--accent-green-ink);
-  background: var(--accent-green-dim);
+  background: var(--pass-soft);
+  color: var(--pass);
 }
 
-.verdict--wrong_answer {
-  color: var(--accent-red-ink);
-  background: var(--accent-red-dim);
-}
-
+.verdict--wrong_answer,
 .verdict--runtime_error,
+.verdict--compile_error,
 .verdict--error {
-  color: var(--accent-purple-ink);
-  background: var(--accent-purple-dim);
+  background: var(--fail-soft);
+  color: var(--fail);
 }
 
 .verdict--time_limit_exceeded {
-  color: var(--accent-amber-ink);
-  background: var(--accent-amber-dim);
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 
 .verdict--pending,
 .verdict--running {
-  color: var(--blue-ink);
-  background: var(--blue-soft);
-  animation: verdict-pulse 1.4s ease-in-out infinite;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
 }
 
-@keyframes verdict-pulse {
-  50% { opacity: 0.5; }
-}
-
-/* Neutral "teacher tested this, don't count it" tag — same bracket readout
-   as .verdict but never one of the semantic verdict colors. */
 .test-run-tag {
-  margin-left: 8px;
+  margin-left: var(--s2);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  padding: 1px var(--s2);
 }
 
-/* ===================== Telemetry chip ===================== */
-/* Fixed time/memory readout — same order, same format everywhere it's used. */
+.test-run-tag::before {
+  display: none;
+}
+
+.difficulty {
+  color: var(--ink-2);
+  font-size: var(--t-s);
+}
 
 .telemetry-chip {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--s3);
+  color: var(--ink-2);
+  font-size: var(--t-s);
 }
 
 .telemetry-chip__item {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
-  border-radius: var(--radius-s);
-  background: var(--bg-surface-alt);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--text-secondary);
 }
 
-.telemetry-chip svg {
-  flex-shrink: 0;
+.telemetry-chip__item svg {
+  opacity: 0.8;
 }
 
-.studio__telemetry-preview {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: -4px;
-}
-
-/* ===================== Execution trail ===================== */
-/* Signature element: one bar per test case (see ExecutionTrail.tsx for
-   how bar state is derived from passed_count/total_test_cases). --sm is
-   the mini in-card size, --lg is the result screen's full size. */
-
-.execution-trail {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.execution-trail__bar {
-  width: 8px;
-  height: 24px;
-  border-radius: 3px;
-  background: var(--border);
-}
-
-.execution-trail--lg .execution-trail__bar {
-  width: 9px;
-  height: 32px;
-}
-
-.execution-trail--sm {
-  gap: 2px;
-}
-
-.execution-trail--sm .execution-trail__bar {
-  width: 3px;
-  height: 14px;
-  border-radius: 2px;
-}
-
-.execution-trail__bar--passed {
-  background: var(--accent-green);
-}
-
-.execution-trail__bar--failed {
-  background: var(--accent-red);
-}
-
-/* ===================== Difficulty pills ===================== */
-
-.difficulty {
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 4px 10px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  /* Underlying value is the English enum (easy/medium/hard) — capitalize
-     rather than force uppercase so it reads as a word, not a shout. A
-     proper pt-BR label (Fácil/Médio/Difícil, as the source design shows)
-     is a content change that belongs with the challenge-list screen pass. */
-  text-transform: capitalize;
-}
-
-.difficulty--easy {
-  color: var(--accent-teal-ink);
-  background: var(--accent-teal-dim);
-}
-
-.difficulty--medium {
-  color: var(--accent-amber-ink);
-  background: var(--accent-amber-dim);
-}
-
-.difficulty--hard {
-  color: var(--accent-red-ink);
-  background: var(--accent-red-dim);
-}
-
-/* ===================== Challenge feed (list page) ===================== */
-
-.challenge-row__badges {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-/* 260px min was packing 3+ narrow columns on ordinary desktop widths -
-   too tight for this project's description lengths (often a full
-   sentence), forcing awkward mid-word wraps even with the line-clamp
-   below. 320px still gets multiple columns on wide screens, just fewer
-   of them, each with real room to breathe. Wrapped in min(320px, 100%)
-   so the floor never exceeds the container itself — on narrow mobile
-   viewports (nested group/collection padding can leave well under
-   320px available), the track shrinks to fill the container as a
-   single fluid column instead of forcing the grid, its cards, and the
-   "resolver desafio" button wider than the screen. */
-.challenge-feed {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  gap: 16px;
-}
-
-/* Collapsed collection groups hide this via the `hidden` attribute (kept
-   mounted rather than conditionally rendered — see ChallengeList.tsx). The
-   attribute alone wouldn't win: author CSS always beats the UA stylesheet's
-   default `[hidden] { display: none }`, so without this override the
-   `display: grid` above would keep it visible. */
-.challenge-feed[hidden] {
-  display: none;
-}
-
-/* A collection reads as one bordered card — header fused to the top,
-   the feed grid as its padded body — rather than a heavy standalone bar
-   floating above an unrelated block. Only applies when there's actually a
-   header to fuse with (:has); an ungrouped single bucket renders with no
-   header and no card chrome, just the bare grid. :not(--nested) matches
-   the two sibling rules below — this is specifically the ungrouped,
-   top-level collection case (no wrapping .challenge-group at all); a
-   nested collection (inside a group) stays plain per
-   .challenge-collection-group--nested below, unaffected by this rule. */
-.challenge-collection-group:not(.challenge-collection-group--nested):has(> .challenge-collection-header) {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  overflow: hidden;
-}
-
-.challenge-collection-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 20px 24px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  color: var(--title);
-}
-
-/* Border between header and body only while expanded — collapsed, the
-   header row is the entire card and a trailing rule would look stray. */
-.challenge-collection-group:not(.challenge-collection-group--nested):has(.challenge-feed:not([hidden]))
-  .challenge-collection-header {
-  border-bottom: 1px solid var(--border);
-}
-
-.challenge-collection-group:not(.challenge-collection-group--nested):has(> .challenge-collection-header)
-  > .challenge-feed {
-  padding: 20px 24px;
-}
-
-.challenge-collection-header .audit-caret {
-  color: var(--text-secondary);
-}
-
-.challenge-collection-group {
-  margin-bottom: 16px;
-}
-
-.challenge-collection-group:last-child {
-  margin-bottom: 0;
-}
-
-/* Nested inside a .challenge-group-body. In light theme, --nested-bg is
-   solid --panel — same background a top-level (ungrouped) collection
-   already uses, so the collection + its header + its cards read as one
-   plain, unified block, visually continuous with a top-level collection.
-   The group's own tint (--group-bg, one level up) never shows behind
-   this block — only around it, in .challenge-group-body's own padding
-   between this element's edge and the group's. (An earlier attempt made
-   --nested-bg transparent so the tint would show straight through
-   instead; that blended group and collection into one undifferentiated
-   tinted mass rather than reading as "tinted frame around a plain
-   block," which is what was actually wanted — reverted.) Dark theme
-   keeps its own pre-existing --bg-surface-alt tint here, unchanged,
-   pending its own review. */
-.challenge-collection-group--nested {
-  margin-bottom: 16px;
-  padding: 14px 16px 16px;
-  background: var(--nested-bg);
-  border-radius: var(--radius-s);
-}
-
-.challenge-collection-group--nested:last-child {
-  margin-bottom: 0;
-}
-
-/* No nested-scoped .challenge-card override here anymore: with
-   --nested-bg solid (light theme's --panel, dark theme's own
-   --bg-surface-alt, both unchanged from what the base rule already
-   pairs --border against), .challenge-card's own base rule — border: 1px
-   solid var(--border); background: transparent — already gives the right
-   answer with no override needed. (A --group-border-tuned override lived
-   here briefly, from when --nested-bg was transparent and cards read
-   straight through to the group's own tint; reverted along with that.)
-   Title/description need no override either: .challenge-card__title has
-   no color of its own (inherits the page's plain --text, same value
-   --title resolves to) and .challenge-card__description hardcodes
-   --muted directly — both already covered by whatever --panel/
-   --bg-surface-alt's own established contrast is, nothing tint-specific
-   to re-check now that neither reads against the tint directly. */
-
-.challenge-collection-header--nested {
-  padding: 0 0 10px;
-  margin-bottom: 10px;
-  /* Unconditional, unlike the top-level header's border-bottom (only
-     while expanded, see :has(.challenge-feed:not([hidden])) above) — a
-     deliberate, pre-existing difference this task didn't touch, so this
-     stays its own explicit rule rather than folding into a shared one. */
-  border-bottom: 1px solid var(--border);
-}
-
-.challenge-collection-header--nested .challenge-progress-header__label {
-  color: var(--nested-label);
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-/* Only the size differs from the base .challenge-progress-header__bar
-   (120px/8px) — background is left unset here so it falls through to the
-   base rule's own var(--border), same reasoning as the removed card-
-   border override above. */
-.challenge-collection-header--nested .challenge-progress-header__bar {
-  width: 90px;
-  height: 4px;
-}
-
-/* .challenge-progress-header__count and .audit-caret need no nested-scoped
-   override here — .challenge-progress-header__count already hardcodes
-   --muted and .challenge-collection-header .audit-caret (the base,
-   non-nested-specific rule just above the ungrouped-collection rules
-   above) already hardcodes --text-secondary, both unconditionally, so a
-   more-specific --nested-* rule pointing at the exact same values was
-   dead code — removed along with the now-unused --nested-caret/
-   --nested-muted-text/--nested-card-title tokens themselves. */
-
-.challenge-group {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--group-bg);
-  overflow: hidden;
-  margin-bottom: 16px;
-}
-
-.challenge-group:last-child {
-  margin-bottom: 0;
-}
-
-.challenge-group-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 20px 24px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  color: var(--title);
-}
-
-.challenge-group:has(.challenge-group-body:not([hidden])) .challenge-group-header {
-  border-bottom: 1px solid var(--border);
-}
-
-.challenge-group-header .audit-caret {
-  color: var(--accent-terracota);
-}
-
-.challenge-group-body {
-  padding: 20px 24px;
-}
-
-/* Label + solved/total count on one line with an inline progress bar —
-   shared markup (HeaderProgress) for both header levels. */
-.challenge-progress-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex: 1;
-  min-width: 0;
-}
-
-.challenge-progress-header__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  font-family: var(--display);
-  font-size: 1.2rem;
-  font-weight: 700;
-}
-
-.challenge-progress-header__count {
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.challenge-progress-header__bar {
-  flex-shrink: 0;
-  display: block;
-  width: 120px;
-  height: 8px;
-  border-radius: 3px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.challenge-progress-header__bar-fill {
-  display: block;
-  height: 100%;
-  background: var(--accent-teal);
-  border-radius: 3px;
-  transition: width 200ms ease;
-}
-
-.challenge-group-body[hidden] {
-  display: none;
-}
-
-/* ===================== Challenge cards (grid) ===================== */
-/* Bordered-only, no separate fill — the card differentiates from its
-   .challenge-collection-group/.challenge-group parent (which already has
-   the elevated --panel surface) by border alone, same as the source
-   design's card-within-a-card treatment. */
-
-.challenge-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: transparent;
-  transition: border-color 160ms ease;
-}
-
-.challenge-card:hover {
-  border-color: var(--accent-terracota);
-}
-
-/* Terracota and red (--accent-red) sit only 10deg apart in hue (35 vs
-   25) at the same lightness/chroma - close enough that this correctly-
-   terracota "suggested next" accent still reads as a false error signal
-   next to a real red verdict badge. Red is reserved for error verdicts
-   everywhere else in the app; teal (navigation/progress, already used
-   for the group/collection progress bars on this same screen) is the
-   right semantic fit for a wayfinding cue that isn't a verdict at all. */
-.challenge-card--next {
-  border-left: 3px solid var(--accent-teal);
-}
-
-.challenge-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.challenge-card__title {
-  margin: 0;
-  font-size: 0.95rem;
-  letter-spacing: -0.01em;
-}
-
-.challenge-card__next-label {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-teal);
-  color: var(--on-green);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  vertical-align: middle;
-}
-
-/* max-height clipped with no visible cutoff indicator - text broke mid-
-   sentence with no ellipsis. Switched to a real line-clamp: the source
-   string is already cut to 140 chars by truncateForPreview() before it
-   ever reaches ReactMarkdown, so in practice this is rendering a single
-   short paragraph, not the multi-block markdown structure that would
-   make -webkit-line-clamp behave oddly - safe here even though it
-   wouldn't necessarily be for arbitrary full-length markdown. */
-.challenge-card__description {
-  margin: 0;
-  flex: 1;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.85rem;
-  line-height: 1.3;
-}
-
-.challenge-card__description :first-child {
-  margin-top: 0;
-}
-
-.challenge-card__lang {
-  align-self: flex-start;
-  padding: 3px 8px;
-  border-radius: var(--radius-s);
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-}
-
-.challenge-card__actions {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.challenge-card__actions .challenge-submit {
-  flex: 1;
-  justify-content: center;
-  padding: 9px 16px;
-  font-size: 0.82rem;
-}
-
-/* .challenge-row__edit's own padding (10px 11px) and .challenge-submit's
-   (9px 16px + a bigger font-size) don't land on quite the same height,
-   so the icon button read as floating a couple pixels off from the
-   button beside it - fixed by align-items: stretch above, which makes
-   every child in the row match its height exactly instead of each
-   sizing to its own content and center-aligning at a mismatch. */
-
-.challenge-row {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 14px 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-card);
-  animation: fadeInUp 0.4s var(--ease-spring) backwards;
-  transition:
-    transform 200ms var(--ease-spring),
-    border-color 200ms ease,
-    box-shadow 200ms ease;
-}
-
-.challenge-row:nth-child(1) { animation-delay: 40ms; }
-.challenge-row:nth-child(2) { animation-delay: 80ms; }
-.challenge-row:nth-child(3) { animation-delay: 120ms; }
-.challenge-row:nth-child(4) { animation-delay: 160ms; }
-.challenge-row:nth-child(5) { animation-delay: 200ms; }
-.challenge-row:nth-child(n + 6) { animation-delay: 240ms; }
-
-.challenge-row::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: translateX(-130%) skewX(-18deg);
-  background: linear-gradient(
-    105deg,
-    transparent 42%,
-    rgba(255, 255, 255, 0.05) 50%,
-    transparent 58%
-  );
-  pointer-events: none;
-}
-
-.challenge-row:hover {
-  transform: translateY(-3px);
-  border-color: rgba(46, 200, 102, 0.25);
-  box-shadow:
-    var(--shadow-card),
-    0 8px 28px -10px rgba(46, 200, 102, 0.35);
-}
-
-.challenge-row:hover::after {
-  animation: shimmer 0.9s ease;
-}
-
-@keyframes shimmer {
-  to {
-    transform: translateX(130%) skewX(-18deg);
-  }
-}
-
-.challenge-row .difficulty {
-  flex-shrink: 0;
-  min-width: 78px;
-  justify-content: center;
-}
-
-/* Same left-accent pattern as .sidebar__link--active: a 2px accent border
-   standing in for a dedicated "current" treatment. */
-.challenge-row--current {
-  border-left: 2px solid var(--accent-green);
-}
-
-/* First not-yet-solved challenge within its collection — same accent-border
-   pattern as .challenge-row--current/.sidebar__link--active, just thicker,
-   per spec. Purely a visual "suggested next" cue: no disabled state, no
-   pointer-events changes, every other card stays exactly as clickable. */
-.challenge-row--next {
-  border-left: 3px solid var(--accent-green);
-}
-
-.challenge-row__next-label {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: var(--radius-s);
-  background: var(--accent-green-dim);
-  color: var(--accent-green);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  vertical-align: middle;
-}
-
-.challenge-row__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.challenge-row__body h2 {
-  margin-bottom: 2px;
-  font-size: 0.95rem;
-  letter-spacing: -0.01em;
-}
-
-/* Rendered markdown (see ChallengeCard) rather than a single plain <p>, so
-   it can't rely on -webkit-line-clamp (which only clamps one inline flow —
-   real markdown can produce several block children, e.g. two paragraphs
-   or a code fence). max-height + overflow:hidden clips whatever renders,
-   regardless of its block structure — a coarser but structure-agnostic
-   substitute for the old 2-line clamp. */
-.challenge-row__description {
-  margin: 0;
-  max-height: 2.6em;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.87rem;
-  line-height: 1.3;
-}
-
-.challenge-row__description :first-child {
-  margin-top: 0;
-}
-
-.challenge-row__meta {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.challenge-row__slug {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.75rem;
-}
-
-.challenge-row__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-/* Teacher-only edit affordance, grouped inline with Resolver desafio. */
-.challenge-row__edit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease;
-}
-
-.challenge-row__edit:hover,
-.challenge-row__edit:focus-visible {
-  border-color: var(--accent-green);
-  color: var(--accent-green);
-}
-
-/* ===================== Data grid ===================== */
-
-/* overflow-x: auto (not hidden) so a table wider than the card — the
-   common case on narrow viewports, since the browser sizes <table> by
-   content with no help from flex/grid wrap — scrolls into reach instead
-   of silently clipping columns past the edge. overflow-y stays hidden
-   (nothing in here overflows vertically; this just keeps the rounded
-   corners clipped instead of trading them for a stray v-scrollbar). */
-.datagrid {
-  position: relative;
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow-x: auto;
-  overflow-y: hidden;
-  background: var(--panel);
-  box-shadow: var(--shadow-card);
-}
-
-/* Cheap affordance that there's more to scroll to horizontally — not
-   scroll-position-aware (would need JS to hide once fully scrolled),
-   but a static hint is enough to stop the DATA column from reading as
-   silently missing instead of "off to the right". Fades to a translucent
-   tint of --text rather than a solid var(--panel): the header row paints
-   var(--panel-alt), not var(--panel), so a solid endpoint color left the
-   top-right corner showing the wrong background outright (looked
-   unpainted, cut off before the rounded corner it sits under). A
-   translucent tint just dims whatever's actually underneath — correct
-   over both the --panel-alt header and the --panel body without needing
-   to track row boundaries or table geometry. */
-.datagrid::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 28px;
-  background: linear-gradient(to right, transparent, color-mix(in oklch, var(--text) 10%, transparent));
-  pointer-events: none;
-}
-
-.datagrid table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.87rem;
-}
-
-.datagrid th {
-  padding: 12px 20px;
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  background: var(--panel-alt);
-}
-
-.datagrid td {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-
-/* Every datagrid table's last column is the created_at date; :not([colspan])
-   excludes the audit/empty-state wrapper rows, which also end in a td. */
-.datagrid td:last-child:not([colspan]) {
-  font-family: var(--font-mono);
-}
-
-.datagrid tr:last-child td {
-  border-bottom: none;
-}
-
-.datagrid tbody tr {
-  transition: background-color 120ms ease;
-}
-
-.datagrid tbody tr:hover {
-  background: var(--bg-surface-alt);
-}
-
-.datagrid a {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.datagrid a:hover {
-  color: var(--green);
-}
-
-.datagrid__empty {
-  padding: 32px 20px;
-  text-align: center;
-  color: var(--muted);
-}
-
-/* ===================== Challenge workspace ===================== */
-
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(360px, 5fr) 7fr;
-  gap: 16px;
-  flex: 1;
-  min-height: 520px;
-}
-
-.workspace__brief {
-  overflow-y: auto;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-card);
-  animation: fadeInUp 0.4s var(--ease-spring) both;
-}
-
-.workspace__brief h1 {
-  font-size: 1.35rem;
-}
-
-.workspace__brief > .muted {
-  font-size: 0.92rem;
-  line-height: 1.65;
-}
-
-.constraints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 14px 0 20px;
-}
-
-.constraint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  font-size: 0.74rem;
-  color: var(--muted);
-  background: var(--inset);
-  font-family: var(--mono);
-}
+/* ---------- Peças comuns ---------- */
 
-.constraint strong {
-  color: var(--text);
+.link-btn {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
   font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-.notes-callout {
-  margin: 0 0 20px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--blue);
-  border-radius: var(--radius-s);
-  background: var(--inset);
-  font-size: 0.85rem;
-  color: var(--text);
+.link-btn:hover {
+  text-decoration-thickness: 2px;
 }
 
-/* Was reusing .sample__io on the bare <pre> itself - .sample__io's own
-   wrap rule (white-space/word-break) is scoped to ".sample__io pre" (a
-   descendant), which never matched an element that IS .sample__io, so
-   this rendered unwrapped. One long CREATE TABLE line then forced
-   .workspace__brief's own intrinsic width past its grid track, which an
-   ancestor's overflow-x:hidden silently clipped - dragging the *later*,
-   correctly-built two-column example grid along with it and cutting off
-   its second column. Own class, own wrap rule, fixes both. */
-.schema-sql {
-  margin: 0 0 20px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--inset);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-  overflow-x: auto;
-  overflow-y: auto;
-  max-height: 220px;
+.tone--pass {
+  color: var(--pass);
 }
 
-.sample {
-  margin-bottom: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  background: var(--inset);
-  transition: border-color 160ms ease;
+.tone--fail {
+  color: var(--fail);
 }
 
-.sample:hover {
-  border-color: color-mix(in oklch, var(--accent-terracota) 20%, transparent);
+.tone--warn {
+  color: var(--warn);
 }
 
-.sample__label {
-  padding: 8px 14px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
+.tone--wait {
+  color: var(--ink-2);
 }
 
-.sample__io {
+.empty {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+  justify-items: start;
+  color: var(--ink-2);
 }
 
-.sample__io > div {
-  padding: 12px 14px;
-  min-width: 0;
+.error-state {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  max-width: 60ch;
 }
 
-.sample__io > div + div {
-  border-left: 1px solid var(--border);
+.error-state h2 {
+  font-size: var(--t-xl);
 }
 
-.sample__io span {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 0.66rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
+.error-state p {
+  color: var(--ink-2);
 }
 
-.sample__io pre {
-  margin: 0;
-  font-size: 0.8rem;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--text);
+.error-state .btn {
+  margin-top: var(--s3);
 }
 
-/* Always dark regardless of app theme, same principle as --code-*
-   elsewhere — the editor pane and its chrome (toolbar, tabs, actions bar)
-   use --code-* tokens throughout, not the theme-following --panel/--text
-   ones, so toggling light mode doesn't wash out the code surface. */
-.workspace__editor {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border: 1px solid var(--code-border);
-  border-radius: var(--radius);
+.sample-io,
+.compare {
+  display: grid;
+  border: 1px solid var(--code-line);
+  border-radius: var(--r);
   background: var(--code-bg);
-  /* Fallback for viewport heights shorter than this column's fixed chrome
-     (toolbar + editor-actions + collapsed insights toggle) plus
-     .editor-host's own floor below: the column scrolls as a last resort
-     instead of silently clipping — .editor-actions stays reachable via
-     its own sticky positioning below, so "scrolls" never means "the
-     submit button becomes unreachable". Horizontal stays clipped since
-     Monaco/toolbar never need to overflow that axis. */
-  overflow-x: hidden;
-  overflow-y: auto;
-  box-shadow: var(--shadow-card);
-  animation: fadeInUp 0.4s var(--ease-spring) 60ms both;
-}
-
-/* Codespace tab-bar locking the filename/language switch above Monaco. */
-.editor-toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px 0;
-  border-bottom: 1px solid var(--code-border);
-  background: var(--code-bg);
-  /* Never shrunk by .workspace__editor's flex column, even under squeeze. */
-  flex-shrink: 0;
-}
-
-.editor-toolbar__title {
-  padding-bottom: 9px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--code-muted);
-}
-
-/* Replaces the old fixed language tab strip (a button per LANGUAGES entry,
-   shown even for challenges that only accept one) — a single-select menu
-   only makes sense once there's more than one real choice, which is
-   exactly the case ChallengePage.tsx renders this in (the pinned-language
-   case gets a plain .editor-toolbar__title instead, no menu at all). Sized
-   and colored to sit at the same baseline .editor-tab used to, against the
-   toolbar's always-dark --code-* surface (same reasoning as the rest of
-   this codespace chrome — see --code-bg's own declaration). No custom
-   arrow/appearance:none: every other <select> in this app (e.g.
-   .studio__grid select) also just themes the native control rather than
-   replacing its chrome, so this stays consistent with that. */
-.editor-language-select {
-  padding: 5px 10px;
-  margin-bottom: 8px;
-  border: 1px solid var(--code-border);
-  border-radius: 7px;
-  background: var(--code-surface-alt);
   color: var(--code-ink);
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  cursor: pointer;
 }
 
-.editor-language-select:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
+.sample-io {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.editor-host {
-  flex: 1;
-  /* A real floor, not 0 — Monaco needs some minimum usable height, and
-     this is also what guarantees .workspace__editor has genuine content
-     to scroll past rather than everything collapsing invisibly. */
-  min-height: 160px;
+.sample-io > div,
+.compare__cell {
+  min-width: 0;
+  padding: var(--s3) var(--s4);
 }
 
-.editor-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--code-border);
-  background: var(--code-surface-alt);
-  /* Never shrunk, and pinned to the bottom of .workspace__editor's own
-     scroll (its nearest scrolling ancestor) — the submit button stays
-     visible at any viewport height instead of relying on two tested
-     resolutions being "tall enough". */
-  flex-shrink: 0;
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
+.sample-io > div + div {
+  border-left: 1px solid var(--code-line);
 }
 
-.editor-actions__hint {
-  flex: 1 1 200px;
+.sample-io span,
+.compare__cell span {
+  color: #a2a7ba;
+  font-size: var(--t-s);
+}
+
+.sample-io pre,
+.compare pre {
+  margin: var(--s1) 0 0;
+  overflow-x: auto;
+  font-size: var(--t-b);
+}
+
+.code-well {
   margin: 0;
-  color: var(--code-muted);
-  font-size: 0.78rem;
+  overflow: auto;
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--code-line);
+  border-radius: var(--r);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-size: var(--t-m);
+  line-height: 1.6;
 }
 
-/* Métricas/Submissões, collapsed by default, nested below the editor
-   instead of stacking as full page sections (which used to push the
-   whole page past the viewport). Expanding it shrinks .editor-host via
-   flex, rather than growing .workspace__editor past its own bounds —
-   .workspace__editor's overflow: hidden plus this panel's own
-   max-height/overflow-y keep everything within the viewport-locked
-   .workspace. */
-.workspace__insights {
-  flex-shrink: 0;
-  border-top: 1px solid var(--border);
+.code-well--error {
+  max-height: 320px;
+  color: #f2b5ac;
 }
 
-.workspace__insights-toggle {
+/* ---------- Lista de desafios ---------- */
+
+.filters {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 16px;
-  border: none;
+  flex: 1 1 420px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2) var(--s3);
+}
+
+.filters input {
+  flex: 1 1 160px;
+  width: auto;
+  max-width: 240px;
+}
+
+.filters select {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.teacher-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s6);
+}
+
+.track-tabs {
+  position: relative;
+  display: flex;
+  gap: 28px;
+  margin-bottom: var(--s8);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.track-tab {
+  flex: none;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
   background: transparent;
-  color: var(--muted);
-  font-family: var(--sans);
-  font-size: 0.78rem;
+  color: var(--ink-2);
+  font: inherit;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   cursor: pointer;
 }
 
-.workspace__insights-toggle:hover {
-  color: var(--text);
+.track-tab:hover,
+.track-tab[aria-selected='true'] {
+  color: var(--ink);
 }
 
-.workspace__insights-body {
-  padding: 0 16px 16px;
-  max-height: 280px;
-  overflow-y: auto;
+.track-tab:focus-visible {
+  outline-offset: -3px;
 }
 
-.workspace__insights-body .studio__mode-tabs {
-  margin: 0 0 12px;
+.track-tab__count {
+  margin-left: 2px;
+  color: var(--ink-2);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
-/* History sits clearly below the split workspace. */
-.history-section {
-  margin-top: 28px;
+.track-tabs__bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent-ink);
 }
 
-@media (max-width: 1020px) {
-  .page-shell--workspace {
-    height: auto;
-    display: block;
-    overflow: visible;
-    padding: 28px 0 64px;
-  }
-
-  .workspace {
-    grid-template-columns: 1fr;
-    height: auto;
-    flex: none;
-  }
-
-  .workspace__brief {
-    max-height: none;
-    overflow: visible;
-  }
-
-  .editor-host {
-    height: 420px;
-    flex: none;
-  }
-
-  .workspace__insights-body {
-    max-height: none;
-  }
+.found {
+  margin-bottom: var(--s6);
+  color: var(--ink-2);
 }
 
-/* ===================== Challenge search/filter/sort bar ===================== */
+.found__track {
+  margin-bottom: var(--s10);
+}
 
-.challenge-filters {
+.found__track > h2 {
+  margin-bottom: var(--s4);
+}
+
+.levels,
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.levels {
+  display: grid;
+  gap: var(--s10);
+}
+
+.level {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--s2) var(--s10);
+}
+
+.level--bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.level__head {
+  padding-top: 10px;
+}
+
+.level__head h3 {
+  font-size: var(--t-l);
+}
+
+.level__head p {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+/* O trilho: uma linha vertical ligando os desafios do nível, verde até
+   onde o aluno chegou. O centro de cada nó fica a 24px do topo da linha. */
+.step {
+  position: relative;
+  padding-left: 44px;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+
+.step:first-child::before {
+  top: 24px;
+}
+
+.step:last-child::before {
+  bottom: auto;
+  height: 24px;
+}
+
+.step:only-child::before {
+  display: none;
+}
+
+.step__rail {
+  position: absolute;
+  left: 13px;
+  width: 2px;
+  background: var(--pass-fill);
+  transform-origin: top;
+}
+
+.step__rail--in {
+  top: 0;
+  height: 24px;
+}
+
+.step__rail--out {
+  top: 24px;
+  bottom: 0;
+}
+
+.step__node {
+  position: absolute;
+  z-index: 1;
+  left: 7px;
+  top: 17px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.step--solved .step__node {
+  left: 4px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: var(--pass-fill);
+  color: #fff;
+}
+
+.step--next .step__node {
+  left: 2px;
+  top: 12px;
+  width: 24px;
+  height: 24px;
+  border: 7px solid var(--accent-ink);
+}
+
+.step__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 48px;
+}
+
+.step__row a {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.step__row a:hover {
+  text-decoration: underline;
+}
+
+.step--solved .step__row a {
+  color: var(--ink-2);
+}
+
+.step__meta {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.next {
+  display: grid;
+  gap: var(--s4);
+  padding: 10px 0 var(--s10);
+}
+
+.next__title {
+  font-size: 1.75rem;
+}
+
+.next__text {
+  max-width: 56ch;
+  margin-top: var(--s2);
+}
+
+.next .sample-io {
+  max-width: 480px;
+}
+
+.next__go {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  gap: var(--s3) var(--s4);
 }
 
-.challenge-filters__search {
-  flex: 1 1 220px;
-  min-width: 160px;
-  padding: 11px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--bg-surface);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 0.87rem;
+.next__go .btn {
+  min-height: 48px;
+  padding: 0 var(--s6);
 }
 
-.challenge-filters__search::placeholder {
-  color: var(--muted);
+.skeleton {
+  display: grid;
+  gap: var(--s10);
+  padding-top: var(--s6);
 }
 
-.challenge-filters__search:focus-visible {
-  outline: 2px solid var(--accent-terracota);
-  outline-offset: 1px;
+.skeleton__level {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--s10);
 }
 
-.challenge-filters__group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+.skeleton i {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--surface);
 }
 
-.challenge-filters__label {
-  margin-right: 2px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.challenge-filters__sort {
-  margin-left: auto;
-}
-
-/* Toggle pill — same "chip" idiom as .studio__mode-tab, reused here for a
-   multi-select instead of a single-choice tab group. */
-.filter-pill {
-  padding: 5px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--panel-alt);
-  color: var(--muted);
-  font-family: var(--sans);
-  font-size: 0.78rem;
-  cursor: pointer;
-  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
-}
-
-.filter-pill:hover {
-  color: var(--text);
-}
-
-.filter-pill--active {
-  border-color: color-mix(in oklch, var(--accent-terracota) 50%, transparent);
-  color: var(--title);
-  background: color-mix(in oklch, var(--accent-terracota) 8%, transparent);
-}
-
-/* ===================== Teacher action bar & create form ===================== */
-
-.action-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-  padding: 14px 20px;
-  border: 1px solid var(--border);
-  /* Was var(--amber) — that token is the genuine warning/verdict semantic
-     (medium difficulty, time_limit_exceeded) and stayed deliberately warm
-     through the cold-palette migration (see DESIGN_TOKENS.md). This bar
-     isn't a warning though, it's a teacher/admin-area marker, so it was
-     only ever borrowing --amber as the nearest "stands out" color pre-
-     migration. Moved to the brand accent instead, matching how every
-     other highlighted state in this file (e.g. .filter-pill--active)
-     already reaches for --accent-terracota. */
-  border-left: 3px solid var(--accent-terracota);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-card);
-}
-
-.action-bar__label {
-  display: flex;
-  align-items: center;
+.skeleton__head {
+  display: grid;
   gap: 10px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--accent-terracota);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  align-content: start;
+  padding-top: 14px;
 }
 
-/* ===================== Creator Studio (teacher workspace) ===================== */
-/* Full-screen, distraction-free constructor: sticky control bar on top,
-   stacked panels separated by hairline translucent guides. */
+.skeleton__head i:first-child {
+  width: 150px;
+  height: 18px;
+  background: var(--line);
+}
+
+.skeleton__head i:last-child {
+  width: 100px;
+}
+
+.skeleton__steps {
+  position: relative;
+}
+
+.skeleton__steps > div {
+  display: flex;
+  align-items: center;
+  gap: 23px;
+  height: 48px;
+}
+
+.skeleton__steps b {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.skeleton__steps > div i {
+  width: 190px;
+}
+
+.skeleton__steps > div:nth-child(odd) i {
+  width: 240px;
+}
+
+.skeleton__rail {
+  position: absolute;
+  left: 13px;
+  top: 24px;
+  bottom: 24px;
+  width: 2px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.skeleton__rail::after {
+  content: '';
+  position: absolute;
+  top: 40%;
+  width: 2px;
+  height: 48px;
+  background: var(--accent-ink);
+}
+
+/* ---------- Área do professor na lista ---------- */
+
+.collection-manager {
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: var(--s8);
+  padding: var(--s6);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.collection-manager__title {
+  font-size: var(--t-b);
+}
+
+.collection-manager__title--spaced {
+  margin-top: var(--s4);
+}
+
+.collection-manager__hint {
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  max-width: 68ch;
+}
+
+.collection-manager__row,
+.collection-manager__create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  align-items: center;
+}
+
+.collection-manager__row:has(select),
+.collection-manager__create:has(select) {
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 240px) auto;
+}
+
+/* ---------- Editor de desafio (professor) ---------- */
 
 .studio {
-  width: min(1240px, 100% - 48px);
-  min-height: calc(100vh - 40px);
+  max-width: 960px;
 }
 
-/* background/border were hardcoded to near-black rgba literals — fine
-   in dark theme (where they were written), but never made theme-aware
-   when light theme was added, so breadcrumb/ghost-button text (which
-   IS theme-aware, via --muted/--title) sat dark-on-dark and nearly
-   vanished in light mode. color-mix keeps the same sticky-blur-header
-   opacity feel while actually tracking the theme. */
+.studio form {
+  display: grid;
+  gap: var(--s6);
+}
+
 .studio__header {
   position: sticky;
   top: 0;
   z-index: 5;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--border-hairline);
-  background: color-mix(in oklch, var(--bg-base) 82%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  gap: var(--s3);
+  margin: calc(var(--s12) * -1) calc(var(--s8) * -1) 0;
+  padding: var(--s4) var(--s8);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
 }
 
 .studio__breadcrumbs {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.8rem;
-  letter-spacing: 0.02em;
-  color: var(--muted);
+  align-items: baseline;
+  gap: var(--s2);
+  color: var(--ink-2);
+  font-size: var(--t-m);
 }
 
 .studio__breadcrumbs strong {
-  color: var(--title);
-  font-weight: 600;
+  color: var(--ink);
+  font-size: var(--t-l);
 }
 
 .studio__breadcrumb-sep {
-  opacity: 0.4;
+  color: var(--ink-3);
 }
 
 .studio__actions {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--s2);
 }
 
 .studio__mode-tabs {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 20px;
+  display: inline-flex;
+  justify-self: start;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--sunken);
 }
 
 .studio__mode-tab {
-  padding: 8px 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--panel-alt);
-  color: var(--muted);
-  font-family: var(--sans);
-  font-size: 0.84rem;
-  font-weight: 600;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--t-m);
   cursor: pointer;
-  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
-}
-
-.studio__mode-tab:hover:not(:disabled) {
-  color: var(--text);
 }
 
 .studio__mode-tab--active {
-  border-color: color-mix(in oklch, var(--accent-terracota) 50%, transparent);
-  color: var(--title);
-  background: color-mix(in oklch, var(--accent-terracota) 8%, transparent);
-}
-
-.studio__json-preview {
-  margin-top: 14px;
-}
-
-.studio__json-preview ul {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  font-size: 0.86rem;
-  color: var(--text);
-}
-
-.studio__json-preview li {
-  margin-bottom: 4px;
-}
-
-.btn-ghost {
-  border-color: transparent;
-  background: transparent;
-  opacity: 0.7;
-}
-
-.btn-ghost:hover {
-  opacity: 1;
-  background: color-mix(in oklch, var(--text) 8%, transparent);
-}
-
-/* Inline "Gerenciar coleções" panel on the challenge list page — same card
-   chrome as .action-bar, toggled from the button beside "Criar desafio". */
-.collection-manager {
-  margin-bottom: 16px;
-  padding: 16px 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-card);
-}
-
-.collection-manager__title {
-  margin: 0 0 12px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-}
-
-.collection-manager__title--spaced {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-hairline);
-}
-
-.collection-manager__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.collection-manager__row:last-of-type {
-  border-bottom: none;
-}
-
-.collection-manager__row input {
-  flex: 1;
-}
-
-.collection-manager__row select,
-.collection-manager__create select {
-  flex-shrink: 0;
-  width: 160px;
-}
-
-.collection-manager__create {
-  display: flex;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.collection-manager__create input {
-  flex: 1;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-strong);
 }
 
 .studio__panel {
-  padding: 26px 4px;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.studio__panel:last-of-type {
-  border-bottom: none;
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s6);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
 }
 
 .studio__panel-title {
-  margin: 0 0 4px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--title);
+  font-size: var(--t-l);
 }
 
 .studio__panel-hint {
-  margin: 0 0 18px;
-  color: var(--muted);
-  font-size: 0.84rem;
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  max-width: 68ch;
 }
 
 .studio__grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s4);
 }
 
-.studio__grid label {
-  display: flex;
-  flex-direction: column;
+.studio__grid > label,
+.studio__panel > label {
+  display: grid;
   gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--muted);
 }
 
-.studio__field--2 { grid-column: span 2; }
-.studio__field--3 { grid-column: span 3; }
-.studio__field--full { grid-column: 1 / -1; }
-
-.studio__grid input,
-.studio__grid select {
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: var(--panel-alt);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 0.87rem;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+.studio__field--2 {
+  grid-column: span 2;
 }
 
-.studio__grid input:focus,
-.studio__grid select:focus,
-.input-code:focus {
-  outline: none;
-  border-color: rgba(46, 200, 102, 0.5);
-  box-shadow: 0 0 0 3px rgba(46, 200, 102, 0.12);
+.studio__field--3 {
+  grid-column: span 3;
 }
 
-/* Dark code-font wells shared by stdin/stdout, description and boilerplate. */
-.input-code {
-  padding: 10px 12px;
-  min-height: 96px;
-  resize: vertical;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: var(--inset);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  line-height: 1.6;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+.studio__field--full {
+  grid-column: 1 / -1;
 }
 
-.input-code--tall {
-  width: 100%;
-  min-height: 190px;
+.studio__telemetry-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
 }
 
-/* --- Test suite repeater --- */
+.studio__json-preview {
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--sunken);
+}
+
+.studio__json-preview ul {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s5);
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
 
 .tc-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 16px;
+  display: grid;
+  gap: var(--s3);
 }
 
 .tc-card {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel-alt);
-  animation: fadeInUp 0.3s var(--ease-spring) both;
-  transition: border-color 180ms ease;
-}
-
-.tc-card:hover {
-  border-color: var(--border-strong);
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--sunken);
 }
 
 .tc-card__head {
   display: flex;
-  align-items: center;
-  gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
 }
 
 .tc-card__label {
-  margin-right: auto;
-  font-size: 0.7rem;
+  color: var(--ink);
+  font-size: var(--t-m);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
 }
 
 .tc-card__io {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 .tc-card__io label {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 6px;
-  min-width: 0;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--muted);
 }
 
-/* --- Public/hidden visibility toggle --- */
-
 .tc-visibility {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--muted);
+  gap: var(--s2);
   cursor: pointer;
-  user-select: none;
 }
 
 .tc-visibility input {
@@ -2183,13 +1320,11 @@ pre {
 
 .tc-visibility__track {
   position: relative;
-  flex-shrink: 0;
-  width: 34px;
-  height: 19px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--bg-surface-alt);
-  transition: background-color 180ms ease, border-color 180ms ease;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  transition: background-color 160ms ease;
 }
 
 .tc-visibility__track::after {
@@ -2197,1547 +1332,1014 @@ pre {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #ffffff;
-  opacity: 0.75;
-  transition: transform 180ms var(--ease-spring), opacity 180ms ease;
+  background: var(--ink);
+  transition: transform 180ms var(--ease-out);
 }
 
 .tc-visibility input:checked + .tc-visibility__track {
-  background: rgba(46, 200, 102, 0.35);
-  border-color: rgba(46, 200, 102, 0.55);
+  background: var(--accent);
 }
 
 .tc-visibility input:checked + .tc-visibility__track::after {
-  transform: translateX(15px);
-  opacity: 1;
-}
-
-.tc-visibility input:checked ~ .tc-visibility__text {
-  color: var(--green);
+  transform: translateX(14px);
 }
 
 .tc-visibility input:focus-visible + .tc-visibility__track {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
 
-/* --- Repeater actions: desaturated success/danger with hover physics --- */
+.tc-visibility__text {
+  color: var(--ink-2);
+  font-size: var(--t-s);
+}
 
-.btn-add {
-  align-self: flex-start;
-  padding: 10px 18px;
-  border: 1px dashed rgba(46, 200, 102, 0.35);
-  border-radius: 8px;
-  background: rgba(46, 200, 102, 0.06);
-  color: var(--green);
-  font-family: var(--sans);
-  font-size: 0.85rem;
+/* ---------- Página do desafio ---------- */
+
+.page-shell--workspace {
+  max-width: 1448px;
+  padding: var(--s6) var(--s6) var(--s12);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr);
+  gap: var(--s8) var(--s12);
+  align-items: start;
+}
+
+.workspace__brief {
+  position: sticky;
+  top: var(--s6);
+  display: grid;
+  gap: var(--s6);
+  max-height: calc(100vh - var(--s6) * 2);
+  overflow-y: auto;
+}
+
+.workspace__brief .back-link {
+  justify-self: start;
+  margin: 0;
+}
+
+.workspace__brief h1 {
+  font-size: 2.25rem;
+}
+
+.workspace__limits {
+  margin-top: var(--s2);
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.workspace__limits strong {
+  color: var(--pass);
   font-weight: 600;
-  cursor: pointer;
-  transition:
-    transform 180ms var(--ease-spring),
-    background-color 180ms ease,
-    border-color 180ms ease;
 }
 
-.btn-add:hover:not(:disabled) {
-  transform: translateY(-1px);
-  background: rgba(46, 200, 102, 0.12);
-  border-color: rgba(46, 200, 102, 0.55);
+.samples {
+  display: grid;
+  gap: var(--s3);
 }
 
-.btn-add:active:not(:disabled) {
-  transform: translateY(0);
+.samples h2 {
+  font-size: 1.125rem;
 }
 
-.btn-add:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.workspace__work {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+  padding-right: 48px;
 }
 
-.btn-remove {
-  padding: 6px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
+.editor {
+  border: 1px solid var(--code-line);
+  border-radius: var(--r);
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.editor__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s2) var(--s2) var(--s2) var(--s5);
+  border-bottom: 1px solid var(--code-line);
+}
+
+.editor__file {
+  color: #c6cad8;
+  font-family: var(--font-mono);
+  font-size: var(--t-m);
+}
+
+.editor__bar select.editor__file {
+  width: auto;
+  margin-left: calc(var(--s3) * -1);
+  border-color: var(--code-line);
+  background-color: transparent;
+}
+
+.editor__file option {
+  background: var(--code-bg);
+}
+
+.editor__bar .btn {
+  min-height: 44px;
+  padding: 0 var(--s6);
+}
+
+.editor__host {
+  height: clamp(300px, 48vh, 620px);
+  color: var(--code-ink);
+}
+
+.workspace__result {
+  scroll-margin: var(--s6);
+}
+
+.running {
+  display: grid;
+  gap: var(--s3);
+  color: var(--ink-2);
+}
+
+.running__bar {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-ink), transparent) 0 0 / 40% 100% no-repeat var(--line);
+}
+
+.verdict-panel {
+  display: grid;
+  gap: var(--s5);
+}
+
+.verdict-panel__title {
+  font-size: 1.625rem;
+}
+
+.verdict-panel__explain {
+  max-width: 68ch;
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+
+.verdict-panel__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+}
+
+/* Um quadro por teste, acendendo na ordem em que o juiz rodou. */
+.tests {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tests__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.tests__cell--pass {
+  border-color: var(--pass-fill);
+  background: var(--pass-soft);
+  color: var(--pass);
+}
+
+.tests__cell--fail {
+  border-color: var(--fail-fill);
+  background: var(--fail-soft);
+  color: var(--fail);
+}
+
+.compare {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.compare pre {
+  font-size: var(--t-l);
+}
+
+.compare__cell--fail span,
+.compare__cell--fail pre {
+  color: #ec8b7d;
+}
+
+.compare__cell--pass span,
+.compare__cell--pass pre {
+  color: #7cc08f;
+}
+
+.advance {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.advance__stop {
+  position: relative;
+  padding: 34px var(--s3) 0 0;
+}
+
+.advance__stop--done {
+  color: var(--ink-2);
+}
+
+.advance__stop--next {
+  font-weight: 700;
+}
+
+.advance__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11px;
+  height: 2px;
+  background: var(--pass-fill);
+}
+
+.advance__node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--pass-fill);
+  color: #fff;
+}
+
+.advance__stop--next .advance__node {
+  border: 7px solid var(--accent-ink);
+  background: var(--bg);
+}
+
+.markdown-content {
+  color: var(--ink);
+  font-size: var(--t-b);
+  line-height: 1.6;
+  max-width: 72ch;
+}
+
+.markdown-content > * + * {
+  margin-top: var(--s3);
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3 {
+  margin-top: var(--s6);
+  font-size: var(--t-b);
+}
+
+.markdown-content ul,
+.markdown-content ol {
+  padding-left: var(--s5);
+}
+
+.markdown-content li + li {
+  margin-top: var(--s1);
+}
+
+.markdown-content :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  font-size: 0.92em;
+}
+
+.markdown-content pre {
+  overflow-x: auto;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--code-line);
+  border-radius: var(--r);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-size: var(--t-s);
+  line-height: 1.55;
+}
+
+.markdown-content blockquote {
+  margin-left: 0;
+  padding-left: var(--s4);
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+.markdown-content table {
+  border-collapse: collapse;
+  font-size: var(--t-m);
+}
+
+.markdown-content th,
+.markdown-content td {
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+
+.notes-callout {
+  margin-top: var(--s5);
+  padding: var(--s4) var(--s5);
+  border-left: 3px solid var(--warn);
+  border-radius: 0 var(--r) var(--r) 0;
+  background: var(--warn-soft);
+  font-size: var(--t-m);
+}
+
+.workspace__insights {
+  border-top: 1px solid var(--code-line);
+  color: var(--code-ink);
+}
+
+.workspace__insights-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--s4);
+  border: 0;
   background: transparent;
-  color: var(--muted);
-  font-family: var(--sans);
-  font-size: 0.75rem;
-  font-weight: 600;
+  color: var(--code-muted);
+  font: inherit;
+  font-size: var(--t-s);
+  text-align: left;
   cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
 }
 
-.btn-remove:hover:not(:disabled) {
-  color: var(--red);
-  background: var(--red-soft);
-  border-color: rgba(240, 86, 90, 0.3);
+.workspace__insights-toggle:hover {
+  color: var(--code-ink);
 }
 
-.btn-remove:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.workspace__insights-body {
+  display: grid;
+  gap: var(--s3);
+  max-height: 34vh;
+  overflow-y: auto;
+  padding: 0 var(--s4) var(--s4);
+}
+
+.workspace__insights .studio__mode-tabs {
+  border-color: var(--code-line);
+  background: transparent;
+}
+
+.workspace__insights .studio__mode-tab {
+  color: var(--code-muted);
+}
+
+.workspace__insights .studio__mode-tab--active {
+  background: color-mix(in srgb, #fff 7%, var(--code-bg));
+  color: var(--code-ink);
+  box-shadow: none;
+}
+
+.workspace__insights .datagrid {
+  border-color: var(--code-line);
+  background: transparent;
+}
+
+.workspace__insights .datagrid th,
+.workspace__insights .datagrid td {
+  border-color: var(--code-line);
+  color: var(--code-ink);
+}
+
+.workspace__insights .muted,
+.workspace__insights .datagrid th {
+  color: var(--code-muted);
+}
+
+.audit-caret {
+  display: inline-block;
+  width: 12px;
+  color: inherit;
+  transition: transform 180ms var(--ease-out);
+}
+
+.audit-caret--open {
+  transform: rotate(90deg);
+}
+
+.metrics-panel {
+  display: grid;
+  gap: var(--s3);
+}
+
+.metrics-highlight {
+  font-size: var(--t-m);
+}
+
+.metrics-highlight strong {
+  color: var(--pass);
+}
+
+.metrics-highlight--muted {
+  color: var(--code-muted);
+}
+
+.histogram {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 96px;
+}
+
+.histogram__slot {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.histogram__bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--line-strong);
+}
+
+.histogram__bar--you {
+  background: var(--accent-ink);
+}
+
+.histogram__you {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--accent-ink);
+  font-size: var(--t-s);
+}
+
+.histogram__axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--code-muted);
+  font-size: var(--t-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.histogram__caption {
+  color: var(--code-muted);
+  font-size: var(--t-s);
+}
+
+/* ---------- Tabelas ---------- */
+
+.datagrid {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.datagrid table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-m);
+}
+
+.datagrid th,
+.datagrid td {
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.datagrid thead th {
+  color: var(--ink-2);
+  font-size: var(--t-s);
+  font-weight: 600;
+}
+
+.datagrid tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.datagrid td:last-child:not([colspan]) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.datagrid__empty {
+  color: var(--ink-2);
+  text-align: center !important;
+  padding: var(--s8) var(--s4) !important;
+}
+
+/* ---------- Resultado de um envio ---------- */
+
+.page-shell--submission {
+  display: grid;
+  gap: var(--s8);
+  justify-items: stretch;
+  max-width: 920px;
+}
+
+.page-shell--submission > .back-link,
+.page-shell--submission > .btn {
+  justify-self: start;
+  margin: 0;
+}
+
+.sent-code h2 {
+  margin-bottom: var(--s3);
+}
+
+.audit-caret {
+  color: inherit;
+}
+
+.status-error {
+  color: var(--fail);
+}
+
+/* ---------- Histórico ---------- */
+
+.history {
+  margin: 0 0 var(--s6);
+  padding: 0;
+  list-style: none;
+}
+
+.history > li,
+.detail ul > li {
+  border-top: 1px solid var(--line);
+}
+
+.history__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) 140px minmax(0, 1fr) 130px;
+  align-items: center;
+  gap: var(--s2) var(--s6);
+  width: 100%;
+  padding: var(--s4) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history__title {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.history__row:hover .history__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.history__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 24px;
+}
+
+.history__bar {
+  width: 10px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--fail);
+}
+
+.history__bar--pass {
+  height: 24px;
+  background: var(--pass);
+}
+
+.history__bar--warn {
+  background: var(--warn);
+}
+
+.history__bar--wait {
+  height: 4px;
+  background: var(--ink-3);
+}
+
+.history__when {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.versions {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s1) 0 var(--s8);
+}
+
+.versions__tries,
+.versions__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.versions__links {
+  gap: var(--s2) var(--s6);
+  font-weight: 600;
+}
+
+.versions__try {
+  min-height: 44px;
+  padding: 6px var(--s4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.versions__try[aria-pressed='true'] {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.diff {
+  max-height: 560px;
+  overflow: auto;
+  padding: 14px 0;
+  border: 1px solid var(--code-line);
+  border-radius: var(--r);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: var(--font-mono);
+  line-height: 1.65;
+}
+
+.diff__line {
+  display: flex;
+  min-width: max-content;
+  padding-right: var(--s5);
+}
+
+.diff__line--add {
+  background: #20332a;
+}
+
+.diff__line--del {
+  background: #3a2526;
+  color: #e0aaa2;
+}
+
+.diff__sign {
+  flex: none;
+  width: 36px;
+  text-align: center;
+}
+
+.diff__text {
+  white-space: pre;
+}
+
+/* ---------- Turma ---------- */
+
+.attention {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--s5);
+  margin: 0 0 var(--s12);
+  padding: 0;
+  list-style: none;
+}
+
+.attention li {
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+  padding: var(--s6);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.attention h2 {
+  font-size: var(--t-xl);
+  overflow-wrap: anywhere;
+}
+
+.roster__title {
+  margin-bottom: var(--s2);
+  font-size: var(--t-xl);
+}
+
+.roster-scroll {
+  overflow-x: auto;
+}
+
+.roster {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+}
+
+.roster tr {
+  scroll-margin-top: var(--s6);
+}
+
+.roster th,
+.roster td {
+  padding: 14px var(--s4) 14px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.roster thead th {
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  font-weight: 600;
+}
+
+.weeks {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 28px;
+}
+
+.weeks span {
+  width: 12px;
+  border-radius: 2px;
+  background: var(--accent-ink);
+}
+
+.weeks .is-zero {
+  background: var(--ink-3);
+}
+
+.detail {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s1) 0 var(--s4) var(--s6);
+}
+
+.detail > p {
+  color: var(--ink-2);
+}
+
+.detail ul,
+.attempts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail .history__title {
+  font-size: var(--t-b);
+}
+
+.attempts {
+  padding: 0 0 var(--s4) var(--s6);
+}
+
+.attempts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  padding: 6px 0;
+}
+
+/* ---------- Movimento ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Segmentos em sequência: saída do nó k, entrada no nó k+1, ... */
+  .step__rail {
+    animation: rail-draw 150ms linear backwards;
+    animation-delay: calc(var(--seg, 0) * 150ms);
+  }
+
+  .step--solved .step__node,
+  .step--next .step__node {
+    animation: node-in 280ms var(--ease-out) backwards;
+    animation-delay: calc(var(--seg, 0) * 150ms);
+  }
+
+  .next {
+    animation: disclose 320ms var(--ease-out) backwards;
+    animation-delay: calc(var(--seg, 0) * 150ms);
+  }
+
+  .track-tabs__bar {
+    transition:
+      left 320ms var(--ease-out),
+      width 320ms var(--ease-out);
+  }
+
+  .skeleton__rail::after {
+    animation: rail-light 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  .tests__cell--pass,
+  .tests__cell--fail {
+    animation: test-on 240ms var(--ease-out) backwards;
+  }
+
+  .running__bar {
+    animation: sweep 1.3s ease-in-out infinite;
+  }
+
+  .advance .tick {
+    stroke-dasharray: 1;
+  }
+
+  .advance__stop--now .tick {
+    animation: tick-draw 300ms ease-out 500ms backwards;
+  }
+
+  .advance__stop--now .advance__line {
+    transform-origin: left;
+    animation: walk 500ms cubic-bezier(0.65, 0, 0.35, 1) 750ms backwards;
+  }
+
+  .advance__stop--next .advance__node {
+    animation: arrive 300ms var(--ease-out) 1200ms backwards;
+  }
+
+  .disclose {
+    animation: disclose 220ms var(--ease-out);
+  }
+}
+
+@keyframes rail-draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes node-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes test-on {
+  from {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--ink-2);
+  }
+}
+
+@keyframes rail-light {
+  from {
+    top: -48px;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes walk {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    border-width: 2px;
+    border-color: var(--ink-3);
+  }
+}
+
+@keyframes disclose {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+@keyframes sweep {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+
+/* ---------- Telas pequenas ---------- */
+
+@media (max-width: 960px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace__brief {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .workspace__work {
+    padding-right: 0;
+  }
 }
 
 @media (max-width: 720px) {
+  .page-shell {
+    padding: var(--s10) var(--s4) var(--s12);
+  }
+
+  .page-shell--workspace {
+    padding-top: var(--s4);
+  }
+
+  .filters {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .filters input,
+  .page-head.page-head--bar > input[type='search'] {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .filters select {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .level,
+  .skeleton__level {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s2);
+  }
+
+  .history__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .history__bars {
+    justify-content: flex-end;
+  }
+
+  .attempts,
+  .detail {
+    padding-left: 0;
+  }
+
+  .studio__header {
+    margin: calc(var(--s10) * -1) calc(var(--s4) * -1) 0;
+    padding: var(--s3) var(--s4);
+  }
+
+  .tc-card__io,
   .studio__grid {
     grid-template-columns: 1fr;
   }
 
   .studio__field--2,
   .studio__field--3 {
-    grid-column: auto;
+    grid-column: 1 / -1;
   }
 
-  .tc-card__io {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ===================== Auth split (login / register) ===================== */
-
-.auth-split {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  min-height: 100vh;
-  animation: fadeInUp 0.4s var(--ease-spring) both;
-}
-
-/* Cinematic brand panel: grid tiles + slow-panning diagonal light beam. */
-.auth-split__brand {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 48px;
-  padding: 44px 48px;
-  background: #05070d;
-  border-right: 1px solid var(--border);
-}
-
-.auth-split__brand::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse at 30% 35%, black 30%, transparent 78%);
-  -webkit-mask-image: radial-gradient(ellipse at 30% 35%, black 30%, transparent 78%);
-}
-
-.auth-split__brand::after {
-  content: '';
-  position: absolute;
-  inset: -60% -30%;
-  background: linear-gradient(
-    115deg,
-    transparent 44%,
-    rgba(46, 200, 102, 0.06) 50%,
-    rgba(109, 90, 230, 0.05) 55%,
-    transparent 61%
-  );
-  animation: brand-pan 13s linear infinite alternate;
-}
-
-@keyframes brand-pan {
-  from {
-    transform: translateX(-22%);
-  }
-  to {
-    transform: translateX(22%);
-  }
-}
-
-.auth-split__brand > * {
-  position: relative;
-  z-index: 1;
-}
-
-.auth-wordmark {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  color: var(--title);
-}
-
-.auth-wordmark span {
-  color: var(--green);
-  text-shadow: 0 0 16px rgba(46, 200, 102, 0.6);
-}
-
-.auth-headline {
-  margin: 0 0 14px;
-  max-width: 15ch;
-  font-size: clamp(1.9rem, 3.4vw, 2.9rem);
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.01em;
-  color: var(--title);
-}
-
-.auth-headline em {
-  font-style: normal;
-  background: linear-gradient(90deg, #3bd877, #6d5ae6);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.auth-tagline {
-  margin: 0;
-  max-width: 44ch;
-  color: var(--text);
-  font-size: 0.98rem;
-  line-height: 1.7;
-  text-shadow: 0 0 26px rgba(46, 200, 102, 0.22);
-}
-
-.auth-signals {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 28px 0 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.auth-signals li::before {
-  content: '▸ ';
-  color: var(--green);
-}
-
-.auth-footnote {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.auth-split__panel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 28px;
-}
-
-/* ===================== Auth forms (floating glass) ===================== */
-
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: min(400px, 100%);
-  padding: 32px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  background: rgba(18, 24, 36, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow:
-    0 24px 60px -24px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  animation: fadeInUp 0.4s var(--ease-spring) 80ms both;
-}
-
-.auth-form h1 {
-  margin-bottom: 2px;
-  font-size: 1.4rem;
-}
-
-.auth-form__lede {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-.auth-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-.auth-form input {
-  padding: 11px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: rgba(7, 11, 18, 0.65);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 0.92rem;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-}
-
-/* Field activation: hairline border lights up with the green gradient. */
-.auth-form input:focus {
-  outline: none;
-  border-color: transparent;
-  background:
-    linear-gradient(rgba(7, 11, 18, 0.92), rgba(7, 11, 18, 0.92)) padding-box,
-    linear-gradient(135deg, rgba(46, 200, 102, 0.85), rgba(109, 90, 230, 0.55)) border-box;
-  box-shadow: 0 0 0 3px rgba(46, 200, 102, 0.12);
-}
-
-.auth-form button {
-  padding: 12px 16px;
-  border: none;
-  border-radius: 8px;
-  background: var(--grad-cta);
-  color: var(--on-green);
-  font-family: var(--sans);
-  font-size: 0.92rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow:
-    0 2px 14px -4px color-mix(in oklch, var(--accent-terracota) 50%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition:
-    transform 180ms var(--ease-spring),
-    box-shadow 180ms ease,
-    filter 180ms ease;
-}
-
-.auth-form button:hover:not(:disabled) {
-  transform: scale(1.03);
-  filter: brightness(1.08);
-}
-
-.auth-form button:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.auth-form button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.auth-form a {
-  color: var(--green);
-}
-
-.auth-form a:hover {
-  color: var(--green-hover);
-}
-
-@media (max-width: 940px) {
-  .auth-split {
-    grid-template-columns: 1fr;
-    min-height: 0;
+  .collection-manager__row:has(select),
+  .collection-manager__create:has(select) {
+    grid-template-columns: 1fr auto;
   }
 
-  .auth-split__brand {
-    gap: 24px;
-    padding: 28px 24px;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .auth-headline {
-    font-size: 1.5rem;
-  }
-
-  .auth-signals,
-  .auth-footnote {
-    display: none;
-  }
-
-  .auth-split__panel {
-    padding: 32px 20px 48px;
+  .collection-manager__row:has(select) select,
+  .collection-manager__create:has(select) select {
+    grid-column: 1;
   }
 }
-
-/* ===================== Submission audit (history page) ===================== */
-
-.audit-toggle {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  gap: 8px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
-
-.audit-caret {
-  display: inline-block;
-  color: var(--muted);
-  font-size: 1.25rem;
-  transition: transform 180ms var(--ease-spring), color 180ms ease;
-}
-
-.audit-caret--open {
-  transform: rotate(90deg);
-  color: var(--green);
-}
-
-.audit-row > td {
-  background: var(--inset);
-}
-
-.audit {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 6px 0;
-  animation: fadeInUp 0.3s var(--ease-spring) both;
-}
-
-.audit__metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.audit-loading {
-  margin: 0;
-  padding: 6px 0;
-}
-
-/* Unix-terminal styled stderr log for runtime/compile failures. */
-.terminal-log {
-  border: 1px solid rgba(240, 86, 90, 0.25);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  background: #05070c;
-}
-
-.terminal-log__bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
-.terminal-log__bar span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.terminal-log__bar span:first-child {
-  background: rgba(240, 86, 90, 0.7);
-}
-
-.terminal-log pre {
-  margin: 0;
-  padding: 14px 16px;
-  max-height: 260px;
-  overflow: auto;
-  color: #f0a0a3;
-  font-size: 0.8rem;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* ===================== Challenge metrics & histogram ===================== */
-
-.metrics-panel {
-  padding: 20px 24px;
-}
-
-.metrics-highlight {
-  margin: 0 0 18px;
-  font-size: 0.95rem;
-  color: var(--text);
-}
-
-.metrics-highlight strong {
-  color: var(--green);
-  font-size: 1.05rem;
-}
-
-.metrics-highlight--muted {
-  color: var(--muted);
-}
-
-/* Single-series histogram: emerald bars, rounded data-ends, hairline
-   baseline; identity of the viewer's bucket is carried by the "você"
-   marker, never by color alone. */
-.histogram {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 120px;
-  padding-bottom: 1px;
-  border-bottom: 1px solid var(--border-strong);
-}
-
-.histogram__slot {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: stretch;
-  height: 100%;
-  min-width: 0;
-}
-
-.histogram__bar {
-  border-radius: 4px 4px 0 0;
-  background: color-mix(in oklch, var(--accent-terracota) 55%, transparent);
-  transition: background-color 150ms ease;
-}
-
-.histogram__slot:hover .histogram__bar {
-  background: color-mix(in oklch, var(--accent-terracota) 80%, transparent);
-}
-
-.histogram__bar--you {
-  background: var(--accent-terracota);
-}
-
-.histogram__you {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-top: 3px;
-  color: var(--accent-terracota);
-  font-size: 0.62rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-}
-
-.histogram__axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.68rem;
-}
-
-.histogram__caption {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: 0.76rem;
-}
-
-/* ===================== Teacher classboard ===================== */
-
-/* ===================== Students overview ===================== */
-
-.student-roster {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.student-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 24px;
-}
-
-.student-card__email {
-  font-size: 1rem;
-}
-
-.student-card__section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.student-card__list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.student-card__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.student-card__row:last-child {
-  border-bottom: none;
-}
-
-.student-card__empty {
-  font-size: 0.85rem;
-}
-
-.challenge-accordion-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.challenge-accordion {
-  border-bottom: 1px solid var(--border-hairline);
-  padding: 8px 0;
-}
-
-.challenge-accordion:last-child {
-  border-bottom: none;
-}
-
-.challenge-accordion__toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
-/* min-width: 140px (not 0) is deliberate — with min-width:0, flex-wrap
-   still shrank this all the way down to a few characters ("So...")
-   before ever wrapping the chip/badge siblings to a new line, since an
-   auto flex-basis on a nowrap+ellipsis title doesn't give the wrap
-   algorithm a natural floor to wrap against. Forcing a real floor makes
-   it wrap the row instead of over-shrinking the one thing that matters. */
-.challenge-accordion__title {
-  flex: 1;
-  min-width: 140px;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.challenge-accordion__attempts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 8px;
-  padding-left: 24px;
-}
-
-.attempt-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 8px 12px;
-  border-radius: var(--radius-s);
-  color: inherit;
-  text-decoration: none;
-  transition: background 0.15s ease;
-}
-
-.attempt-row:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.attempt-row__language {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-}
-
-/* ===================== Problem lists ===================== */
-
-.list-detail__eyebrow-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 6px;
-}
-
-.list-detail__eyebrow-row .eyebrow {
-  margin: 0;
-}
-
-.list-detail__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0 16px;
-}
-
-/* Month section header on the list feed — same spirit as .datagrid th:
-   mono, uppercase, muted, hairline rule beneath. Bottom margin is deliberately
-   larger than the inter-card gap (.lists-page .challenge-feed) so the group
-   boundary reads clearly. */
-.list-month-header {
-  margin: 24px 0 28px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-hairline);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-secondary);
-}
-
-.list-month-header:first-child {
-  margin-top: 0;
-}
-
-/* Wrapper around one month's header + feed. Bottom margin mirrors the
-   header's own bottom margin so the gap before the *next* month's header
-   matches the gap after *this* month's header — without it, the last card
-   of a group sits flush against the following month header. */
-.list-month-group {
-  margin-bottom: 28px;
-}
-
-.list-month-group:last-child {
-  margin-bottom: 0;
-}
-
-/* Page-scoped overrides for elements shared with other pages (.hero,
-   .challenge-feed, .action-bar, .challenge-submit) — keep the fuller
-   defaults everywhere else (challenges list, submission history,
-   classboard). */
-.lists-page .hero {
-  margin-bottom: clamp(24px, 4vw, 40px);
-}
-
-.lists-page .challenge-feed {
-  gap: 16px;
-}
-
-/* Let long list names wrap while keeping the desktop action readable. */
-.lists-page .challenge-row__body h2,
-.lists-page .challenge-row__meta,
-.list-detail-page h1,
-.list-detail-page .list-item__title {
-  overflow-wrap: anywhere;
-}
-
-.lists-page .challenge-row__body h2 .verdict {
-  display: inline-block;
-  margin-left: 8px;
-  vertical-align: middle;
-}
-
-.lists-page .challenge-row__meta {
-  gap: 8px 16px;
-  margin-top: 8px;
-}
-
-.lists-page .challenge-row__meta p {
-  margin: 0;
-}
-
-.lists-page .challenge-row > .challenge-submit {
-  flex-shrink: 0;
-}
-
-.lists-page .challenge-filters__search {
-  min-width: 0;
-}
-
-/* Demoted to a thin utility strip on this page — "Semana atual" below is
-   the content that should read as the page's main event, not this. No
-   left accent bar (the label's own color is identification enough), a
-   smaller label, and a smaller CTA to match. */
-.lists-page .action-bar {
-  padding: 12px 20px;
-  border-left: none;
-}
-
-.lists-page .action-bar__label {
-  font-size: 0.68rem;
-}
-
-.lists-page .action-bar .challenge-submit {
-  padding: 7px 16px;
-  font-size: 0.82rem;
-}
-
-/* Standalone "current week" spotlight, shown above the month-grouped
-   history instead of inline with a badge — the only current list at a
-   time, so it doesn't need to compete visually with anything else. */
-.list-current {
-  margin-bottom: 40px;
-}
-
-/* Lists whose week_start hasn't arrived yet, soonest first — same card
-   styling as history, just grouped ahead of it instead of by month. */
-.list-upcoming {
-  margin-bottom: 40px;
-}
-
-.list-current__label {
-  margin: 0 0 10px;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent-green);
-}
-
-/* padding was 28px 32px — enough narrower than the button/title row above
-   it to squeeze .challenge-row__meta into wrapping the week-range chip
-   onto its own line here while every other card fits it inline. 24px 28px
-   still reads roomier than the 14px 20px base card, without the wrap. */
-.challenge-row--current {
-  padding: 24px 28px;
-  border-left: 3px solid var(--accent-green);
-}
-
-.challenge-row--current .challenge-row__body h2 {
-  font-size: 1.05rem;
-}
-
-/* Separator header between the current-week spotlight and the rest of the
-   feed — only rendered when the spotlight is present. */
-.list-section-header {
-  margin: 0 0 16px;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-secondary);
-}
-
-.list-detail__description {
-  color: var(--text);
-  line-height: 1.65;
-}
-
-/* Scoped styling for react-markdown output (list item bodies and
-   descriptions) — kept off global p/code/a tags so it can't leak into
-   unrelated parts of the app. */
-.markdown-content p {
-  margin: 0 0 12px;
-}
-
-.markdown-content p:last-child {
-  margin-bottom: 0;
-}
-
-.markdown-content a {
-  color: var(--accent-green);
-}
-
-.markdown-content pre {
-  margin: 12px 0;
-  padding: 12px 16px;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-hairline);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  overflow-x: auto;
-}
-
-.markdown-content code {
-  font-family: var(--font-mono);
-  color: var(--accent-green);
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-hairline);
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-size: 0.9em;
-}
-
-.markdown-content pre code {
-  color: var(--text-primary);
-  background: none;
-  border: none;
-  padding: 0;
-  border-radius: 0;
-  font-size: inherit;
-}
-
-/* Syntax highlight (rehype-highlight, no stock highlight.js theme loaded) —
-   restricted to tokens already in the theme, not a new palette. */
-.markdown-content .hljs-keyword {
-  color: var(--accent-green);
-}
-
-.markdown-content .hljs-string {
-  color: var(--text-primary);
-}
-
-.markdown-content .hljs-number {
-  color: var(--accent-amber);
-}
-
-.markdown-content .hljs-comment {
-  color: var(--text-secondary);
-}
-
-.markdown-content .hljs-built_in,
-.markdown-content .hljs-function {
-  color: var(--text-primary);
-}
-
-.list-detail__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 16px 0 24px;
-}
-
-.list-items {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.list-item {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--panel);
-  overflow: hidden;
-}
-
-.list-item__head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 14px 16px;
-}
-
-.list-item__title {
-  flex: 1;
-  min-width: 0;
-  color: var(--title);
-  font-weight: 600;
-  text-align: left;
-}
-
-.list-item__body {
-  padding: 4px 16px 16px;
-  border-top: 1px solid var(--border);
-  animation: fadeInUp 0.3s var(--ease-spring) both;
-}
-
-.list-item__actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* Bracket readout badges for item difficulty/bonus — same mechanism as
-   .verdict (mono, hairline border, dim tint), reused here since difficulty
-   is a different concept from a judge verdict. */
-.list-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  font-family: var(--sans);
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  background: var(--bg-surface-alt);
-}
-
-.list-badge--easy {
-  color: var(--accent-teal-ink);
-  background: var(--accent-teal-dim);
-}
-
-.list-badge--medium {
-  color: var(--accent-amber-ink);
-  background: var(--accent-amber-dim);
-}
-
-.list-badge--hard {
-  color: var(--accent-red-ink);
-  background: var(--accent-red-dim);
-}
-
-.list-item__icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease, opacity 150ms ease;
-}
-
-.list-item__icon-btn:hover:not(:disabled) {
-  border-color: var(--accent-green);
-  color: var(--accent-green);
-}
-
-.list-item__icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.list-complete-checkbox {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  background: transparent;
-  color: transparent;
-  cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
-}
-
-.list-complete-checkbox--checked {
-  border-color: var(--accent-green);
-  background: var(--accent-green-dim);
-  color: var(--accent-green);
-}
-
-/* ===================== Submission result page ===================== */
-
-/* No padding of its own — the verdict hero is a flush full-bleed band at
-   the top (own padding, top corners only), everything else sits in
-   .submission-panel__body's padded box below it. */
-.submission-panel {
-  border-radius: var(--radius-l);
-  overflow: hidden;
-  animation: fadeInUp 0.4s var(--ease-spring) both;
-}
-
-.submission-panel__body {
-  padding: 24px;
-}
-
-/* Reserved-space "evaluating" panel shown in place of the result panel
-   while status="pending" — replaces the old small polling text, which
-   read as easy to miss ("a submissão sumiu?"). --blue matches
-   .verdict--pending/.verdict--running's own established pending color. */
-.submission-pending {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  min-height: 220px;
-  text-align: center;
-}
-
-.submission-pending__spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--border-strong);
-  border-top-color: var(--blue);
-  border-radius: 50%;
-  animation: submission-spin 800ms linear infinite;
-}
-
-@keyframes submission-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.submission-pending__text {
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-/* One-time pop when the result panel first mounts (pending -> final status),
-   so the verdict doesn't just silently appear. Same green/amber/red palette
-   as .verdict — this only adds motion, not a new color. */
-.submission-verdict-reveal {
-  display: inline-block;
-  animation: submission-verdict-reveal 420ms var(--ease-spring) both;
-}
-
-@keyframes submission-verdict-reveal {
-  0% {
-    transform: scale(0.75);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* Meta chips (language, test count, etc.) — same icon+mono-text idiom as
-   .telemetry-chip__item, not loose gray text, so they read as the same
-   "chip" vocabulary as the rest of the app. */
-.submission-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-}
-
-.submission-meta__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-family: var(--mono);
-}
-
-.submission-meta__item svg {
-  flex-shrink: 0;
-}
-
-/* Sections in .submission-panel__body (Saída/Erro → Código enviado →
-   Ações), each preceded by a .submission-section-label. Generous spacing
-   between them is what gives the page a clear top-to-bottom hierarchy
-   instead of everything competing for attention at once. The body's own
-   padding already provides the gap under the verdict hero, so the first
-   section needs no extra margin. */
-.submission-section {
-  margin-top: 32px;
-}
-
-.submission-section:first-of-type {
-  margin-top: 0;
-}
-
-.submission-section-label {
-  margin: 0 0 10px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--text-secondary);
-}
-
-/* Verdict hero — the first thing that should catch the eye. A flush,
-   full-bleed tinted band across the top of the card (not a bordered box
-   floating inside its padding), colored per the same 5-way verdict hue
-   the badge pills already use (Phase 2) — a runtime_error hero used to
-   share wrong_answer's red even though its badge was already purple.
-   Trail+badge anchor the left edge; the meta chips fill the right side
-   of the SAME row (via .submission-meta below) instead of leaving it
-   empty, wrapping to a second row only once the row genuinely runs out
-   of space. */
-.submission-verdict-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px 32px;
-  padding: 24px 28px;
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
-  background: var(--panel-alt);
-}
-
-.submission-verdict-hero--accepted {
-  background: var(--accent-green-dim);
-}
-
-.submission-verdict-hero--wrong_answer {
-  background: var(--accent-red-dim);
-}
-
-.submission-verdict-hero--runtime_error,
-.submission-verdict-hero--error {
-  background: var(--accent-purple-dim);
-}
-
-.submission-verdict-hero--time_limit_exceeded {
-  background: var(--accent-amber-dim);
-}
-
-.submission-verdict-hero__row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-/* Bigger, heavier badge than everywhere else .verdict is used (challenge
-   rows, submission tables) — scoped to the hero so those stay unaffected. */
-.submission-verdict-hero .verdict {
-  padding: 6px 16px;
-  font-size: 1.05rem;
-  letter-spacing: 0.06em;
-}
-
-.submission-verdict-hero .submission-meta {
-  flex: 1 1 auto;
-  justify-content: flex-end;
-}
-
-/* Result panels (test output, error log, submitted code) — a real header
-   bar (own background, spans the panel's full width) fused to a body
-   below, same card idiom as .terminal-log: one panel with two zones, not
-   a label floating above an unrelated box. */
-.result-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  background: var(--inset);
-}
-
-.result-panel__header {
-  padding: 8px 14px;
-  background: var(--bg-surface-alt);
-  border-bottom: 1px solid var(--border-hairline);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-secondary);
-}
-
-.result-panel__body {
-  margin: 0;
-  padding: 12px 16px;
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  overflow-x: auto;
-  overflow-y: auto;
-  max-height: 240px;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.result-panel__body code {
-  padding: 0;
-  background: transparent;
-  color: inherit;
-}
-
-/* Submitted code tends to run longer than a single test's output — give
-   its panel more vertical room before it scrolls. */
-.result-panel--code .result-panel__body {
-  max-height: 340px;
-}
-
-/* "Obtida" (what the submission actually printed, wrong) vs "esperada"
-   (what it should have printed) were visually identical before — same
-   border, same header style, nothing to anchor on at a glance. Border +
-   header-color accent only; body stays var(--inset)/var(--text) so the
-   code itself keeps full contrast instead of sitting on a tinted panel. */
-.result-panel--actual {
-  border-left: 2px solid var(--accent-red);
-}
-
-.result-panel--actual .result-panel__header {
-  color: var(--accent-red);
-}
-
-.result-panel--expected {
-  border-left: 2px solid var(--accent-teal);
-}
-
-.result-panel--expected .result-panel__header {
-  color: var(--accent-teal);
-}
-
-/* Bare code well used by the submission-history audit row (a different
-   page/pattern — a compact expando next to .terminal-log, not the result
-   page's dedicated panels above). */
-.submission-code {
-  margin: 0;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  background: var(--inset);
-  overflow-x: auto;
-  overflow-y: auto;
-  max-height: 320px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--text);
-  font-size: 0.85rem;
-}
-
-.submission-code code {
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  display: block;
-}
-
-/* Right-aligned to match the site's action convention (e.g. .editor-actions'
-   own "Enviar solução" button) — this container only ever renders one
-   child (see SubmissionPage), so flex-end is enough, no wrapping needed. */
-.submission-next-action {
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Wrong-answer diff (obtida/esperada) and runtime-error/timeout "Erro"
-   panel on the submission result page — side by side, wrapping to
-   stacked on narrow viewports since each panel has a min-width via
-   flex-basis. */
-.submission-output {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.submission-output .result-panel {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-@media (max-width: 920px) {
-  /* Toolbar flutuante volta pra baixo à direita em telas estreitas — o
-     Portal já ocupa o topo com seu próprio hamburger/topbar nesse
-     breakpoint, então o canto superior direito não é mais um espaço
-     seguro pro app de conteúdo usar. */
-  .app-toolbar {
-    top: auto;
-    bottom: 16px;
-  }
-
-  .page-shell--submission {
-    height: auto;
-    display: block;
-    overflow: visible;
-    padding: 20px 0 48px;
-  }
-
-  .page-shell--submission .submission-panel,
-  .page-shell--submission .submission-pending {
-    flex: none;
-    overflow: visible;
-  }
-}
-
-@media (max-width: 640px) {
-  .page-shell {
-    width: min(100% - 24px, 1080px);
-    padding-top: 20px;
-    padding-bottom: 48px;
-  }
-
-  .challenge-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .sample__io {
-    grid-template-columns: 1fr;
-  }
-
-  .sample__io > div + div {
-    border-left: none;
-    border-top: 1px solid var(--border);
-  }
-}
-
-/* Keep list content and controls comfortable on narrow screens. */
-.list-detail-page .submission-panel__body,
-.list-detail-page .list-item__body {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.list-detail-page .list-detail__eyebrow-row {
-  flex-wrap: wrap;
-}
-
-.list-detail-page .list-item__head > .audit-toggle {
-  flex: 1 1 240px;
-  min-height: 44px;
-}
-
-.list-detail-page .list-item__head > .challenge-submit {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  text-align: center;
-}
-
-.list-detail-page .list-item__body {
-  padding-top: 16px;
-}
-
-@media (max-width: 640px) {
-  .lists-page .challenge-row {
-    padding: 16px;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .lists-page .challenge-row > .challenge-submit,
-  .lists-page .action-bar .challenge-submit {
-    min-height: 44px;
-  }
-
-  .lists-page .action-bar,
-  .lists-page .challenge-filters {
-    padding: 12px;
-    gap: 12px;
-  }
-
-  .lists-page .challenge-filters__search {
-    width: 100%;
-    flex-basis: 100%;
-  }
-
-  .lists-page .list-current,
-  .lists-page .list-upcoming,
-  .lists-page .list-month-group {
-    margin-bottom: 28px;
-  }
-
-  .lists-page .list-month-header {
-    margin-bottom: 16px;
-  }
-
-  .list-detail-page .submission-panel__body {
-    padding: 16px;
-  }
-
-  .list-detail-page .list-detail__actions {
-    margin-bottom: 0;
-  }
-
-  .list-detail-page .list-detail__actions > * {
-    flex: 1 1 180px;
-    min-height: 44px;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .list-detail-page .list-item__head {
-    padding: 12px;
-    gap: 12px 8px;
-  }
-
-  .list-detail-page .list-item__head > .audit-toggle {
-    flex-basis: calc(100% - 44px);
-  }
-
-  .list-detail-page .list-item__head > .challenge-submit {
-    width: 100%;
-    min-height: 44px;
-  }
-
-  .list-detail-page .list-item__icon-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .list-detail-page .list-item__body {
-    padding: 16px 12px;
-  }
-}
-
-/* ===================== Reduced motion ===================== */
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-split__brand::after,
-  .verdict--pending,
-  .verdict--running {
-    animation: none;
-  }
-
-  .page-shell,
-  .auth-split,
-  .auth-form,
-  .challenge-row,
-  .workspace__brief,
-  .workspace__editor,
-  .tc-card,
-  .audit,
-  .submission-panel {
-    animation: none;
-  }
-
-  .audit-caret {
-    transition: none;
-  }
-
-  .btn-add:hover:not(:disabled) {
-    transform: none;
-  }
-
-  .tc-visibility__track::after {
-    transition: none;
-  }
-
-  .challenge-row:hover::after {
-    animation: none;
-  }
-
-  .challenge-row:hover,
-  .challenge-submit:hover:not(:disabled),
-  .challenge-submit:active:not(:disabled),
-  .auth-form button:hover:not(:disabled),
-  .auth-form button:active:not(:disabled),
-  .back-link:hover {
-    transform: none;
-  }
-}
-
-/* HTTP tools compose the same bounded workspace information panel. */
-.workspace__editor { min-width: 0; }
-.http-workbench { background: var(--panel); color: var(--text); }
-.http-workbench__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; }
-.http-workbench__toolbar .studio__mode-tabs { margin: 0; }
-.http-workbench__toolbar > button { white-space: normal; }
-.http-workbench > .status-message { margin: 0 16px 8px; }
-.http-workbench__body { max-height: 340px; padding-top: 12px; }
-.http-client { display: grid; gap: 12px; }
-.http-client p { margin: 0; font-size: .8rem; }
-.http-client label { display: grid; gap: 6px; min-width: 0; font-size: .8rem; }
-.http-client input, .http-client select, .http-client textarea {
-  width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--border);
-  border-radius: 7px; background: var(--panel-alt); color: var(--text); font-family: var(--mono);
-}
-.http-client__route { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
-.http-client__batch { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.http-client__batch label { flex: 1 1 160px; }
-.http-workbench .submission-panel { margin: 0; }
-.http-workbench .http-debugger { margin: 0; padding: 0; border: 0; box-shadow: none; }
-@media (max-width: 1020px) {
-  .http-workbench__body { max-height: 520px; }
-}
-
-.http-debugger { padding: 1.25rem; margin-block: 1rem; min-width: 0; }
-.http-debugger__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.http-debugger__columns > div { min-width: 0; }
-.http-debugger pre { overflow: auto; max-height: 24rem; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel-alt); border: 1px solid var(--border); border-radius: .5rem; }
-.http-debugger__difference { border-inline-start: 4px solid var(--amber) !important; }
-.http-debugger__modes { display: flex; flex-wrap: wrap; gap: .5rem; }
-.http-debugger button { font: inherit; color: inherit; background: var(--panel-alt); border: 1px solid var(--border); border-radius: .5rem; padding: .65rem; cursor: pointer; text-align: start; }
-.http-debugger button[aria-pressed="true"] { border-color: var(--amber); outline: 2px solid var(--amber); outline-offset: 2px; }
-.http-debugger button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
-.http-debugger__differences { display: grid; gap: .5rem; max-height: 20rem; overflow: auto; padding: .5rem 1.75rem; }
-.http-debugger__differences button { width: 100%; overflow-wrap: anywhere; }
-@media (max-width: 700px) { .http-debugger__columns { grid-template-columns: minmax(0, 1fr); } }

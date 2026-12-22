@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import ReactMarkdown from 'react-markdown'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import rehypeHighlight from 'rehype-highlight'
 
 import {
   createChallenge,
   createChallengeCollection,
   createChallengeGroup,
   DIFFICULTY_LABELS,
+  getChallenge,
   importChallenges,
   listChallengeCollections,
   listChallengeGroups,
@@ -25,10 +24,27 @@ import {
   type ChallengeGroup,
   type ChallengeLanguage,
   type ImportChallengesInput,
+  type SampleTestCase,
   type SubmissionLanguage,
 } from '../api'
 import { useAuth } from '../auth/useAuth'
+import { ErrorState } from '../components/ErrorState'
+import { IconCheck } from '../components/icons'
+import { SampleIO } from '../components/SampleIO'
 import { TelemetryChip } from '../components/TelemetryChip'
+import { LANGUAGE_LABELS } from '../lib/languages'
+import { usePageTitle } from '../lib/usePageTitle'
+import {
+  buildTracks,
+  defaultTrack,
+  firstUnsolved,
+  progressOf,
+  railSteps,
+  summaryLine,
+  trackProgress,
+  type Level,
+  type Track,
+} from '../lib/tracks'
 
 type TestCaseDraft = {
   input: string
@@ -90,249 +106,248 @@ function toImportPreview(raw: unknown): JsonImportPreview {
   }
 }
 
-type CollectionBucket = {
-  key: string
-  label: string
-  challenges: Challenge[]
-}
+const TRACK_STORAGE_KEY = 'ascend.trilha'
 
-// A challenge_group (level 1) containing its collections (level 2), or a
-// bare collection sitting directly at level 1 because it has no group —
-// no synthetic "no group" wrapper, per spec.
-type TopLevelEntry =
-  | { kind: 'group'; key: string; label: string; collections: CollectionBucket[] }
-  | { kind: 'collection'; bucket: CollectionBucket }
-
-// Groups consecutive-by-key challenges into a two-level group/collection
-// structure, in the order they arrive — the backend already sorts by
-// group.ordinal, then collection.ordinal within the group, then
-// created_at, so this only detects boundaries, it doesn't re-sort (same
-// rule the single-level version this replaced followed). Uncategorized
-// challenges land in one trailing "SEM COLEÇÃO" bucket at the top level
-// (a challenge with no collection can never have a group — group_id is
-// only ever inherited through a collection).
-function groupByGroupAndCollection(challenges: Challenge[]): TopLevelEntry[] {
-  const entries: TopLevelEntry[] = []
-  const groupsByKey = new Map<string, Extract<TopLevelEntry, { kind: 'group' }>>()
-  const topCollectionsByKey = new Map<string, CollectionBucket>()
-
-  for (const challenge of challenges) {
-    const collectionKey = challenge.collection_id ?? 'uncategorized'
-    const collectionLabel = challenge.collection_id ? (challenge.collection_title ?? '') : 'SEM COLEÇÃO'
-
-    if (challenge.group_id) {
-      let groupEntry = groupsByKey.get(challenge.group_id)
-      if (!groupEntry) {
-        groupEntry = {
-          kind: 'group',
-          key: challenge.group_id,
-          label: challenge.group_title ?? '',
-          collections: [],
-        }
-        groupsByKey.set(challenge.group_id, groupEntry)
-        entries.push(groupEntry)
-      }
-      let bucket = groupEntry.collections.find((b) => b.key === collectionKey)
-      if (!bucket) {
-        bucket = { key: collectionKey, label: collectionLabel, challenges: [] }
-        groupEntry.collections.push(bucket)
-      }
-      bucket.challenges.push(challenge)
-    } else {
-      let bucket = topCollectionsByKey.get(collectionKey)
-      if (!bucket) {
-        bucket = { key: collectionKey, label: collectionLabel, challenges: [] }
-        topCollectionsByKey.set(collectionKey, bucket)
-        entries.push({ kind: 'collection', bucket })
-      }
-      bucket.challenges.push(challenge)
-    }
+function readSavedTrack(): string | null {
+  try {
+    return localStorage.getItem(TRACK_STORAGE_KEY)
+  } catch {
+    return null
   }
-
-  return entries
 }
 
-// A challenge's language column is null for "multi-language" (the student
-// picks from the solve page's language menu) or pinned to exactly one
-// SubmissionLanguage value otherwise — not just 'sql', see ChallengeLanguage's
-// own comment in api.ts (e.g. the Trilha de Evolução challenges pin
-// "python"). There's no list of "languages this challenge accepts" stored
-// anywhere, so it's derived here from that one column, matching
-// ChallengePage.tsx's own LANGUAGES set for the null case exactly (keep the
-// two in sync if that set ever changes).
+// A challenge with no pinned language accepts every language the solve
+// page offers (keep in sync with ChallengePage's LANGUAGES).
 function acceptedLanguages(challenge: Challenge): SubmissionLanguage[] {
   if (challenge.language) return [challenge.language]
   return ['python', 'go', 'javascript', 'java', 'c', 'cpp']
 }
 
-// Search: title, case-insensitive substring. Difficulty/language: OR within
-// each filter (empty set = "no filter" = matches everything), AND across
-// the three categories — e.g. difficulty={easy,medium} AND language={python}
-// shows easy-or-medium challenges that accept python.
 function matchesFilters(
   challenge: Challenge,
   query: string,
-  difficulties: Set<ChallengeDifficulty>,
-  languages: Set<SubmissionLanguage>,
+  difficulty: ChallengeDifficulty | '',
+  language: SubmissionLanguage | '',
 ): boolean {
-  if (query.trim() !== '' && !challenge.title.toLowerCase().includes(query.trim().toLowerCase())) {
-    return false
-  }
-  if (difficulties.size > 0 && !difficulties.has(challenge.difficulty)) {
-    return false
-  }
-  if (languages.size > 0 && !acceptedLanguages(challenge).some((l) => languages.has(l))) {
-    return false
-  }
+  const q = query.trim().toLowerCase()
+  if (q !== '' && !challenge.title.toLowerCase().includes(q)) return false
+  if (difficulty !== '' && challenge.difficulty !== difficulty) return false
+  if (language !== '' && !acceptedLanguages(challenge).includes(language)) return false
   return true
 }
 
-type SortMode = 'recent' | 'alpha' | 'difficulty'
-
-const DIFFICULTY_RANK: Record<ChallengeDifficulty, number> = { easy: 0, medium: 1, hard: 2 }
-
-// Reorders challenges *within* a collection bucket only — grouping/bucket
-// membership is decided before this runs, so sorting never moves a
-// challenge into a different collection's section.
-function sortChallenges(challenges: Challenge[], mode: SortMode): Challenge[] {
-  const sorted = [...challenges]
-  switch (mode) {
-    case 'alpha':
-      sorted.sort((a, b) => a.title.localeCompare(b.title))
-      break
-    case 'difficulty':
-      sorted.sort((a, b) => DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty])
-      break
-    case 'recent':
-      sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      break
-  }
-  return sorted
-}
-
-type Progress = { solved: number; total: number }
-
-function bucketProgress(bucket: CollectionBucket): Progress {
-  return {
-    solved: bucket.challenges.filter((c) => c.solved).length,
-    total: bucket.challenges.length,
-  }
-}
-
-function groupProgress(collections: CollectionBucket[]): Progress {
-  return collections.reduce(
-    (acc, bucket) => {
-      const p = bucketProgress(bucket)
-      return { solved: acc.solved + p.solved, total: acc.total + p.total }
-    },
-    { solved: 0, total: 0 },
-  )
-}
-
-// The first not-yet-solved challenge in display order, within one bucket —
-// purely a visual "suggested next" cue (see ChallengeCard's isNext prop),
-// never used to gate access to anything else in the bucket.
-function firstUnsolvedId(challenges: Challenge[]): string | null {
-  return challenges.find((c) => !c.solved)?.id ?? null
-}
-
-// Shared header content for both header levels: label + solved/total count
-// on one line, a thin progress bar below. Module-level for the same reason
-// as ChallengeCard.
-function HeaderProgress({ label, progress }: { label: string; progress: Progress }) {
-  const pct = progress.total > 0 ? Math.round((progress.solved / progress.total) * 100) : 0
+function IconEdit() {
   return (
-    <span className="challenge-progress-header">
-      <span className="challenge-progress-header__label">{label}</span>
-      <span className="challenge-progress-header__bar">
-        <span className="challenge-progress-header__bar-fill" style={{ width: `${pct}%` }} />
-      </span>
-      <span className="challenge-progress-header__count">
-        {progress.solved}/{progress.total}
-      </span>
-    </span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+    </svg>
   )
 }
 
-// Cuts plain text at a word boundary before it ever reaches ReactMarkdown
-// — truncating already-rendered/parsed markdown mid-token risks stray
-// unbalanced syntax (an unclosed ``` or **), so the raw string is
-// shortened first and the renderer just renders whatever's left of it.
-// Card-only: the full description still renders untruncated on the
-// challenge detail page.
-function truncateForPreview(text: string, maxLength: number): string {
-  if (text.length <= maxLength) return text
-  const cut = text.slice(0, maxLength)
-  const lastSpace = cut.lastIndexOf(' ')
-  return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd() + '…'
+function IconChevron({ up }: { up?: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points={up ? '6 15 12 9 18 15' : '6 9 12 15 18 9'} />
+    </svg>
+  )
 }
 
-// Module-level (not defined inside ChallengeList) so it isn't recreated,
-// and remounted, on every render.
-function ChallengeCard({
-  challenge,
-  isTeacher,
-  isNext,
+function plural(n: number, one: string, many: string) {
+  return n === 1 ? one : many
+}
+
+// The next open challenge, unfolded in its place on the rail: statement,
+// one example and the only primary button of the page.
+function NextChallenge({ challenge }: { challenge: Challenge }) {
+  const [sample, setSample] = useState<SampleTestCase | null>(null)
+
+  // The list doesn't carry examples; without one the card just skips it.
+  useEffect(() => {
+    let active = true
+    getChallenge(challenge.id)
+      .then((full) => active && setSample(full.sample_test_cases[0] ?? null))
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [challenge.id])
+
+  const short = sample && sample.input.length + sample.expected_output.length <= 240
+  return (
+    <div className="next">
+      <div>
+        <h4 className="next__title">{challenge.title}</h4>
+        <p className="next__text">{summaryLine(challenge.description, 220)}</p>
+      </div>
+      {short ? <SampleIO input={sample.input} output={sample.expected_output} sql={challenge.language === 'sql'} /> : null}
+      <div className="next__go">
+        <Link className="btn btn--primary" to={`/challenges/${challenge.id}`}>
+          Resolver
+        </Link>
+        <span className="muted">
+          {DIFFICULTY_LABELS[challenge.difficulty]}
+          {challenge.language ? `, em ${LANGUAGE_LABELS[challenge.language]}` : ''}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+// One level of a trilha: its name on the left, a rail with one node per
+// challenge on the right. The green part is what the student already
+// walked; it draws itself down to the next challenge, one segment after
+// the other (--seg orders the animation).
+function LevelSteps({
+  level,
+  nextId,
+  showHead,
   onEdit,
 }: {
-  challenge: Challenge
-  isTeacher: boolean
-  // The first not-yet-solved challenge within its collection, in display
-  // order — a purely visual "suggested path" cue. Every other challenge,
-  // solved or not, renders identically and stays fully clickable; this
-  // never gates access to anything.
-  isNext: boolean
-  onEdit: (challenge: Challenge) => void
+  level: Level
+  // The first open challenge of the whole trilha, not of this level.
+  nextId: string | null
+  showHead: boolean
+  onEdit: ((challenge: Challenge) => void) | null
 }) {
+  const progress = progressOf(level.challenges)
+  const rail = railSteps(level.challenges)
+
   return (
-    <article className={isNext ? 'challenge-card challenge-card--next' : 'challenge-card'}>
-      <div className="challenge-card__top">
-        <span className={`difficulty difficulty--${challenge.difficulty}`}>
-          {DIFFICULTY_LABELS[challenge.difficulty]}
-        </span>
-        {challenge.solved ? <span className="verdict verdict--accepted">✓ Concluído</span> : null}
-      </div>
-      <h2 className="challenge-card__title">
-        {challenge.title}
-        {isNext ? <span className="challenge-card__next-label">Próximo</span> : null}
-      </h2>
-      <div className="challenge-card__description markdown-content">
-        <ReactMarkdown rehypePlugins={[rehypeHighlight]}>
-          {truncateForPreview(challenge.description, 140)}
-        </ReactMarkdown>
-      </div>
-      <span className="challenge-card__lang">
-        {challenge.language ?? 'multi-linguagem'}
-      </span>
-      <div className="challenge-card__actions">
-        {isTeacher ? (
+    <li className={showHead ? 'level' : 'level level--bare'}>
+      {showHead ? (
+        <div className="level__head">
+          <h3>{level.name}</h3>
+          <p>
+            Nível {level.number}, {progress.solved} de {progress.total}
+          </p>
+        </div>
+      ) : null}
+      <ol className="steps">
+        {level.challenges.map((challenge, i) => {
+          const { railIn, railOut, inSeg, nodeSeg, outSeg } = rail[i]
+          const isNext = challenge.id === nextId
+          const state = challenge.solved ? 'step step--solved' : isNext ? 'step step--next' : 'step'
+          const seg = (n: number) => ({ '--seg': n }) as React.CSSProperties
+          return (
+            <li key={challenge.id} className={state} style={seg(nodeSeg)}>
+              {railIn ? <span className="step__rail step__rail--in" style={seg(inSeg)} aria-hidden="true" /> : null}
+              {railOut ? <span className="step__rail step__rail--out" style={seg(outSeg)} aria-hidden="true" /> : null}
+              <span className="step__node" aria-hidden="true">
+                {challenge.solved ? <IconCheck /> : null}
+              </span>
+              {isNext ? (
+                <NextChallenge challenge={challenge} />
+              ) : (
+                <div className="step__row">
+                  <Link to={`/challenges/${challenge.id}`}>
+                    {challenge.title}
+                    {challenge.solved ? <span className="sr-only"> (resolvido)</span> : null}
+                  </Link>
+                  <span className="step__meta">{DIFFICULTY_LABELS[challenge.difficulty]}</span>
+                  {onEdit ? (
+                    <button type="button" className="icon-btn" title="Editar desafio" aria-label={`Editar ${challenge.title}`} onClick={() => onEdit(challenge)}>
+                      <IconEdit />
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </li>
+  )
+}
+
+function TrackLevels({ track, unfoldNext, onEdit }: { track: Track; unfoldNext: boolean; onEdit: ((challenge: Challenge) => void) | null }) {
+  const showHeads = track.levels.length > 1 || track.levels[0]?.name !== ''
+  const nextId = unfoldNext ? (firstUnsolved(track)?.id ?? null) : null
+  return (
+    <ol className="levels">
+      {track.levels.map((level) => (
+        <LevelSteps key={level.key} level={level} nextId={nextId} showHead={showHeads} onEdit={onEdit} />
+      ))}
+    </ol>
+  )
+}
+
+// The trilhas as tabs. One underline glides to the chosen tab.
+function TrackTabs({ tracks, activeKey, onSelect }: { tracks: Track[]; activeKey: string; onSelect: (key: string) => void }) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    function place() {
+      const tab = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+      if (!tab || !barRef.current) return
+      barRef.current.style.left = `${tab.offsetLeft}px`
+      barRef.current.style.width = `${tab.offsetWidth}px`
+    }
+    place()
+    // The web font changes the tab widths when it arrives.
+    void document.fonts.ready.then(place)
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [activeKey, tracks])
+
+  function move(from: number, step: number) {
+    const next = tracks[(from + step + tracks.length) % tracks.length]
+    onSelect(next.key)
+    document.getElementById(`aba-${next.key}`)?.focus()
+  }
+
+  return (
+    <div className="track-tabs" role="tablist" aria-label="Trilhas" ref={listRef}>
+      {tracks.map((track, i) => {
+        const p = trackProgress(track)
+        const selected = track.key === activeKey
+        return (
           <button
+            key={track.key}
             type="button"
-            className="challenge-row__edit"
-            title="Editar desafio"
-            aria-label={`Editar ${challenge.title}`}
-            onClick={() => onEdit(challenge)}
+            role="tab"
+            id={`aba-${track.key}`}
+            aria-selected={selected}
+            aria-controls="trilha-ativa"
+            tabIndex={selected ? 0 : -1}
+            className="track-tab"
+            onClick={() => onSelect(track.key)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') move(i, 1)
+              if (event.key === 'ArrowLeft') move(i, -1)
+            }}
           >
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-            </svg>
+            {track.title}{' '}
+            <span className="track-tab__count">
+              {p.solved}/{p.total}
+            </span>
           </button>
-        ) : null}
-        <Link className="challenge-submit" to={`/challenges/${challenge.id}`}>
-          resolver desafio
-        </Link>
+        )
+      })}
+      <span className="track-tabs__bar" ref={barRef} aria-hidden="true" />
+    </div>
+  )
+}
+
+// The page's own shape while it loads, with a light walking down the rail.
+function TrailSkeleton() {
+  return (
+    <div role="status">
+      <span className="sr-only">Carregando sua trilha…</span>
+      <div className="skeleton" aria-hidden="true">
+        {[3, 4].map((rows) => (
+          <div className="skeleton__level" key={rows}>
+            <div className="skeleton__head"><i /><i /></div>
+            <div className="skeleton__steps">
+              <span className="skeleton__rail" />
+              {Array.from({ length: rows }, (_, i) => (
+                <div key={i}><b /><i /></div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
-    </article>
+    </div>
   )
 }
 
@@ -352,25 +367,16 @@ if __name__ == '__main__':
 `
 
 export function ChallengeList() {
+  usePageTitle('Desafios')
   const { isTeacher } = useAuth()
   const [challenges, setChallenges] = useState<Challenge[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [collections, setCollections] = useState<ChallengeCollection[]>([])
-  // Keys of collapsed collection buckets (level 2, or a bare top-level
-  // collection); a key's absence means expanded. Independent from
-  // collapsedTopGroups below — collapsing a challenge_group (level 1)
-  // doesn't affect the collapse state of the collections nested inside it.
-  // Starting empty means every group is expanded by default. Resets on
-  // reload — not persisted, per explicit scope.
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
-  // Keys of collapsed challenge_groups (level 1).
-  const [collapsedTopGroups, setCollapsedTopGroups] = useState<Set<string>>(new Set())
-
   const [searchQuery, setSearchQuery] = useState('')
-  const [difficultyFilter, setDifficultyFilter] = useState<Set<ChallengeDifficulty>>(new Set())
-  const [languageFilter, setLanguageFilter] = useState<Set<SubmissionLanguage>>(new Set())
-  const [sortMode, setSortMode] = useState<SortMode>('alpha')
+  const [difficultyFilter, setDifficultyFilter] = useState<ChallengeDifficulty | ''>('')
+  const [languageFilter, setLanguageFilter] = useState<SubmissionLanguage | ''>('')
+  const [selectedTrack, setSelectedTrack] = useState<string | null>(readSavedTrack)
 
   const [creating, setCreating] = useState(false)
   const [editingChallengeId, setEditingChallengeId] = useState<string | null>(null)
@@ -625,58 +631,19 @@ export function ChallengeList() {
     }
   }
 
-  function toggleGroupCollapsed(key: string) {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) {
-        next.delete(key)
-      } else {
-        next.add(key)
-      }
-      return next
-    })
-  }
-
-  function toggleTopGroupCollapsed(key: string) {
-    setCollapsedTopGroups((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) {
-        next.delete(key)
-      } else {
-        next.add(key)
-      }
-      return next
-    })
-  }
-
-  function toggleDifficultyFilter(value: ChallengeDifficulty) {
-    setDifficultyFilter((prev) => {
-      const next = new Set(prev)
-      if (next.has(value)) {
-        next.delete(value)
-      } else {
-        next.add(value)
-      }
-      return next
-    })
-  }
-
-  function toggleLanguageFilter(value: SubmissionLanguage) {
-    setLanguageFilter((prev) => {
-      const next = new Set(prev)
-      if (next.has(value)) {
-        next.delete(value)
-      } else {
-        next.add(value)
-      }
-      return next
-    })
-  }
-
   function clearFilters() {
     setSearchQuery('')
-    setDifficultyFilter(new Set())
-    setLanguageFilter(new Set())
+    setDifficultyFilter('')
+    setLanguageFilter('')
+  }
+
+  function selectTrack(key: string) {
+    setSelectedTrack(key)
+    try {
+      localStorage.setItem(TRACK_STORAGE_KEY, key)
+    } catch {
+      // Sem storage (modo privado, iframe bloqueado): só não lembra.
+    }
   }
 
   function updateTestCase(index: number, patch: Partial<TestCaseDraft>) {
@@ -874,9 +841,9 @@ export function ChallengeList() {
         <form onSubmit={handlePublish}>
           <header className="studio__header">
             <nav className="studio__breadcrumbs" aria-label="Breadcrumb">
-              <span>Área do Professor</span>
+              <span>Desafios</span>
               <span className="studio__breadcrumb-sep">/</span>
-              <strong>{editingChallengeId !== null ? 'Editar Desafio' : 'Novo Desafio'}</strong>
+              <strong>{editingChallengeId !== null ? 'Editar desafio' : 'Novo desafio'}</strong>
             </nav>
             <div className="studio__actions">
               <button
@@ -885,14 +852,14 @@ export function ChallengeList() {
                 onClick={closeStudio}
                 disabled={saving}
               >
-                cancelar
+                Cancelar
               </button>
               <button type="submit" className="challenge-submit" disabled={saving}>
                 {saving
-                  ? 'salvando...'
+                  ? 'Salvando…'
                   : editingChallengeId !== null
-                    ? 'salvar alterações'
-                    : 'publicar desafio'}
+                    ? 'Salvar alterações'
+                    : 'Publicar desafio'}
               </button>
             </div>
           </header>
@@ -984,9 +951,9 @@ export function ChallengeList() {
           ) : (
           <>
           <section className="studio__panel">
-            <h2 className="studio__panel-title">Identidade &amp; Restrições</h2>
+            <h2 className="studio__panel-title">Nome e limites</h2>
             <p className="studio__panel-hint">
-              Como o desafio aparece no feed e os limites de execução do container.
+              Como o desafio aparece na trilha e quanto tempo e memória a solução pode usar.
             </p>
             <div className="studio__grid">
               <label className="studio__field--3">
@@ -1018,30 +985,30 @@ export function ChallengeList() {
                   }
                   disabled={saving}
                 >
-                  <option value="easy">easy</option>
-                  <option value="medium">medium</option>
-                  <option value="hard">hard</option>
+                  <option value="easy">Fácil</option>
+                  <option value="medium">Médio</option>
+                  <option value="hard">Difícil</option>
                 </select>
               </label>
               <label className="studio__field--2">
-                Modalidade
+                Linguagem
                 <select
                   value={draft.language}
                   onChange={(e) => setDraft({ ...draft, language: e.target.value as LanguageDraft })}
                   disabled={saving}
                 >
-                  <option value="">Multi-linguagem (Python/Go/JS)</option>
+                  <option value="">Qualquer linguagem</option>
                   <option value="sql">SQL</option>
                 </select>
               </label>
               <label className="studio__field--2">
-                Coleção
+                Nível
                 <select
                   value={draft.collection_id}
                   onChange={(e) => setDraft({ ...draft, collection_id: e.target.value })}
                   disabled={saving}
                 >
-                  <option value="">Sem coleção</option>
+                  <option value="">Sem nível</option>
                   {collections.map((cc) => (
                     <option key={cc.id} value={cc.id}>
                       {cc.title}
@@ -1092,10 +1059,9 @@ export function ChallengeList() {
           </section>
 
           <section className="studio__panel">
-            <h2 className="studio__panel-title">Suíte de Testes da Sandbox</h2>
+            <h2 className="studio__panel-title">Casos de teste</h2>
             <p className="studio__panel-hint">
-              Casos públicos aparecem como exemplos para o estudante; casos ocultos avaliam a
-              solução silenciosamente no judge.
+              Casos públicos aparecem como exemplos no enunciado. Os ocultos só o juiz vê.
             </p>
 
             <div className="tc-list">
@@ -1111,7 +1077,7 @@ export function ChallengeList() {
                         disabled={saving}
                       />
                       <span className="tc-visibility__track" aria-hidden="true" />
-                      <span className="tc-visibility__text">Caso de Teste Público</span>
+                      <span className="tc-visibility__text">Público</span>
                     </label>
                     {draft.language === 'sql' ? (
                       <label className="tc-visibility">
@@ -1171,7 +1137,7 @@ export function ChallengeList() {
             </div>
 
             <button type="button" className="btn-add" onClick={addTestCase} disabled={saving}>
-              + Adicionar Caso de Teste
+              Adicionar caso de teste
             </button>
           </section>
 
@@ -1195,7 +1161,7 @@ export function ChallengeList() {
             </section>
           ) : (
             <section className="studio__panel">
-              <h2 className="studio__panel-title">Template de Código Inicial</h2>
+              <h2 className="studio__panel-title">Código inicial</h2>
               <p className="studio__panel-hint">
                 O que fica <strong>acima</strong> da linha <code>[[ASCEND::RUNNER]]</code> é o stub
                 visível que inicializa o editor do estudante; o que fica <strong>abaixo</strong> é
@@ -1205,7 +1171,7 @@ export function ChallengeList() {
               </p>
               <textarea
                 className="input-code input-code--tall"
-                aria-label="Template de Código Inicial"
+                aria-label="Código inicial"
                 value={draft.starter_code}
                 onChange={(e) => setDraft({ ...draft, starter_code: e.target.value })}
                 placeholder={STARTER_PLACEHOLDER}
@@ -1221,108 +1187,77 @@ export function ChallengeList() {
     )
   }
 
+  const filtersActive = searchQuery.trim() !== '' || difficultyFilter !== '' || languageFilter !== ''
+  const allTracks = buildTracks(challenges)
+  const filteredTracks = filtersActive
+    ? buildTracks(challenges.filter((c) => matchesFilters(c, searchQuery, difficultyFilter, languageFilter)))
+    : allTracks
+  const fallbackTrack = defaultTrack(allTracks)
+  const activeTrack = allTracks.find((t) => t.key === selectedTrack) ?? fallbackTrack
+  const resultCount = filteredTracks.reduce((n, t) => n + t.levels.reduce((m, l) => m + l.challenges.length, 0), 0)
+
+  const edit = isTeacher ? (c: Challenge) => void openEditor(c) : null
+  const allSolved = !isTeacher && challenges.length > 0 && challenges.every((c) => c.solved)
+
   return (
     <main className="page-shell">
-      <section className="hero">
-        <p className="eyebrow">Ascend</p>
-        <h1>desafios disponíveis</h1>
-        <p className="muted">Escolha um desafio, escreva sua solução e submeta para avaliação.</p>
-      </section>
-
-      <div className="challenge-filters">
-        <input
-          type="search"
-          className="challenge-filters__search"
-          placeholder="Buscar por título..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          aria-label="Buscar desafios por título"
-        />
-
-        <div className="challenge-filters__group">
-          <span className="challenge-filters__label">Dificuldade</span>
-          {DIFFICULTY_FILTER_OPTIONS.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className={
-                difficultyFilter.has(d) ? 'filter-pill filter-pill--active' : 'filter-pill'
-              }
-              aria-pressed={difficultyFilter.has(d)}
-              onClick={() => toggleDifficultyFilter(d)}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-
-        <div className="challenge-filters__group">
-          <span className="challenge-filters__label">Linguagem</span>
-          {LANGUAGE_FILTER_OPTIONS.map((l) => (
-            <button
-              key={l}
-              type="button"
-              className={languageFilter.has(l) ? 'filter-pill filter-pill--active' : 'filter-pill'}
-              aria-pressed={languageFilter.has(l)}
-              onClick={() => toggleLanguageFilter(l)}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-
-        <select
-          className="challenge-filters__sort"
-          value={sortMode}
-          onChange={(e) => setSortMode(e.target.value as SortMode)}
-          aria-label="Ordenar desafios"
-        >
-          <option value="recent">Mais recentes</option>
-          <option value="alpha">Alfabética</option>
-          <option value="difficulty">Dificuldade crescente</option>
-        </select>
-
-        {searchQuery !== '' || difficultyFilter.size > 0 || languageFilter.size > 0 ? (
-          <button type="button" className="btn-secondary btn-ghost" onClick={clearFilters}>
-            limpar filtros
-          </button>
+      <header className="page-head page-head--bar">
+        <h1>Desafios</h1>
+        {challenges.length > 0 ? (
+          <div className="filters" role="search">
+            <input
+              type="search"
+              placeholder="Buscar desafio"
+              aria-label="Buscar desafio pelo nome"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <select aria-label="Dificuldade" value={difficultyFilter} onChange={(e) => setDifficultyFilter(e.target.value as ChallengeDifficulty | '')}>
+              <option value="">Dificuldade</option>
+              {DIFFICULTY_FILTER_OPTIONS.map((d) => (
+                <option key={d} value={d}>
+                  {DIFFICULTY_LABELS[d]}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Linguagem" value={languageFilter} onChange={(e) => setLanguageFilter(e.target.value as SubmissionLanguage | '')}>
+              <option value="">Linguagem</option>
+              {LANGUAGE_FILTER_OPTIONS.map((l) => (
+                <option key={l} value={l}>
+                  {LANGUAGE_LABELS[l]}
+                </option>
+              ))}
+            </select>
+          </div>
         ) : null}
-      </div>
+      </header>
 
       {isTeacher ? (
-        <div className="action-bar">
-          <span className="action-bar__label">Área do professor</span>
-          <div className="studio__actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setManagingCollections((prev) => !prev)}
-            >
-              {managingCollections ? 'fechar coleções' : 'gerenciar coleções'}
-            </button>
-            <button
-              type="button"
-              className="challenge-submit"
-              onClick={() => {
-                setSaveError(null)
-                setCreating(true)
-              }}
-            >
-              criar desafio
-            </button>
-          </div>
+        <div className="teacher-bar">
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => {
+              setSaveError(null)
+              setCreating(true)
+            }}
+          >
+            Criar desafio
+          </button>
+          <button type="button" className="btn" onClick={() => setManagingCollections((prev) => !prev)} aria-expanded={managingCollections}>
+            {managingCollections ? 'Fechar organização' : 'Organizar trilhas'}
+          </button>
         </div>
       ) : null}
 
       {isTeacher && managingCollections ? (
-        <div className="collection-manager">
-          {collectionActionError ? (
-            <p className="status-message status-error">{collectionActionError}</p>
-          ) : null}
+        <section className="collection-manager disclose" aria-label="Organizar trilhas e níveis">
+          {collectionActionError ? <p className="status-message status-error">{collectionActionError}</p> : null}
 
-          <h2 className="collection-manager__title">Grupos</h2>
+          <h2 className="collection-manager__title">Trilhas</h2>
+          <p className="collection-manager__hint">Aparecem como abas na lista, nesta ordem.</p>
           {groups.length === 0 ? (
-            <p className="studio__panel-hint">Nenhum grupo criado ainda.</p>
+            <p className="collection-manager__hint">Nenhuma trilha criada ainda.</p>
           ) : (
             groups.map((cg, index) => (
               <div className="collection-manager__row" key={cg.id}>
@@ -1331,27 +1266,14 @@ export function ChallengeList() {
                   onChange={(e) => setGroupEdits((prev) => ({ ...prev, [cg.id]: e.target.value }))}
                   onBlur={() => void handleRenameGroup(cg)}
                   disabled={collectionSaving}
+                  aria-label={`Nome da trilha ${cg.title}`}
                 />
                 <div className="list-item__actions">
-                  <button
-                    type="button"
-                    className="list-item__icon-btn"
-                    title="Mover para cima"
-                    aria-label="Mover grupo para cima"
-                    disabled={collectionSaving || index === 0}
-                    onClick={() => void handleMoveGroup(index, -1)}
-                  >
-                    ↑
+                  <button type="button" className="list-item__icon-btn" title="Subir" aria-label={`Subir ${cg.title}`} disabled={collectionSaving || index === 0} onClick={() => void handleMoveGroup(index, -1)}>
+                    <IconChevron up />
                   </button>
-                  <button
-                    type="button"
-                    className="list-item__icon-btn"
-                    title="Mover para baixo"
-                    aria-label="Mover grupo para baixo"
-                    disabled={collectionSaving || index === groups.length - 1}
-                    onClick={() => void handleMoveGroup(index, 1)}
-                  >
-                    ↓
+                  <button type="button" className="list-item__icon-btn" title="Descer" aria-label={`Descer ${cg.title}`} disabled={collectionSaving || index === groups.length - 1} onClick={() => void handleMoveGroup(index, 1)}>
+                    <IconChevron />
                   </button>
                 </div>
               </div>
@@ -1361,40 +1283,38 @@ export function ChallengeList() {
             <input
               value={newGroupTitle}
               onChange={(e) => setNewGroupTitle(e.target.value)}
-              placeholder="Novo grupo"
+              placeholder="Nova trilha"
+              aria-label="Nome da nova trilha"
               disabled={collectionSaving}
             />
-            <button
-              type="button"
-              className="btn-add"
-              onClick={() => void handleCreateGroup()}
-              disabled={collectionSaving || newGroupTitle.trim() === ''}
-            >
-              + Criar grupo
+            <button type="button" className="btn" onClick={() => void handleCreateGroup()} disabled={collectionSaving || newGroupTitle.trim() === ''}>
+              Criar trilha
             </button>
           </div>
 
-          <h2 className="collection-manager__title collection-manager__title--spaced">Coleções</h2>
+          <h2 className="collection-manager__title collection-manager__title--spaced">Níveis</h2>
+          <p className="collection-manager__hint">
+            Nomeie como “Nível 2 — Laços” para a lista mostrar o número à parte. A ordem aqui é a ordem dentro da trilha.
+          </p>
           {collections.length === 0 ? (
-            <p className="studio__panel-hint">Nenhuma coleção criada ainda.</p>
+            <p className="collection-manager__hint">Nenhum nível criado ainda.</p>
           ) : (
             collections.map((cc, index) => (
               <div className="collection-manager__row" key={cc.id}>
                 <input
                   value={collectionEdits[cc.id] ?? cc.title}
-                  onChange={(e) =>
-                    setCollectionEdits((prev) => ({ ...prev, [cc.id]: e.target.value }))
-                  }
+                  onChange={(e) => setCollectionEdits((prev) => ({ ...prev, [cc.id]: e.target.value }))}
                   onBlur={() => void handleRenameCollection(cc)}
                   disabled={collectionSaving}
+                  aria-label={`Nome do nível ${cc.title}`}
                 />
                 <select
                   value={cc.group_id ?? ''}
                   onChange={(e) => void handleChangeCollectionGroup(cc, e.target.value)}
                   disabled={collectionSaving}
-                  aria-label={`Grupo de ${cc.title}`}
+                  aria-label={`Trilha de ${cc.title}`}
                 >
-                  <option value="">Sem grupo</option>
+                  <option value="">Sem trilha</option>
                   {groups.map((cg) => (
                     <option key={cg.id} value={cg.id}>
                       {cg.title}
@@ -1402,25 +1322,11 @@ export function ChallengeList() {
                   ))}
                 </select>
                 <div className="list-item__actions">
-                  <button
-                    type="button"
-                    className="list-item__icon-btn"
-                    title="Mover para cima"
-                    aria-label="Mover coleção para cima"
-                    disabled={collectionSaving || index === 0}
-                    onClick={() => void handleMoveCollection(index, -1)}
-                  >
-                    ↑
+                  <button type="button" className="list-item__icon-btn" title="Subir" aria-label={`Subir ${cc.title}`} disabled={collectionSaving || index === 0} onClick={() => void handleMoveCollection(index, -1)}>
+                    <IconChevron up />
                   </button>
-                  <button
-                    type="button"
-                    className="list-item__icon-btn"
-                    title="Mover para baixo"
-                    aria-label="Mover coleção para baixo"
-                    disabled={collectionSaving || index === collections.length - 1}
-                    onClick={() => void handleMoveCollection(index, 1)}
-                  >
-                    ↓
+                  <button type="button" className="list-item__icon-btn" title="Descer" aria-label={`Descer ${cc.title}`} disabled={collectionSaving || index === collections.length - 1} onClick={() => void handleMoveCollection(index, 1)}>
+                    <IconChevron />
                   </button>
                 </div>
               </div>
@@ -1430,178 +1336,64 @@ export function ChallengeList() {
             <input
               value={newCollectionTitle}
               onChange={(e) => setNewCollectionTitle(e.target.value)}
-              placeholder="Nova coleção"
+              placeholder="Novo nível"
+              aria-label="Nome do novo nível"
               disabled={collectionSaving}
             />
-            <select
-              value={newCollectionGroupId}
-              onChange={(e) => setNewCollectionGroupId(e.target.value)}
-              disabled={collectionSaving}
-              aria-label="Grupo da nova coleção"
-            >
-              <option value="">Sem grupo</option>
+            <select value={newCollectionGroupId} onChange={(e) => setNewCollectionGroupId(e.target.value)} disabled={collectionSaving} aria-label="Trilha do novo nível">
+              <option value="">Sem trilha</option>
               {groups.map((cg) => (
                 <option key={cg.id} value={cg.id}>
                   {cg.title}
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="btn-add"
-              onClick={() => void handleCreateCollection()}
-              disabled={collectionSaving || newCollectionTitle.trim() === ''}
-            >
-              + Criar coleção
+            <button type="button" className="btn" onClick={() => void handleCreateCollection()} disabled={collectionSaving || newCollectionTitle.trim() === ''}>
+              Criar nível
             </button>
           </div>
-        </div>
+        </section>
       ) : null}
 
-      {loading ? <p className="status-message">Carregando desafios...</p> : null}
+      {loading && challenges.length === 0 ? <TrailSkeleton /> : null}
+      {error ? <ErrorState title="Não consegui carregar os desafios" message={error} /> : null}
 
-      {error ? <p className="status-message status-error">{error}</p> : null}
+      {!loading && !error && challenges.length === 0 ? (
+        <p className="empty">{isTeacher ? 'Nenhum desafio publicado ainda. Crie o primeiro.' : 'O professor ainda não publicou desafios.'}</p>
+      ) : null}
 
-      {!loading && !error ? (
-        challenges.length > 0 ? (
-          (() => {
-            const filtered = challenges.filter((c) =>
-              matchesFilters(c, searchQuery, difficultyFilter, languageFilter),
-            )
-            if (filtered.length === 0) {
-              return (
-                <p className="status-message">Nenhum desafio encontrado com os filtros atuais.</p>
-              )
-            }
-            // Grouping first (so bucket membership never depends on sort
-            // order), then sort each bucket's own challenges in place —
-            // filtering out challenges before grouping is what makes a
-            // group/collection with zero visible challenges disappear
-            // entirely instead of showing an empty header.
-            const entries = groupByGroupAndCollection(filtered)
-            for (const entry of entries) {
-              if (entry.kind === 'group') {
-                for (const bucket of entry.collections) {
-                  bucket.challenges = sortChallenges(bucket.challenges, sortMode)
-                }
-              } else {
-                entry.bucket.challenges = sortChallenges(entry.bucket.challenges, sortMode)
-              }
-            }
-            const showTopHeaders = entries.length > 1
-            return entries.map((entry) => {
-              if (entry.kind === 'group') {
-                const isGroupCollapsed = collapsedTopGroups.has(entry.key)
-                const showNestedHeaders = entry.collections.length > 1
-                return (
-                  <div key={entry.key} className="challenge-group">
-                    <button
-                      type="button"
-                      className="challenge-group-header"
-                      aria-expanded={!isGroupCollapsed}
-                      onClick={() => toggleTopGroupCollapsed(entry.key)}
-                    >
-                      <span
-                        className={isGroupCollapsed ? 'audit-caret' : 'audit-caret audit-caret--open'}
-                        aria-hidden="true"
-                      >
-                        ▸
-                      </span>
-                      <HeaderProgress label={entry.label} progress={groupProgress(entry.collections)} />
-                    </button>
-                    {/* Always mounted, hidden via CSS — see the same note on
-                        .challenge-feed below re: the removeChild crash this
-                        avoids. */}
-                    <div className="challenge-group-body" hidden={isGroupCollapsed}>
-                      {entry.collections.map((bucket) => {
-                        const isCollapsed = showNestedHeaders && collapsedGroups.has(bucket.key)
-                        const nextId = firstUnsolvedId(bucket.challenges)
-                        return (
-                          <div
-                            key={bucket.key}
-                            className="challenge-collection-group challenge-collection-group--nested"
-                          >
-                            {showNestedHeaders ? (
-                              <button
-                                type="button"
-                                className="challenge-collection-header challenge-collection-header--nested"
-                                aria-expanded={!isCollapsed}
-                                onClick={() => toggleGroupCollapsed(bucket.key)}
-                              >
-                                <span
-                                  className={isCollapsed ? 'audit-caret' : 'audit-caret audit-caret--open'}
-                                  aria-hidden="true"
-                                >
-                                  ▸
-                                </span>
-                                <HeaderProgress label={bucket.label} progress={bucketProgress(bucket)} />
-                              </button>
-                            ) : null}
-                            <div className="challenge-feed" hidden={isCollapsed}>
-                              {bucket.challenges.map((challenge) => (
-                                <ChallengeCard
-                                  key={challenge.id}
-                                  challenge={challenge}
-                                  isTeacher={isTeacher}
-                                  isNext={challenge.id === nextId}
-                                  onEdit={(c) => void openEditor(c)}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              }
+      {!error && filtersActive ? (
+        <>
+          <p className="found" aria-live="polite">
+            {resultCount === 0
+              ? 'Nenhum desafio com esses filtros.'
+              : `${resultCount} ${plural(resultCount, 'desafio encontrado', 'desafios encontrados')}.`}{' '}
+            <button type="button" className="link-btn" onClick={clearFilters}>
+              Limpar filtros
+            </button>
+          </p>
+          {filteredTracks.map((track) => (
+            <section key={track.key} className="found__track">
+              <h2>{track.title}</h2>
+              <TrackLevels track={track} unfoldNext={false} onEdit={edit} />
+            </section>
+          ))}
+        </>
+      ) : null}
 
-              const bucket = entry.bucket
-              const isCollapsed = showTopHeaders && collapsedGroups.has(bucket.key)
-              const nextId = firstUnsolvedId(bucket.challenges)
-              return (
-                <div key={bucket.key} className="challenge-collection-group">
-                  {showTopHeaders ? (
-                    <button
-                      type="button"
-                      className="challenge-collection-header"
-                      aria-expanded={!isCollapsed}
-                      onClick={() => toggleGroupCollapsed(bucket.key)}
-                    >
-                      <span
-                        className={isCollapsed ? 'audit-caret' : 'audit-caret audit-caret--open'}
-                        aria-hidden="true"
-                      >
-                        ▸
-                      </span>
-                      <HeaderProgress label={bucket.label} progress={bucketProgress(bucket)} />
-                    </button>
-                  ) : null}
-                  {/* Always mounted, hidden via CSS rather than conditionally
-                      unmounted — React unmounting/remounting this subtree on
-                      every collapse toggle is what let a "removeChild: node is
-                      not a child of this node" crash surface (a DOM-mutating
-                      browser extension, e.g. page translation, can move/replace
-                      text nodes in here between renders; if React never has to
-                      tear the subtree down, it never fights that mutation). */}
-                  <div className="challenge-feed" hidden={isCollapsed}>
-                    {bucket.challenges.map((challenge) => (
-                      <ChallengeCard
-                        key={challenge.id}
-                        challenge={challenge}
-                        isTeacher={isTeacher}
-                        isNext={challenge.id === nextId}
-                        onEdit={(c) => void openEditor(c)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )
-            })
-          })()
-        ) : (
-          <p className="status-message">Nenhum desafio cadastrado.</p>
-        )
+      {!error && !filtersActive && activeTrack ? (
+        <>
+          {allTracks.length > 1 ? <TrackTabs tracks={allTracks} activeKey={activeTrack.key} onSelect={selectTrack} /> : <h2 className="sr-only">{activeTrack.title}</h2>}
+          {allSolved ? <p className="found">Você resolveu todos os desafios. Os próximos aparecem aqui.</p> : null}
+          <div
+            key={activeTrack.key}
+            id="trilha-ativa"
+            role={allTracks.length > 1 ? 'tabpanel' : undefined}
+            aria-labelledby={allTracks.length > 1 ? `aba-${activeTrack.key}` : undefined}
+          >
+            <TrackLevels track={activeTrack} unfoldNext={!isTeacher} onEdit={edit} />
+          </div>
+        </>
       ) : null}
     </main>
   )

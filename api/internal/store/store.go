@@ -763,6 +763,8 @@ type UserSubmission struct {
 	Status         string    `json:"status"`
 	IsTestRun      bool      `json:"is_test_run"`
 	CreatedAt      time.Time `json:"created_at"`
+	PassedCount    *int      `json:"passed_count"`
+	TotalTestCases *int      `json:"total_test_cases"`
 }
 
 // ListUserSubmissions returns the newest submissions for a user using keyset
@@ -770,7 +772,8 @@ type UserSubmission struct {
 // page (both nil/empty for the first page).
 func (s *Store) ListUserSubmissions(ctx context.Context, userID string, limit int, beforeCreatedAt *time.Time, beforeID *string) ([]UserSubmission, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT s.id, s.challenge_id, c.title, s.language, s.status, s.is_test_run, s.created_at
+		`SELECT s.id, s.challenge_id, c.title, s.language, s.status, s.is_test_run, s.created_at,
+		        s.passed_count, s.total_test_cases
 		 FROM submissions s
 		 JOIN challenges c ON c.id = s.challenge_id
 		 WHERE s.user_id = $1
@@ -787,7 +790,7 @@ func (s *Store) ListUserSubmissions(ctx context.Context, userID string, limit in
 	subs := make([]UserSubmission, 0)
 	for rows.Next() {
 		var us UserSubmission
-		if err := rows.Scan(&us.ID, &us.ChallengeID, &us.ChallengeTitle, &us.Language, &us.Status, &us.IsTestRun, &us.CreatedAt); err != nil {
+		if err := rows.Scan(&us.ID, &us.ChallengeID, &us.ChallengeTitle, &us.Language, &us.Status, &us.IsTestRun, &us.CreatedAt, &us.PassedCount, &us.TotalTestCases); err != nil {
 			return nil, fmt.Errorf("scan user submission: %w", err)
 		}
 		subs = append(subs, us)

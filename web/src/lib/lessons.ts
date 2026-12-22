@@ -1,36 +1,5 @@
 import type { Lesson } from '../api'
 
-export interface LessonGroup {
-  key: string
-  label: string
-  lessons: Lesson[]
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
-
-// Lessons arrive newest-first; month buckets keep that order. Most Meet
-// recordings are untitled, so the month is a steadier grouping than the title.
-export function groupByMonth(lessons: Lesson[]): LessonGroup[] {
-  const groups: LessonGroup[] = []
-  const byKey = new Map<string, LessonGroup>()
-  for (const lesson of lessons) {
-    const date = new Date(lesson.recorded_at)
-    const key = `${date.getFullYear()}-${date.getMonth()}`
-    let group = byKey.get(key)
-    if (!group) {
-      group = { key, label: capitalize(monthFormatter.format(date)), lessons: [] }
-      byKey.set(key, group)
-      groups.push(group)
-    }
-    group.lessons.push(lesson)
-  }
-  return groups
-}
-
 export function formatSize(bytes?: number): string | null {
   if (!bytes) return null
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1).replace('.', ',')} GB`
@@ -42,4 +11,53 @@ export function matchesLessonSearch(lesson: Lesson, query: string): boolean {
   if (needle === '') return true
   const haystack = [lesson.title, lesson.summary ?? '', ...(lesson.topics ?? [])].join(' ').toLowerCase()
   return haystack.includes(needle)
+}
+
+// How far this browser got into a recording. Kept in localStorage: it is a
+// convenience of one device, not a record the teacher sees.
+export interface Playback {
+  at: number
+  duration: number
+}
+
+export type PlaybackState = 'new' | 'started' | 'seen'
+
+export function playbackState(p: Playback | null): PlaybackState {
+  if (!p || !(p.duration > 0) || p.at < 10) return 'new'
+  return p.at >= p.duration * 0.95 ? 'seen' : 'started'
+}
+
+// 34:07, or 1:02:09 past the hour.
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = String(total % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+export function playbackLabel(p: Playback | null): string {
+  const state = playbackState(p)
+  if (state === 'seen') return 'Vista'
+  if (state === 'started' && p) return `Faltam ${Math.max(1, Math.round((p.duration - p.at) / 60))} min`
+  return ''
+}
+
+const playbackKey = (lessonId: string) => `ascend.aula.${lessonId}`
+
+export function readPlayback(lessonId: string): Playback | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(playbackKey(lessonId)) ?? 'null') as Playback | null
+    return raw && Number.isFinite(raw.at) && Number.isFinite(raw.duration) ? raw : null
+  } catch {
+    return null
+  }
+}
+
+export function savePlayback(lessonId: string, playback: Playback): void {
+  try {
+    localStorage.setItem(playbackKey(lessonId), JSON.stringify(playback))
+  } catch {
+    // Sem storage: só não lembra onde parou.
+  }
 }

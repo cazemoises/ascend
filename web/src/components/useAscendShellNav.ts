@@ -42,7 +42,7 @@ function buildNavItems(isAuthenticated: boolean, isTeacher: boolean): NavItemDef
   if (isAuthenticated) items.push({ id: 'design', label: 'design de domínio', path: '/design', icon: ICON_DESIGN })
   if (isAuthenticated) items.push({ id: 'lessons', label: 'aulas', path: '/aulas', icon: ICON_LESSONS })
   if (isAuthenticated) items.push({ id: 'history', label: 'histórico', path: '/submissions', icon: ICON_HISTORY })
-  if (isTeacher) items.push({ id: 'progress', label: 'progresso', path: '/progresso', icon: ICON_STUDENTS })
+  if (isTeacher) items.push({ id: 'progress', label: 'turma', path: '/progresso', icon: ICON_STUDENTS })
   return items
 }
 

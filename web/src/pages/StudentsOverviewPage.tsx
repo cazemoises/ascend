@@ -1,181 +1,204 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import {
-  getStudentsOverview,
-  type StudentChallengeSummary,
-  type StudentOverview,
-  type StudentStats,
-  type SubmissionAttempt,
-} from '../api'
-import { VerdictBadge } from '../components/VerdictBadge'
+import { getStudentsOverview, type StudentChallengeSummary, type StudentOverview } from '../api'
+import { ErrorState } from '../components/ErrorState'
+import { agoText, daysAgo, outcomeText, toneOf, whenText } from '../lib/attempts'
+import { languageLabel } from '../lib/languages'
+import { isMissing, lastAttempt, rosterHeadline, stuckChallenges, stuckReason, weeklyBars } from '../lib/roster'
+import { usePageTitle } from '../lib/usePageTitle'
 
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('pt-BR')
-}
-
-function plural(count: number, singular: string, pluralForm: string): string {
-  return count === 1 ? singular : pluralForm
-}
-
-function studentSummaryText(stats: StudentStats): string {
-  const parts = [
-    `${stats.total_submissions} envios de código`,
-    `${stats.challenges_accepted} ${plural(stats.challenges_accepted, 'desafio resolvido', 'desafios resolvidos')} de ${stats.challenges_attempted} ${plural(stats.challenges_attempted, 'tentado', 'tentados')}`,
-  ]
-  if (stats.avg_attempts_to_solve !== null) {
-    parts.push(`média ${stats.avg_attempts_to_solve.toFixed(1)} tentativas/desafio`)
-  }
-  return parts.join(' · ')
-}
-
-function latestVerdict(attempts: SubmissionAttempt[]): string {
-  return attempts.length > 0 ? attempts[attempts.length - 1].verdict : 'pending'
-}
-
-function ChallengeAccordion({ challenge }: { challenge: StudentChallengeSummary }) {
-  const [isOpen, setIsOpen] = useState(false)
-
-  return (
-    <div className="challenge-accordion">
-      <button
-        type="button"
-        className="audit-toggle challenge-accordion__toggle"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
-      >
-        <span className={isOpen ? 'audit-caret audit-caret--open' : 'audit-caret'} aria-hidden="true">
-          ▸
-        </span>
-        <span className="challenge-accordion__title">{challenge.challenge_title}</span>
-        <span className="telemetry-chip">
-          <span className="telemetry-chip__item">
-            {challenge.total_attempts} {plural(challenge.total_attempts, 'tentativa', 'tentativas')} ·{' '}
-            {challenge.accepted_count} {plural(challenge.accepted_count, 'aceita', 'aceitas')}
-          </span>
-        </span>
-        <VerdictBadge status={latestVerdict(challenge.attempts)} />
-      </button>
-
-      {isOpen ? (
-        <div className="challenge-accordion__attempts">
-          {challenge.attempts.map((attempt) => (
-            <Link
-              key={attempt.submission_id}
-              to={`/challenges/${challenge.challenge_id}/submissions/${attempt.submission_id}`}
-              className="attempt-row"
-            >
-              <VerdictBadge status={attempt.verdict} />
-              <span className="muted">{formatDateTime(attempt.created_at)}</span>
-              <span className="attempt-row__language">{attempt.language}</span>
-              <span className="muted">
-                {attempt.exec_time_ms !== null ? `${attempt.exec_time_ms}ms` : '—'}
-              </span>
-            </Link>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  )
-}
+const shortName = (email: string) => email.split('@')[0]
 
 export function StudentsOverviewPage() {
+  usePageTitle('Turma')
   const [students, setStudents] = useState<StudentOverview[]>([])
   const [loading, setLoading] = useState(true)
-  const [onlyDifficulties, setOnlyDifficulties] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
     getStudentsOverview()
-      .then((data) => {
-        if (active) {
-          setStudents(data)
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Falha ao carregar o progresso dos alunos')
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false)
-        }
-      })
+      .then((data) => active && setStudents(data))
+      .catch((err) => active && setError(err instanceof Error ? err.message : 'Falha ao carregar a turma'))
+      .finally(() => active && setLoading(false))
     return () => {
       active = false
     }
   }, [])
 
+  // Stuck wins over missing, so each student shows up once.
+  const stuck = students.filter((s) => stuckChallenges(s).length > 0)
+  const missing = students.filter((s) => stuckChallenges(s).length === 0 && isMissing(s))
+
+  function openStudent(id: string) {
+    setOpenId(id)
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.requestAnimationFrame(() =>
+      document.getElementById(`aluno-${id}`)?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' }),
+    )
+  }
+
   return (
     <main className="page-shell">
-      <section className="hero">
-        <p className="eyebrow">Área do professor</p>
-        <h1>progresso</h1>
-        <p className="muted">Todos os alunos que já enviaram algum desafio.</p>
-      </section>
+      <header className="page-head">
+        <h1>{loading || error || students.length === 0 ? 'Turma' : rosterHeadline(stuck.length, missing.length)}</h1>
+        {students.length > 0 ? (
+          <p className="page-head__lead">
+            Travado: errou o mesmo desafio 3 vezes ou mais e ainda não passou. Sumido: mais de uma semana sem enviar nada.
+          </p>
+        ) : null}
+      </header>
 
-      {loading ? <p className="status-message">Carregando progresso...</p> : null}
-      {error ? <p className="status-message status-error">{error}</p> : null}
+      {loading ? <p className="status-message" role="status">Carregando a turma…</p> : null}
+      {error ? <ErrorState title="Não consegui carregar a turma" message={error} /> : null}
+      {!loading && !error && students.length === 0 ? <p className="empty">Nenhum aluno enviou solução ainda.</p> : null}
 
-      {!loading && !error && students.length === 0 ? (
-        <p className="status-message">Nenhum aluno enviou desafios ainda.</p>
+      {stuck.length + missing.length > 0 ? (
+        <ul className="attention">
+          {stuck.map((student) => {
+            const [main, ...others] = stuckChallenges(student)
+            return (
+              <li key={student.student_id}>
+                <h2>{shortName(student.email)}</h2>
+                <p>
+                  {main.total_attempts} tentativas em <Link to={`/challenges/${main.challenge_id}`}>{main.challenge_title}</Link>. {stuckReason(main)}
+                  {others.length > 0 ? ` Travou também em mais ${others.length}.` : ''}
+                </p>
+                <button type="button" className="link-btn" onClick={() => openStudent(student.student_id)}>
+                  Ver as tentativas
+                </button>
+              </li>
+            )
+          })}
+          {missing.map((student) => {
+            const last = lastAttempt(student)!
+            return (
+              <li key={student.student_id}>
+                <h2>{shortName(student.email)}</h2>
+                <p>
+                  {daysAgo(last.attempt.created_at)} dias sem enviar. Parou em{' '}
+                  <Link to={`/challenges/${last.challenge.challenge_id}`}>{last.challenge.challenge_title}</Link>.
+                </p>
+                <button type="button" className="link-btn" onClick={() => openStudent(student.student_id)}>
+                  Ver as tentativas
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       ) : null}
 
-      <label className="telemetry-chip">
-        <input type="checkbox" checked={onlyDifficulties} onChange={(event) => setOnlyDifficulties(event.target.checked)} />
-        Mostrar apenas alunos com dificuldades recorrentes
-      </label>
-      <p className="muted">Dificuldade recorrente: desafio ainda não resolvido com pelo menos 3 respostas incorretas, erros de execução ou limites de tempo excedidos. Envios pendentes não contam como erro.</p>
-      {onlyDifficulties && !loading && !error && !students.some((student) => student.stats.recurring_difficulties > 0) ? (
-        <p className="status-message">Nenhum aluno com dificuldades recorrentes.</p>
+      {students.length > 0 ? (
+        <section>
+          <h2 className="roster__title">A turma toda</h2>
+          <div className="roster-scroll">
+            <table className="roster">
+              <thead>
+                <tr>
+                  <th scope="col">Aluno</th>
+                  <th scope="col">Último desafio</th>
+                  <th scope="col">Envios nas últimas 8 semanas</th>
+                  <th scope="col">Resolvidos</th>
+                  <th scope="col">Último envio</th>
+                </tr>
+              </thead>
+              <tbody>
+                {students.map((student) => {
+                  const open = openId === student.student_id
+                  const bars = weeklyBars(student.weekly_progress)
+                  const top = Math.max(...bars, 1)
+                  const last = lastAttempt(student)
+                  return (
+                    <Fragment key={student.student_id}>
+                      <tr id={`aluno-${student.student_id}`}>
+                        <th scope="row">
+                          <button
+                            type="button"
+                            className="link-btn"
+                            aria-expanded={open}
+                            title={student.email}
+                            onClick={() => setOpenId(open ? null : student.student_id)}
+                          >
+                            {shortName(student.email)}
+                          </button>
+                        </th>
+                        <td>{last?.challenge.challenge_title ?? ''}</td>
+                        <td>
+                          <div className="weeks" role="img" aria-label={`Envios por semana: ${bars.join(', ')}`}>
+                            {bars.map((n, i) => (
+                              <span key={i} className={n === 0 ? 'is-zero' : undefined} style={{ height: n === 0 ? 2 : Math.max(4, Math.round((n / top) * 28)) }} />
+                            ))}
+                          </div>
+                        </td>
+                        <td>{student.stats.challenges_accepted}</td>
+                        <td className={isMissing(student) ? 'tone--warn' : undefined}>{last ? agoText(last.attempt.created_at) : ''}</td>
+                      </tr>
+                      {open ? (
+                        <tr>
+                          <td colSpan={5} className="roster__detail">
+                            <StudentDetail student={student} />
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
       ) : null}
-      <div className="student-roster">
-        {students.filter((student) => !onlyDifficulties || student.stats.recurring_difficulties > 0).map((student) => (
-          <article key={student.student_id} className="panel student-card">
-            <h2 className="student-card__email">{student.email}</h2>
-            <span className="telemetry-chip">
-              <span className="telemetry-chip__item">{studentSummaryText(student.stats)}</span>
-            </span>
-
-            <div className="student-card__section">
-              <h3 className="section-title">Acompanhamento pedagógico</h3>
-              <p>{student.stats.unresolved_challenges} desafios ainda não resolvidos · {student.stats.recurring_difficulties} com dificuldades recorrentes</p>
-              <p className="muted">Histórico de erros: {student.stats.wrong_answer_count} respostas incorretas · {student.stats.runtime_error_count} erros de execução · {student.stats.timeout_count} limites de tempo excedidos</p>
-              {student.challenges.filter((challenge) => challenge.accepted_count === 0 && challenge.wrong_answer_count + challenge.runtime_error_count + challenge.timeout_count >= 3).map((challenge) => (
-                <p key={challenge.challenge_id}><Link to={`/challenges/${challenge.challenge_id}`}>{challenge.challenge_title}</Link> — {challenge.wrong_answer_count} respostas incorretas, {challenge.runtime_error_count} erros de execução, {challenge.timeout_count} limites de tempo excedidos</p>
-              ))}
-              <h3 className="section-title">Evolução semanal</h3>
-              <p className="muted">Semanas com atividade, iniciadas na segunda-feira (UTC). Cada desafio conta como resolvido apenas na primeira aceitação.</p>
-              {student.weekly_progress.length === 0 ? <p className="muted">Nenhum envio para acompanhar ainda.</p> : (
-                <div className="datagrid">
-                <table aria-label={`Evolução semanal de ${student.email}`}>
-                  <thead><tr><th scope="col">Semana de</th><th scope="col">Tentativas</th><th scope="col">Novos desafios resolvidos</th></tr></thead>
-                  <tbody>{student.weekly_progress.map((week) => (
-                    <tr key={week.week_start}><th scope="row">{week.week_start.split('-').reverse().join('/')}</th><td>{week.attempts}</td><td>{week.newly_solved}</td></tr>
-                  ))}</tbody>
-                </table>
-                </div>
-              )}
-            </div>
-
-            <div className="student-card__section">
-              <h3 className="section-title">Desafios</h3>
-              {student.challenges.length === 0 ? (
-                <p className="muted student-card__empty">Nenhum desafio enviado ainda.</p>
-              ) : (
-                <div className="challenge-accordion-list">
-                  {student.challenges.map((challenge) => (
-                    <ChallengeAccordion key={challenge.challenge_id} challenge={challenge} />
-                  ))}
-                </div>
-              )}
-            </div>
-
-          </article>
-        ))}
-      </div>
     </main>
+  )
+}
+
+function StudentDetail({ student }: { student: StudentOverview }) {
+  const { stats } = student
+  return (
+    <div className="detail disclose">
+      <p>
+        {student.email}. {stats.total_submissions} envios, {stats.challenges_accepted} de {stats.challenges_attempted} desafios resolvidos
+        {stats.avg_attempts_to_solve !== null ? `, ${stats.avg_attempts_to_solve.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} tentativas em média até passar` : ''}.
+      </p>
+      <ul>
+        {student.challenges.map((challenge) => (
+          <DetailRow key={challenge.challenge_id} challenge={challenge} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function DetailRow({ challenge }: { challenge: StudentChallengeSummary }) {
+  const [open, setOpen] = useState(false)
+  const last = challenge.attempts[challenge.attempts.length - 1]
+  const text = (a: typeof last) => outcomeText({ ...a, status: a.verdict })
+  return (
+    <li>
+      <button type="button" className="history__row" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="history__title">{challenge.challenge_title}</span>
+        <span className="history__bars" role="img" aria-label={`${challenge.total_attempts} tentativas`}>
+          {challenge.attempts.slice(-10).map((a) => (
+            <span key={a.submission_id} className={`history__bar history__bar--${toneOf(a.verdict)}`} />
+          ))}
+        </span>
+        <span className={`history__result tone--${toneOf(last.verdict)}`}>{text(last)}</span>
+        <span className="history__when">{whenText(last.created_at)}</span>
+      </button>
+      {open ? (
+        <ol className="attempts disclose">
+          {challenge.attempts.map((a) => (
+            <li key={a.submission_id}>
+              <Link to={`/challenges/${challenge.challenge_id}/submissions/${a.submission_id}`}>{text(a)}</Link>
+              <span className="muted">
+                {languageLabel(a.language)}, {whenText(a.created_at)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </li>
   )
 }

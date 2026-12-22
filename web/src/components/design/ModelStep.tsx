@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { getDesignModel, saveDesignModel, type CheckItem, type DesignCaseDetail, type StoredDesignModel } from '../../api'
+import { IconCross } from '../icons'
 import {
   CLASS_KIND_LABELS,
   RELATION_KIND_LABELS,
   emptyModel,
   newClass,
   normalizeModel,
+  placeRule,
   removeClass,
-  ruleTargets,
+  ruleHome,
+  unplaceRule,
   type ClassKind,
   type DesignModel,
   type ModelClass,
@@ -32,6 +35,8 @@ export function ModelStep({ designCase, onSubmitted }: Props) {
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [error, setError] = useState<string | null>(null)
   const dirty = useRef(false)
+  // The rule in hand: being dragged, or tapped and waiting for a class.
+  const [held, setHeld] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -82,153 +87,168 @@ export function ModelStep({ designCase, onSubmitted }: Props) {
     update({ ...model, classes: model.classes.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
   }
 
-  function addClass(kind: ClassKind) {
-    update({ ...model, classes: [...model.classes, newClass(model.classes, kind)] })
+  function addClass() {
+    update({ ...model, classes: [...model.classes, newClass(model.classes)] })
   }
 
-  if (loading) return <p className="design-muted">Carregando o seu modelo…</p>
+  function drop(classId: string) {
+    const rule = designCase.rules.find((r) => r.key === held)
+    setHeld(null)
+    if (rule) update(placeRule(model, rule, classId))
+  }
+
+  if (loading) return <p className="muted">Carregando o seu modelo…</p>
 
   const submitted = Boolean(stored?.submitted_at)
-  const pendingChecks = checklist.filter((item) => !item.ok).length
+
+  const loose = designCase.rules.filter((r) => ruleHome(model, r.key) === null)
+  // Rules without a place are already on show in the tray above.
+  const open = checklist.filter((item) => !item.ok && item.key !== 'regras')
 
   return (
     <div className="model-step">
-      <p className="design-lead">
-        Desenhe as classes que você acha que o caso pede. Não há um modelo único certo: a lista ao lado aponta o que
-        vale olhar de novo, e os colegas comentam na etapa 4.
-      </p>
-
-      <div className="model-step__grid">
-        <div className="model-step__classes">
-          {model.classes.length === 0 ? (
-            <p className="design-empty">
-              Comece pela coisa mais importante do caso. Em geral é a entidade que sofre as ações principais.
-            </p>
-          ) : null}
-          {model.classes.map((c) => (
-            <ClassEditor
-              key={c.id}
-              cls={c}
-              others={model.classes.filter((o) => o.id !== c.id)}
-              onChange={(patch) => updateClass(c.id, patch)}
-              onRemove={() => update(removeClass(model, c.id))}
-            />
+      <section>
+        <h2>Qual classe protege cada regra?</h2>
+        <p className="muted">
+          {model.classes.length === 0
+            ? 'Crie a primeira classe. Em geral é a entidade que sofre as ações principais do caso.'
+            : held
+              ? 'Agora escolha a classe.'
+              : loose.length > 0
+                ? 'Arraste a regra até a classe, ou toque nela e escolha onde colocar.'
+                : 'Toda regra tem dono. Mude de ideia quando quiser: tire a regra da classe e coloque em outra.'}
+        </p>
+        <div className="rule-tray">
+          {loose.map((rule) => (
+            <button
+              key={rule.key}
+              type="button"
+              className="rule-chip"
+              draggable
+              aria-pressed={held === rule.key}
+              onClick={() => setHeld((current) => (current === rule.key ? null : rule.key))}
+              onDragStart={(event) => {
+                event.dataTransfer.setData('text/plain', rule.key)
+                event.dataTransfer.effectAllowed = 'move'
+                setHeld(rule.key)
+              }}
+              onDragEnd={() => setHeld(null)}
+            >
+              {rule.text}
+            </button>
           ))}
-          <div className="model-step__add">
-            <button type="button" className="design-btn" onClick={() => addClass('entidade')}>
-              Adicionar entidade
-            </button>
-            <button type="button" className="design-btn" onClick={() => addClass('objeto_de_valor')}>
-              Adicionar objeto de valor
-            </button>
-            <button type="button" className="design-btn design-btn--quiet" onClick={() => addClass('servico')}>
-              Adicionar serviço
-            </button>
-          </div>
         </div>
+      </section>
 
-        <aside className="model-step__side">
-          <section className="side-block">
-            <h3>Onde mora cada regra</h3>
-            <p className="design-muted">Ligue cada regra ao método ou à invariante que a protege.</p>
-            <ul className="rule-links">
-              {designCase.rules.map((rule) => {
-                const link = model.rule_links[rule.key] ?? { class: '', member: '' }
-                const target = model.classes.find((c) => c.id === link.class)
-                const setLink = (cls: string, member: string) =>
-                  update({ ...model, rule_links: { ...model.rule_links, [rule.key]: { class: cls, member } } })
-                return (
-                  <li key={rule.key}>
-                    <p>{rule.text}</p>
-                    <div className="rule-links__pick">
-                      <select aria-label={`Classe da regra: ${rule.text}`} value={link.class} onChange={(e) => setLink(e.target.value, '')}>
-                        <option value="">classe…</option>
-                        {model.classes.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name || 'sem nome'}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label={`Método ou invariante da regra: ${rule.text}`}
-                        value={link.member}
-                        disabled={!target}
-                        onChange={(e) => setLink(link.class, e.target.value)}
-                      >
-                        <option value="">{target && ruleTargets(target).length === 0 ? 'crie um método ou invariante' : 'método ou invariante…'}</option>
-                        {target ? ruleTargets(target).map((m) => <option key={m} value={m}>{m}</option>) : null}
-                      </select>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
+      <section className="class-grid" aria-label="Suas classes">
+        {model.classes.map((c) => (
+          <ClassEditor
+            key={c.id}
+            cls={c}
+            others={model.classes.filter((o) => o.id !== c.id)}
+            rules={designCase.rules.filter((r) => ruleHome(model, r.key) === c.id).map((r) => ({ ...r, member: model.rule_links[r.key].member }))}
+            holding={held !== null}
+            onDropRule={() => drop(c.id)}
+            onRemoveRule={(rule) => update(unplaceRule(model, rule))}
+            onChange={(patch) => updateClass(c.id, patch)}
+            onRemove={() => update(removeClass(model, c.id))}
+          />
+        ))}
+        <button type="button" className="class-new" onClick={addClass}>
+          Nova classe
+        </button>
+      </section>
 
-          <section className="side-block">
-            <h3>Pontos para revisar</h3>
-            <ul className="checklist">
-              {checklist.map((item) => (
-                <li key={item.key} className={item.ok ? 'is-ok' : 'is-open'}>
-                  <span className="checklist__mark" aria-hidden="true">{item.ok ? '✓' : '!'}</span>
-                  <span>
-                    {item.title}
-                    {!item.ok && item.detail ? <span className="checklist__detail">{item.detail}</span> : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+      {open.length > 0 && model.classes.length > 0 ? (
+        <section className="review-points">
+          <h2>Vale olhar de novo</h2>
+          <ul>
+            {open.map((item) => (
+              <li key={item.key}>
+                {item.title}
+                {item.detail ? <span>{item.detail}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
-          <section className="side-block side-block--submit">
-            <p className="design-muted" aria-live="polite">
-              {saveState === 'pending' || saveState === 'saving' ? 'Salvando rascunho…' : null}
-              {saveState === 'saved' ? (submitted ? 'Salvo. Os colegas veem a versão mais recente.' : 'Rascunho salvo.') : null}
-              {saveState === 'idle' && submitted ? 'Enviado para revisão. Você ainda pode editar.' : null}
-            </p>
-            {!submitted ? (
-              <button
-                type="button"
-                className="design-btn design-btn--primary"
-                disabled={model.classes.length === 0 || saveState === 'saving'}
-                onClick={() => void persist(true)}
-              >
-                {pendingChecks > 0 ? `Enviar para revisão (${pendingChecks} pontos abertos)` : 'Enviar para revisão'}
-              </button>
-            ) : null}
-            {error ? <p className="design-error">{error}</p> : null}
-          </section>
-
-          {stored && stored.reviews.length > 0 ? (
-            <section className="side-block">
-              <h3>Comentários no seu modelo</h3>
-              <ul className="reviews">
-                {stored.reviews.map((r) => (
-                  <li key={r.id}>
-                    <p className="reviews__who">{r.reviewer_email.split('@')[0]}</p>
-                    <p>{r.body}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </aside>
+      <div className="model-step__send">
+        {!submitted ? (
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={model.classes.length === 0 || saveState === 'saving'}
+            onClick={() => void persist(true)}
+          >
+            Enviar para revisão
+          </button>
+        ) : null}
+        <p className="muted" aria-live="polite">
+          {saveState === 'pending' || saveState === 'saving'
+            ? 'Salvando…'
+            : submitted
+              ? 'Enviado. Os colegas veem sempre a versão mais recente.'
+              : loose.length > 0 && model.classes.length > 0
+                ? `${loose.length === 1 ? 'Falta 1 regra' : `Faltam ${loose.length} regras`}. Dá para enviar assim mesmo.`
+                : saveState === 'saved'
+                  ? 'Rascunho salvo.'
+                  : ''}
+        </p>
+        {error ? <p className="design-error">{error}</p> : null}
       </div>
+
+      {stored && stored.reviews.length > 0 ? (
+        <section>
+          <h2>O que comentaram do seu modelo</h2>
+          <ul className="reviews">
+            {stored.reviews.map((r) => (
+              <li key={r.id}>
+                <p className="reviews__who">{r.reviewer_email.split('@')[0]}</p>
+                <p>{r.body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   )
+}
+
+interface PlacedRule {
+  key: string
+  text: string
+  // The invariant or, in models from before, the method that holds it.
+  member: string
 }
 
 interface ClassEditorProps {
   cls: ModelClass
   others: ModelClass[]
+  rules: PlacedRule[]
+  holding: boolean
+  onDropRule: () => void
+  onRemoveRule: (rule: PlacedRule) => void
   onChange: (patch: Partial<ModelClass>) => void
   onRemove: () => void
 }
 
-function ClassEditor({ cls, others, onChange, onRemove }: ClassEditorProps) {
+function ClassEditor({ cls, others, rules, holding, onDropRule, onRemoveRule, onChange, onRemove }: ClassEditorProps) {
   const label = cls.name || 'nova classe'
+  // Placed rules are invariants too, but they are moved, not typed.
+  const placed = new Set(rules.map((r) => r.text))
   return (
-    <section className={`class-card class-card--${cls.kind}`} aria-label={`Classe ${label}`}>
+    <article
+      className={holding ? 'class-card is-target' : 'class-card'}
+      aria-label={`Classe ${label}`}
+      onDragOver={(event) => {
+        if (holding) event.preventDefault()
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        onDropRule()
+      }}
+    >
       <div className="class-card__head">
         <input
           className="class-card__name"
@@ -251,7 +271,7 @@ function ClassEditor({ cls, others, onChange, onRemove }: ClassEditorProps) {
             </option>
           ))}
         </select>
-        <button type="button" className="design-link" onClick={onRemove}>
+        <button type="button" className="link-btn" onClick={onRemove}>
           Remover
         </button>
       </div>
@@ -263,6 +283,45 @@ function ClassEditor({ cls, others, onChange, onRemove }: ClassEditorProps) {
       ) : null}
 
       <fieldset className="class-card__part">
+        <legend>Garante que</legend>
+        {rules.map((rule) => (
+          <div key={rule.key} className="placed disclose">
+            <span>
+              {rule.text}
+              {rule.member !== rule.text ? <em> em {rule.member}()</em> : null}
+            </span>
+            <button type="button" className="icon-btn" aria-label={`Tirar daqui: ${rule.text}`} onClick={() => onRemoveRule(rule)}>
+              <IconCross size={14} />
+            </button>
+          </div>
+        ))}
+        {cls.invariants.map((inv, i) =>
+          placed.has(inv) ? null : (
+            <div key={i} className="row">
+              <input
+                value={inv}
+                placeholder="outra regra desta classe"
+                aria-label="Regra da classe"
+                onChange={(e) => onChange({ invariants: cls.invariants.map((x, j) => (j === i ? e.target.value : x)) })}
+              />
+              <button type="button" className="icon-btn" aria-label="Remover regra" onClick={() => onChange({ invariants: cls.invariants.filter((_, j) => j !== i) })}>
+                <IconCross size={14} />
+              </button>
+            </div>
+          ),
+        )}
+        {holding ? (
+          <button type="button" className="class-card__drop" onClick={onDropRule}>
+            Colocar aqui
+          </button>
+        ) : (
+          <button type="button" className="link-btn" onClick={() => onChange({ invariants: [...cls.invariants, ''] })}>
+            Escrever outra regra
+          </button>
+        )}
+      </fieldset>
+
+      <fieldset className="class-card__part">
         <legend>Atributos</legend>
         {cls.attributes.map((a, i) => {
           const set = (patch: Partial<typeof a>) =>
@@ -271,24 +330,22 @@ function ClassEditor({ cls, others, onChange, onRemove }: ClassEditorProps) {
             <div key={i} className="row row--attr">
               <input value={a.name} placeholder="nome" aria-label="Nome do atributo" onChange={(e) => set({ name: e.target.value })} />
               <input value={a.type} placeholder="tipo" aria-label="Tipo do atributo" onChange={(e) => set({ type: e.target.value })} />
-              <label>
-                <input type="checkbox" checked={a.private} onChange={(e) => set({ private: e.target.checked })} /> privado
-              </label>
-              <label>
-                <input type="checkbox" checked={a.identity} onChange={(e) => set({ identity: e.target.checked })} /> identidade
-              </label>
-              <button type="button" className="design-link" aria-label={`Remover atributo ${a.name}`} onClick={() => onChange({ attributes: cls.attributes.filter((_, j) => j !== i) })}>
-                ×
+              <span className="row__flags">
+                <button type="button" aria-pressed={a.private} onClick={() => set({ private: !a.private })}>privado</button>
+                <button type="button" aria-pressed={a.identity} onClick={() => set({ identity: !a.identity })}>identidade</button>
+              </span>
+              <button type="button" className="icon-btn" aria-label={`Remover atributo ${a.name}`} onClick={() => onChange({ attributes: cls.attributes.filter((_, j) => j !== i) })}>
+                <IconCross size={14} />
               </button>
             </div>
           )
         })}
         <button
           type="button"
-          className="design-link"
+          className="link-btn"
           onClick={() => onChange({ attributes: [...cls.attributes, { name: '', type: '', private: true, identity: false }] })}
         >
-          + atributo
+          Novo atributo
         </button>
       </fieldset>
 
@@ -302,33 +359,13 @@ function ClassEditor({ cls, others, onChange, onRemove }: ClassEditorProps) {
               aria-label="Nome do método"
               onChange={(e) => onChange({ methods: cls.methods.map((x, j) => (j === i ? { name: e.target.value } : x)) })}
             />
-            <button type="button" className="design-link" aria-label={`Remover método ${m.name}`} onClick={() => onChange({ methods: cls.methods.filter((_, j) => j !== i) })}>
-              ×
+            <button type="button" className="icon-btn" aria-label={`Remover método ${m.name}`} onClick={() => onChange({ methods: cls.methods.filter((_, j) => j !== i) })}>
+              <IconCross size={14} />
             </button>
           </div>
         ))}
-        <button type="button" className="design-link" onClick={() => onChange({ methods: [...cls.methods, { name: '' }] })}>
-          + comportamento
-        </button>
-      </fieldset>
-
-      <fieldset className="class-card__part">
-        <legend>Invariantes</legend>
-        {cls.invariants.map((inv, i) => (
-          <div key={i} className="row">
-            <input
-              value={inv}
-              placeholder="ex.: saldo nunca é negativo"
-              aria-label="Invariante"
-              onChange={(e) => onChange({ invariants: cls.invariants.map((x, j) => (j === i ? e.target.value : x)) })}
-            />
-            <button type="button" className="design-link" aria-label="Remover invariante" onClick={() => onChange({ invariants: cls.invariants.filter((_, j) => j !== i) })}>
-              ×
-            </button>
-          </div>
-        ))}
-        <button type="button" className="design-link" onClick={() => onChange({ invariants: [...cls.invariants, ''] })}>
-          + invariante
+        <button type="button" className="link-btn" onClick={() => onChange({ methods: [...cls.methods, { name: '' }] })}>
+          Novo comportamento
         </button>
       </fieldset>
 
@@ -354,21 +391,21 @@ function ClassEditor({ cls, others, onChange, onRemove }: ClassEditorProps) {
                     </option>
                   ))}
                 </select>
-                <button type="button" className="design-link" aria-label="Remover relação" onClick={() => onChange({ relations: cls.relations.filter((_, j) => j !== i) })}>
-                  ×
+                <button type="button" className="icon-btn" aria-label="Remover relação" onClick={() => onChange({ relations: cls.relations.filter((_, j) => j !== i) })}>
+                  <IconCross size={14} />
                 </button>
               </div>
             )
           })}
           <button
             type="button"
-            className="design-link"
+            className="link-btn"
             onClick={() => onChange({ relations: [...cls.relations, { to: others[0].id, kind: 'associacao' }] })}
           >
-            + relação
+            Nova relação
           </button>
         </fieldset>
       ) : null}
-    </section>
+    </article>
   )
 }

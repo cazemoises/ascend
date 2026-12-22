@@ -34,12 +34,12 @@ export function ReviewStep({ designCase, isTeacher, onGoToModel, onReviewed }: P
     }
   }, [designCase.slug])
 
-  if (loading) return <p className="design-muted">Carregando os modelos da turma…</p>
+  if (loading) return <p className="muted">Carregando os modelos da turma…</p>
   if (locked) {
     return (
       <div className="design-empty">
         <p>Os modelos dos colegas aparecem depois que você envia o seu na etapa 2.</p>
-        <button type="button" className="design-btn design-btn--primary" onClick={onGoToModel}>
+        <button type="button" className="btn btn--primary" onClick={onGoToModel}>
           Ir para a modelagem
         </button>
       </div>
@@ -105,7 +105,7 @@ function PeerModel({ peer, rules, onReviewed }: { peer: StoredDesignModel; rules
       <div className="peer__comment">
         <label htmlFor={`comment-${peer.id}`}>Seu comentário</label>
         <textarea id={`comment-${peer.id}`} rows={3} value={draft} maxLength={4000} onChange={(e) => setDraft(e.target.value)} />
-        <button type="button" className="design-btn" disabled={draft.trim() === '' || sending} onClick={() => void send()}>
+        <button type="button" className="btn" disabled={draft.trim() === '' || sending} onClick={() => void send()}>
           {sending ? 'Publicando…' : 'Publicar comentário'}
         </button>
         {error ? <p className="design-error">{error}</p> : null}

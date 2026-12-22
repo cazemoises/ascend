@@ -37,7 +37,7 @@ export function SoundToggle() {
         })
       }
       aria-label={muted ? 'Ativar som' : 'Silenciar som'}
-      title={muted ? 'som desativado' : 'som ativado'}
+      title={muted ? 'Som desligado' : 'Som ligado'}
     >
       {muted ? <IconSpeakerMuted /> : <IconSpeaker />}
     </button>

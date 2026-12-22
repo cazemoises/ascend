@@ -1,7 +1,7 @@
 import { CodeEditor } from '../components/CodeEditor'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
 import rehypeHighlight from 'rehype-highlight'
 
 import {
@@ -10,15 +10,23 @@ import {
   getChallenge,
   getChallengeStats,
   getLastSubmission,
+  getSubmission,
   listChallengeSubmissions,
   type Challenge,
   type ChallengeStats,
-  type CreateSubmissionRequest,
+  type Submission,
   type SubmissionLanguage,
   type SubmissionSummary,
 } from '../api'
 import { useAuth } from '../auth/useAuth'
-import { TelemetryChip } from '../components/TelemetryChip'
+import { languageLabel } from '../lib/languages'
+import { BackLink } from '../components/BackLink'
+import { SampleIO } from '../components/SampleIO'
+import { usePageTitle } from '../lib/usePageTitle'
+import { AcceptedNext } from '../components/AcceptedNext'
+import { ErrorState } from '../components/ErrorState'
+import { Verdict } from '../components/Verdict'
+import { playAcceptedChime } from '../lib/sound'
 import { VerdictBadge } from '../components/VerdictBadge'
 
 // SQL challenges have no starter template or tab — the student writes the
@@ -134,12 +142,18 @@ const FILE_NAMES: Record<SubmissionLanguage, string> = {
   cpp: 'solution.cpp',
 }
 
+// Keyed by challenge: the "Resolver X" link after passing goes from one
+// challenge to another, and each one starts with a clean workspace.
 export function ChallengePage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  return id ? <Workspace key={id} id={id} /> : <Navigate to="/" replace />
+}
+
+function Workspace({ id }: { id: string }) {
   const { isTeacher, user, role } = useAuth()
 
   const [challenge, setChallenge] = useState<Challenge | null>(null)
+  usePageTitle(challenge?.title)
   const [language, setLanguage] = useState<SubmissionLanguage>('python')
   // Keyed by language so each tab keeps its own edits independently — a
   // single shared string here previously let an edit made under one tab
@@ -152,11 +166,10 @@ export function ChallengePage() {
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState<boolean>(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([])
   const [stats, setStats] = useState<ChallengeStats | null>(null)
-  // Métricas/Submissões live in a collapsible panel below the editor instead
-  // of stacking as full sections beneath the workspace — keeps the page
-  // fittable in the viewport (see .workspace/.page-shell--workspace).
+  // Métricas/Submissões live in a collapsible panel at the end of the page.
   const [insightsOpen, setInsightsOpen] = useState<boolean>(false)
   const [insightsTab, setInsightsTab] = useState<'metrics' | 'submissions'>('metrics')
 
@@ -164,14 +177,6 @@ export function ChallengePage() {
     let active = true
 
     async function loadChallenge() {
-      if (!id) {
-        if (active) {
-          setError('Desafio não encontrado')
-          setLoading(false)
-        }
-        return
-      }
-
       try {
         setLoading(true)
         setError(null)
@@ -224,7 +229,6 @@ export function ChallengePage() {
   }, [id, user?.id, role])
 
   useEffect(() => {
-    if (!id) return
     listChallengeSubmissions(id)
       .then(setSubmissions)
       .catch(() => {})
@@ -233,26 +237,63 @@ export function ChallengePage() {
       .catch(() => {})
   }, [id])
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  // The run on screen: its id while the judge works, then its result.
+  const [runId, setRunId] = useState<string | null>(null)
+  const [result, setResult] = useState<Submission | null>(null)
+  const resultRef = useRef<HTMLDivElement>(null)
 
-    if (!id) {
-      setError('Desafio não encontrado')
-      return
+  useEffect(() => {
+    if (!runId) return
+    let active = true
+    let timer = 0
+    let failures = 0
+    async function poll() {
+      try {
+        const data = await getSubmission(runId!)
+        if (!active) return
+        failures = 0
+        if (data.status !== 'pending' && data.status !== 'running') {
+          setResult(data)
+          setRunId(null)
+          if (data.status === 'accepted') playAcceptedChime()
+          listChallengeSubmissions(id).then((d) => active && setSubmissions(d)).catch(() => {})
+          getChallengeStats(id).then((d) => active && setStats(d)).catch(() => {})
+          return
+        }
+      } catch (err) {
+        if (!active) return
+        failures += 1
+        if (failures >= 5) {
+          setRunId(null)
+          setSubmitError(`${err instanceof Error ? err.message : 'Falha ao buscar o resultado.'} O envio foi feito: o resultado vai aparecer no histórico.`)
+          return
+        }
+      }
+      timer = window.setTimeout(() => void poll(), 1000)
     }
+    void poll()
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [runId, id])
+
+  useEffect(() => {
+    if (!result) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    resultRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  }, [result])
+
+  async function submit(code: string) {
+    if (loading || submitting || runId) return
     try {
       setSubmitting(true)
-      setError(null)
-
-      const payload: CreateSubmissionRequest = {
-        language,
-        source_code: sourceCode,
-      }
-
-      const response = await createSubmission(id, payload)
-      navigate(`/challenges/${id}/submissions/${response.submission_id}`)
+      setSubmitError(null)
+      const response = await createSubmission(id, { language, source_code: code })
+      setResult(null)
+      setRunId(response.submission_id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao enviar a solução')
+      setSubmitError(err instanceof Error ? err.message : 'Falha ao enviar a solução')
     } finally {
       setSubmitting(false)
     }
@@ -276,43 +317,39 @@ export function ChallengePage() {
 
   const sourceCode = codeByLanguage[language] ?? templateFor(language)
 
-  if (!id) {
-    return <Navigate to="/" replace />
-  }
-
+  const running = submitting || runId !== null
   const busy = loading || submitting
+
+  if (error && !challenge) {
+    return (
+      <main className="page-shell">
+        <BackLink to="/">Desafios</BackLink>
+        <ErrorState title="Não consegui abrir o desafio" message={error} />
+      </main>
+    )
+  }
 
   return (
     <main className="page-shell page-shell--workspace">
-      <Link className="back-link" to="/">
-        ← voltar aos desafios
-      </Link>
-
-      {loading ? <p className="status-message">Carregando desafio...</p> : null}
-
-      {error ? <p className="status-message status-error">{error}</p> : null}
-
-      {challenge && !loading && challenge.id === id ? (
+      {loading || !challenge || challenge.id !== id ? (
         <>
+          <BackLink to="/">Desafios</BackLink>
+          <p className="status-message" role="status">Carregando desafio…</p>
+        </>
+      ) : (
         <div className="workspace">
           <section className="workspace__brief">
-            <p className="eyebrow">Desafio</p>
-            <h1>{challenge.title}</h1>
-
-            <div className="constraints">
-              <span className={`difficulty difficulty--${challenge.difficulty}`}>
-                {DIFFICULTY_LABELS[challenge.difficulty]}
-              </span>
-              {challenge.solved ? (
-                <span className="verdict verdict--accepted">✓ Concluído</span>
-              ) : null}
-              <TelemetryChip
-                timeLimitMs={challenge.time_limit_ms}
-                memoryLimitMb={challenge.memory_limit_mb}
-              />
+            <BackLink to="/">Desafios</BackLink>
+            <div>
+              <h1>{challenge.title}</h1>
+              <p className="workspace__limits">
+                {DIFFICULTY_LABELS[challenge.difficulty]}. Limite de {(challenge.time_limit_ms / 1000).toLocaleString('pt-BR')}{' '}
+                {challenge.time_limit_ms === 1000 ? 'segundo' : 'segundos'} e {challenge.memory_limit_mb} MB.
+                {challenge.solved ? <strong> Você já resolveu.</strong> : null}
+              </p>
             </div>
 
-            <div className="muted markdown-content">
+            <div className="markdown-content">
               <ReactMarkdown rehypePlugins={[rehypeHighlight]}>{challenge.description}</ReactMarkdown>
             </div>
 
@@ -323,50 +360,36 @@ export function ChallengePage() {
             ) : null}
 
             {challenge.language === 'sql' && challenge.sql_schema ? (
-              <>
-                <h2 className="section-title">Schema SQL</h2>
-                <pre className="schema-sql">{challenge.sql_schema}</pre>
-              </>
+              <div className="samples">
+                <h2>Tabelas</h2>
+                <pre className="code-well">{challenge.sql_schema}</pre>
+              </div>
             ) : null}
 
             {challenge.sample_test_cases.length > 0 ? (
-              <>
-                <h2 className="section-title">Exemplos</h2>
+              <div className="samples">
+                <h2>{challenge.sample_test_cases.length === 1 ? 'Exemplo' : 'Exemplos'}</h2>
                 {challenge.sample_test_cases.map((tc, i) => (
-                  <div className="sample" key={i}>
-                    <div className="sample__label">Exemplo {i + 1}</div>
-                    <div className="sample__io">
-                      <div>
-                        <span>{challenge.language === 'sql' ? 'Dados de Seed' : 'Entrada'}</span>
-                        <pre>{tc.input || '(vazio)'}</pre>
-                      </div>
-                      <div>
-                        <span>
-                          {challenge.language === 'sql' ? 'Resultado Esperado' : 'Saída esperada'}
-                        </span>
-                        <pre>{tc.expected_output}</pre>
-                      </div>
-                    </div>
-                  </div>
+                  <SampleIO key={i} input={tc.input} output={tc.expected_output} sql={challenge.language === 'sql'} />
                 ))}
-              </>
+              </div>
             ) : null}
           </section>
 
-          <form className="workspace__editor" onSubmit={handleSubmit}>
-            <div className="editor-toolbar">
-              {challenge.language ? (
-                // Pinned to one language (any SubmissionLanguage, not just
-                // 'sql' — see Challenge.language's comment in api.ts) —
-                // there's no real choice to present, so a fixed filename
-                // reads better than a single-option menu. This is the same
-                // treatment 'sql' already got before pinning generalized
-                // beyond it.
-                <span className="editor-toolbar__title">{FILE_NAMES[challenge.language]}</span>
-              ) : (
-                <>
+          <div className="workspace__work">
+            <form
+              className="editor"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void submit(sourceCode)
+              }}
+            >
+              <div className="editor__bar">
+                {challenge.language ? (
+                  <span className="editor__file">{FILE_NAMES[challenge.language]}</span>
+                ) : (
                   <select
-                    className="editor-language-select"
+                    className="editor__file"
                     aria-label="Linguagem"
                     value={language}
                     disabled={busy}
@@ -378,196 +401,203 @@ export function ChallengePage() {
                       </option>
                     ))}
                   </select>
-                  <span className="editor-toolbar__title">Editor de código</span>
-                </>
-              )}
-            </div>
+                )}
+                <button type="submit" className="btn btn--primary" disabled={busy || running}>
+                  {running ? 'Rodando' : 'Enviar solução'}
+                </button>
+              </div>
+              <div className="editor__host">
+                <CodeEditor
+                  language={language}
+                  value={sourceCode}
+                  onChange={(value) => setCodeByLanguage((prev) => ({ ...prev, [language]: value }))}
+                  onSubmit={(code) => void submit(code)}
+                  readOnly={busy}
+                />
+              </div>
+            </form>
 
-            <div className="editor-host">
-              <CodeEditor
-                language={language}
-                value={sourceCode}
-                onChange={(value) => setCodeByLanguage((prev) => ({ ...prev, [language]: value }))}
-                readOnly={busy}
-              />
-            </div>
-
-            <div className="workspace__insights">
-              <button
-                type="button"
-                className="workspace__insights-toggle"
-                aria-expanded={insightsOpen}
-                onClick={() => setInsightsOpen((prev) => !prev)}
-              >
-                <span
-                  className={insightsOpen ? 'audit-caret audit-caret--open' : 'audit-caret'}
-                  aria-hidden="true"
-                >
-                  ▸
-                </span>
-                Métricas e submissões recentes
-              </button>
-
-              {insightsOpen ? (
-                <div className="workspace__insights-body">
-                  <div className="studio__mode-tabs" role="tablist" aria-label="Painel de informações">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={insightsTab === 'metrics'}
-                      className={
-                        insightsTab === 'metrics'
-                          ? 'studio__mode-tab studio__mode-tab--active'
-                          : 'studio__mode-tab'
-                      }
-                      onClick={() => setInsightsTab('metrics')}
-                    >
-                      Métricas
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={insightsTab === 'submissions'}
-                      className={
-                        insightsTab === 'submissions'
-                          ? 'studio__mode-tab studio__mode-tab--active'
-                          : 'studio__mode-tab'
-                      }
-                      onClick={() => setInsightsTab('submissions')}
-                    >
-                      Submissões recentes
-                    </button>
-                  </div>
-
-                  <div className="workspace__insights-panel">
-                    {insightsTab === 'metrics' ? (
-                      stats !== null && stats.total_runs > 0 ? (
-                        <div className="panel metrics-panel">
-                          {stats.faster_than_pct !== null ? (
-                            <p className="metrics-highlight">
-                              Seu código foi mais rápido que{' '}
-                              <strong>{stats.faster_than_pct}%</strong> das submissões para este
-                              desafio!
-                            </p>
-                          ) : (
-                            <p className="metrics-highlight metrics-highlight--muted">
-                              Envie uma solução aceita para ver sua posição na distribuição.
-                            </p>
-                          )}
-                          {(() => {
-                            const maxCount = Math.max(...stats.buckets.map((b) => b.count), 1)
-                            const best = stats.user_best_ms
-                            const userBucketIdx =
-                              best !== null
-                                ? stats.buckets.findIndex((b) => best <= b.up_to_ms)
-                                : -1
-                            const lastBucket = stats.buckets[stats.buckets.length - 1]
-                            return (
-                              <>
-                                <div
-                                  className="histogram"
-                                  role="img"
-                                  aria-label={`Distribuição do tempo de execução de ${stats.total_runs} submissões aceitas`}
-                                >
-                                  {stats.buckets.map((b, i) => (
-                                    <div
-                                      className="histogram__slot"
-                                      key={b.up_to_ms}
-                                      title={`≤ ${b.up_to_ms}ms — ${b.count} ${b.count === 1 ? 'submissão' : 'submissões'}`}
-                                    >
-                                      <div
-                                        className={
-                                          i === userBucketIdx
-                                            ? 'histogram__bar histogram__bar--you'
-                                            : 'histogram__bar'
-                                        }
-                                        style={{
-                                          height: `${b.count > 0 ? Math.max((b.count / maxCount) * 100, 6) : 2}%`,
-                                        }}
-                                      />
-                                      {i === userBucketIdx ? (
-                                        <span className="histogram__you">você</span>
-                                      ) : null}
-                                    </div>
-                                  ))}
-                                </div>
-                                <div className="histogram__axis">
-                                  <span>0ms</span>
-                                  <span>{lastBucket ? `${lastBucket.up_to_ms}ms` : ''}</span>
-                                </div>
-                                <p className="histogram__caption">
-                                  Tempo de execução — {stats.total_runs}{' '}
-                                  {stats.total_runs === 1
-                                    ? 'submissão aceita'
-                                    : 'submissões aceitas'}{' '}
-                                  na plataforma
-                                </p>
-                              </>
-                            )
-                          })()}
-                        </div>
-                      ) : (
-                        <p className="status-message">
-                          Ainda não há métricas de execução para este desafio — seja a primeira
-                          solução aceita.
-                        </p>
-                      )
-                    ) : (
-                      <div className="datagrid">
-                        <table>
-                          <thead>
-                            <tr>
-                              <th>Veredito</th>
-                              <th>Linguagem</th>
-                              <th>Data</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {submissions.length > 0 ? (
-                              submissions.map((sub) => (
-                                <tr key={sub.id}>
-                                  <td>
-                                    <VerdictBadge status={sub.status} />
-                                    {isTeacher && sub.is_test_run ? (
-                                      <span className="verdict test-run-tag">TESTE</span>
-                                    ) : null}
-                                  </td>
-                                  <td>{sub.language}</td>
-                                  <td className="muted">
-                                    {new Date(sub.created_at).toLocaleString('pt-BR')}
-                                  </td>
-                                </tr>
-                              ))
-                            ) : (
-                              <tr>
-                                <td colSpan={3} className="datagrid__empty">
-                                  Nenhuma submissão ainda — envie sua primeira solução.
-                                </td>
-                              </tr>
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
+            <div className="workspace__result" ref={resultRef} aria-live="polite">
+              {submitError ? <p className="status-error">{submitError}</p> : null}
+              {running ? (
+                <div className="running">
+                  <span className="running__bar" aria-hidden="true" />
+                  <p>Rodando seus testes, um por vez.</p>
                 </div>
+              ) : null}
+              {!running && result ? (
+                <Verdict key={result.id} submission={result}>
+                  {result.status === 'accepted' ? <AcceptedNext challengeId={challenge.id} title={challenge.title} /> : null}
+                </Verdict>
+              ) : null}
+              {!running && !result && !submitError ? (
+                <p className="muted">O juiz roda um teste por vez e para no primeiro que falhar. Ctrl + Enter também envia.</p>
               ) : null}
             </div>
 
-            <div className="editor-actions">
-              <p className="editor-actions__hint">
-                {challenge.language === 'sql'
-                  ? 'Sua query roda em um sandbox isolado contra todos os casos de teste.'
-                  : 'Sua solução roda em um sandbox isolado contra todos os casos de teste.'}
-              </p>
-              <button type="submit" className="challenge-submit" disabled={busy}>
-                {busy ? 'aguardando Judge...' : 'enviar solução'}
-              </button>
+            <div className="workspace__insights">
+          <button
+            type="button"
+            className="workspace__insights-toggle"
+            aria-expanded={insightsOpen}
+            onClick={() => setInsightsOpen((prev) => !prev)}
+          >
+            <span
+              className={insightsOpen ? 'audit-caret audit-caret--open' : 'audit-caret'}
+              aria-hidden="true"
+            >
+              ▸
+            </span>
+            Métricas e submissões recentes
+          </button>
+
+          {insightsOpen ? (
+            <div className="workspace__insights-body disclose">
+              <div className="studio__mode-tabs" role="tablist" aria-label="Painel de informações">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={insightsTab === 'metrics'}
+                  className={
+                    insightsTab === 'metrics'
+                      ? 'studio__mode-tab studio__mode-tab--active'
+                      : 'studio__mode-tab'
+                  }
+                  onClick={() => setInsightsTab('metrics')}
+                >
+                  Métricas
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={insightsTab === 'submissions'}
+                  className={
+                    insightsTab === 'submissions'
+                      ? 'studio__mode-tab studio__mode-tab--active'
+                      : 'studio__mode-tab'
+                  }
+                  onClick={() => setInsightsTab('submissions')}
+                >
+                  Submissões recentes
+                </button>
+              </div>
+
+              <div className="workspace__insights-panel">
+                {insightsTab === 'metrics' ? (
+                  stats !== null && stats.total_runs > 0 ? (
+                    <div className="panel metrics-panel">
+                      {stats.faster_than_pct !== null ? (
+                        <p className="metrics-highlight">
+                          Seu código foi mais rápido que{' '}
+                          <strong>{stats.faster_than_pct}%</strong> das submissões para este
+                          desafio!
+                        </p>
+                      ) : (
+                        <p className="metrics-highlight metrics-highlight--muted">
+                          Envie uma solução aceita para ver sua posição na distribuição.
+                        </p>
+                      )}
+                      {(() => {
+                        const maxCount = Math.max(...stats.buckets.map((b) => b.count), 1)
+                        const best = stats.user_best_ms
+                        const userBucketIdx =
+                          best !== null
+                            ? stats.buckets.findIndex((b) => best <= b.up_to_ms)
+                            : -1
+                        const lastBucket = stats.buckets[stats.buckets.length - 1]
+                        return (
+                          <>
+                            <div
+                              className="histogram"
+                              role="img"
+                              aria-label={`Distribuição do tempo de execução de ${stats.total_runs} submissões aceitas`}
+                            >
+                              {stats.buckets.map((b, i) => (
+                                <div
+                                  className="histogram__slot"
+                                  key={b.up_to_ms}
+                                  title={`≤ ${b.up_to_ms}ms — ${b.count} ${b.count === 1 ? 'submissão' : 'submissões'}`}
+                                >
+                                  <div
+                                    className={
+                                      i === userBucketIdx
+                                        ? 'histogram__bar histogram__bar--you'
+                                        : 'histogram__bar'
+                                    }
+                                    style={{
+                                      height: `${b.count > 0 ? Math.max((b.count / maxCount) * 100, 6) : 2}%`,
+                                    }}
+                                  />
+                                  {i === userBucketIdx ? (
+                                    <span className="histogram__you">você</span>
+                                  ) : null}
+                                </div>
+                              ))}
+                            </div>
+                            <div className="histogram__axis">
+                              <span>0ms</span>
+                              <span>{lastBucket ? `${lastBucket.up_to_ms}ms` : ''}</span>
+                            </div>
+                            <p className="histogram__caption">
+                              Tempo de execução de {stats.total_runs}{' '}
+                              {stats.total_runs === 1
+                                ? 'submissão aceita'
+                                : 'submissões aceitas'}{' '}
+                              na plataforma
+                            </p>
+                          </>
+                        )
+                      })()}
+                    </div>
+                  ) : (
+                    <p className="status-message">
+                      Ainda não há métricas para este desafio. Elas aparecem depois da primeira solução aceita.
+                    </p>
+                  )
+                ) : (
+                  <div className="datagrid">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Veredito</th>
+                          <th>Linguagem</th>
+                          <th>Data</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {submissions.length > 0 ? (
+                          submissions.map((sub) => (
+                            <tr key={sub.id}>
+                              <td>
+                                <VerdictBadge status={sub.status} />
+                                {isTeacher && sub.is_test_run ? (
+                                  <span className="verdict test-run-tag">Teste</span>
+                                ) : null}
+                              </td>
+                              <td>{languageLabel(sub.language)}</td>
+                              <td className="muted">
+                                {new Date(sub.created_at).toLocaleString('pt-BR')}
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={3} className="datagrid__empty">
+                              Nenhuma submissão ainda. Envie a primeira.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
-          </form>
+          ) : null}
         </div>
-        </>
-      ) : null}
+          </div>
+        </div>
+      )}
     </main>
   )
 }

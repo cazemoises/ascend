@@ -4,8 +4,11 @@ import { Link } from 'react-router-dom'
 import { listDesignCases, type DesignCaseSummary } from '../api'
 import { STEP_LABELS, stepsDone, type StepKey } from '../lib/design'
 import '../components/design/design.css'
+import { ErrorState } from '../components/ErrorState'
+import { usePageTitle } from '../lib/usePageTitle'
 
 export function DesignListPage() {
+  usePageTitle('Design de domínio')
   const [cases, setCases] = useState<DesignCaseSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -23,16 +26,16 @@ export function DesignListPage() {
 
   return (
     <main className="page-shell design-page">
-      <header className="design-header">
+      <header className="page-head">
         <h1>Design de domínio</h1>
-        <p className="design-header__intro">
+        <p className="page-head__lead">
           Casos de negócio sem resposta única. Você lê a história, desenha as classes, prova as regras em código e
           comenta o modelo de um colega.
         </p>
       </header>
 
-      {loading ? <p className="design-muted">Carregando casos…</p> : null}
-      {error ? <p className="design-error">{error}</p> : null}
+      {loading ? <p className="muted">Carregando casos…</p> : null}
+      {error ? <ErrorState title="Não consegui carregar os casos" message={error} /> : null}
 
       <ol className="case-list">
         {cases.map((c) => {
@@ -55,7 +58,7 @@ export function DesignListPage() {
                   </li>
                 ))}
               </ol>
-              <Link className="design-btn" to={`/design/${c.slug}`}>
+              <Link className="btn" to={`/design/${c.slug}`}>
                 {count === 0 ? 'Começar' : count === 4 ? 'Rever' : 'Continuar'}
               </Link>
             </li>

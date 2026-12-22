@@ -130,6 +130,38 @@ export function removeClass(model: DesignModel, id: string): DesignModel {
   }
 }
 
+// A rule lives in a class as one of its invariants: placing it adds the
+// rule's text to the class and links the rule there. Moving it takes the
+// text out of the class it was in.
+export function placeRule(model: DesignModel, rule: { key: string; text: string }, classId: string): DesignModel {
+  const clean = unplaceRule(model, rule)
+  return {
+    classes: clean.classes.map((c) =>
+      c.id === classId && !c.invariants.includes(rule.text) ? { ...c, invariants: [...c.invariants, rule.text] } : c,
+    ),
+    rule_links: { ...clean.rule_links, [rule.key]: { class: classId, member: rule.text } },
+  }
+}
+
+export function unplaceRule(model: DesignModel, rule: { key: string; text: string }): DesignModel {
+  const link = model.rule_links[rule.key]
+  if (!link) return model
+  return {
+    classes: model.classes.map((c) =>
+      c.id === link.class ? { ...c, invariants: c.invariants.filter((inv) => inv !== rule.text) } : c,
+    ),
+    rule_links: Object.fromEntries(Object.entries(model.rule_links).filter(([key]) => key !== rule.key)),
+  }
+}
+
+// The class a rule sits in, or null when it has none (or its class or
+// member is gone: the server's checklist counts that as unplaced too).
+export function ruleHome(model: DesignModel, ruleKey: string): string | null {
+  const link = model.rule_links[ruleKey]
+  const home = link && model.classes.find((c) => c.id === link.class)
+  return home && ruleTargets(home).includes(link.member) ? home.id : null
+}
+
 export type StepKey = 'ler' | 'modelar' | 'provar' | 'revisar'
 
 export const STEP_LABELS: Record<StepKey, string> = {

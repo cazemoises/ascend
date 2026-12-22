@@ -179,13 +179,16 @@ async function requestJSON<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set('X-View-As', 'student')
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  })
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
+  } catch {
+    // The browser's own message ("Failed to fetch") says nothing to a student.
+    throw new ApiError(0, 'O servidor não respondeu. Confira sua internet e tente de novo em um minuto.')
+  }
 
   if (!response.ok) {
-    let message = `Request failed with status ${response.status}`
+    let message = `O servidor respondeu com erro (${response.status}). Tente de novo em um minuto.`
     const body = await response.text()
     try {
       const payload = JSON.parse(body) as { error?: string }
@@ -414,6 +417,8 @@ export interface UserSubmission {
   status: string
   is_test_run: boolean
   created_at: string
+  passed_count: number | null
+  total_test_cases: number | null
 }
 
 export interface SubmissionHistoryResponse {
@@ -470,6 +475,8 @@ export interface SubmissionAttempt {
   created_at: string
   language: string
   exec_time_ms: number | null
+  passed_count: number | null
+  total_test_cases: number | null
 }
 
 export interface StudentChallengeSummary {

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { BackLink } from '../components/BackLink'
+import { ErrorState } from '../components/ErrorState'
+import { usePageTitle } from '../lib/usePageTitle'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { getDesignCase, listDesignCases, type DesignCaseDetail, type DesignProgress } from '../api'
@@ -16,6 +19,7 @@ export function DesignCasePage() {
   const [params, setParams] = useSearchParams()
   const { isTeacher } = useAuth()
   const [designCase, setDesignCase] = useState<DesignCaseDetail | null>(null)
+  usePageTitle(designCase?.title)
   const [progress, setProgress] = useState<DesignProgress | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,15 +47,15 @@ export function DesignCasePage() {
   if (error) {
     return (
       <main className="page-shell design-page">
-        <Link className="design-back" to="/design">Casos</Link>
-        <p className="design-error">{error}</p>
+        <BackLink to="/design">Casos de design</BackLink>
+        <ErrorState title="Não consegui abrir o caso" message={error} />
       </main>
     )
   }
   if (!designCase) {
     return (
       <main className="page-shell design-page">
-        <p className="design-muted">Carregando caso…</p>
+        <p className="muted">Carregando caso…</p>
       </main>
     )
   }
@@ -60,10 +64,9 @@ export function DesignCasePage() {
 
   return (
     <main className="page-shell design-page">
-      <Link className="design-back" to="/design">Casos</Link>
-      <header className="design-header">
+      <BackLink to="/design">Casos de design</BackLink>
+      <header className="page-head">
         <h1>{designCase.title}</h1>
-        <p className="design-header__intro">{designCase.summary}</p>
       </header>
 
       <nav className="stepper" aria-label="Etapas do caso">
@@ -76,8 +79,8 @@ export function DesignCasePage() {
                 aria-current={step === key ? 'step' : undefined}
                 onClick={() => goTo(key)}
               >
-                <span className="stepper__num" aria-hidden="true">{done?.[key] ? '✓' : i + 1}</span>
-                <span className="stepper__label">{STEP_LABELS[key]}</span>
+                {i + 1}. {STEP_LABELS[key]}
+                {done?.[key] ? ', feito' : ''}
               </button>
             </li>
           ))}
@@ -92,6 +95,7 @@ export function DesignCasePage() {
               setDesignCase({ ...designCase, marks, feedback })
               refreshProgress()
             }}
+            onNext={() => goTo('modelar')}
           />
         ) : null}
         {step === 'modelar' ? <ModelStep designCase={designCase} onSubmitted={refreshProgress} /> : null}
@@ -118,7 +122,7 @@ function CodeStep({ challengeId, solved }: { challengeId: string | null; solved:
         <p className={solved ? 'code-step__status is-done' : 'code-step__status'}>
           {solved ? 'Você já passou em todos os testes deste caso.' : 'Ainda sem uma solução aceita.'}
         </p>
-        <Link className="design-btn design-btn--primary" to={`/challenges/${challengeId}`}>
+        <Link className="btn btn--primary" to={`/challenges/${challengeId}`}>
           {solved ? 'Abrir o desafio de novo' : 'Abrir o desafio'}
         </Link>
       </div>

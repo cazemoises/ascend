@@ -17,6 +17,10 @@ type SubmissionAttempt struct {
 	CreatedAt    time.Time `json:"created_at"`
 	Language     string    `json:"language"`
 	ExecTimeMs   *int      `json:"exec_time_ms"`
+	// The judge stops at the first failing case, so PassedCount+1 is the
+	// test that broke the attempt.
+	PassedCount    *int `json:"passed_count"`
+	TotalTestCases *int `json:"total_test_cases"`
 }
 
 // StudentChallengeSummary is every attempt a student made at one challenge,
@@ -92,7 +96,8 @@ func (s *Store) TeacherStudentsOverview(ctx context.Context) ([]StudentOverview,
 
 	attemptRows, err := s.db.QueryContext(ctx, `
 		SELECT sub.user_id, u.email, sub.challenge_id, ch.title AS challenge_title,
-		       sub.id, sub.status, sub.created_at, sub.language, sub.exec_time_ms
+		       sub.id, sub.status, sub.created_at, sub.language, sub.exec_time_ms,
+		       sub.passed_count, sub.total_test_cases
 		FROM submissions sub
 		JOIN challenges ch ON ch.id = sub.challenge_id
 		JOIN users u ON u.id = sub.user_id AND u.role = 'student'
@@ -106,7 +111,8 @@ func (s *Store) TeacherStudentsOverview(ctx context.Context) ([]StudentOverview,
 		var studentID, email, challengeID, challengeTitle string
 		var attempt SubmissionAttempt
 		if err := attemptRows.Scan(&studentID, &email, &challengeID, &challengeTitle,
-			&attempt.SubmissionID, &attempt.Verdict, &attempt.CreatedAt, &attempt.Language, &attempt.ExecTimeMs); err != nil {
+			&attempt.SubmissionID, &attempt.Verdict, &attempt.CreatedAt, &attempt.Language, &attempt.ExecTimeMs,
+			&attempt.PassedCount, &attempt.TotalTestCases); err != nil {
 			return nil, fmt.Errorf("scan student submission attempt: %w", err)
 		}
 
