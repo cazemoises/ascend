@@ -514,8 +514,9 @@ export function getStudentsOverview() {
   return requestJSON<StudentOverview[]>('/api/v1/teacher/students-overview')
 }
 
-// Aulas gravadas (Google Drive via API). Vídeo e ata são URLs carregadas
-// direto por <video>/<iframe>: a identidade vem do cookie do Pangolin.
+// Aulas gravadas (Google Drive via API). O vídeo toca no player do Google,
+// direto do Drive; a ata é uma URL carregada por <iframe>, com a identidade
+// vinda do cookie do Pangolin.
 export interface Lesson {
   id: string
   title: string
@@ -533,10 +534,21 @@ export interface Lesson {
   manual?: boolean
 }
 export function listLessons() { return requestJSON<Lesson[]>('/api/v1/lessons') }
-export function lessonVideoURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/video` }
+export interface LessonPlayback {
+  embed_url: string
+  drive_url: string
+  // false: o Ascend não conseguiu garantir que a pessoa pode abrir o vídeo.
+  shared: boolean
+  // Só para o professor: conta que precisa ser editora da pasta no Drive.
+  share_with?: string
+}
+// Libera a gravação no Drive para quem pediu e devolve o endereço do player.
+export function playLesson(videoID: string) {
+  return requestJSON<LessonPlayback>(`/api/v1/lessons/${encodeURIComponent(videoID)}/play`, { method: 'POST' })
+}
 // visible=null volta a aula pra regra automática de horário. Só professor.
 export function setLessonVisibility(lessonID: string, visible: boolean | null) {
-  return requestJSON<void>(`/api/v1/lessons/${encodeURIComponent(lessonID)}/visibility`, {
+  return requestJSON<{ warning?: string } | undefined>(`/api/v1/lessons/${encodeURIComponent(lessonID)}/visibility`, {
     method: 'PUT',
     body: JSON.stringify({ visible }),
   })

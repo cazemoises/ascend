@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,7 +24,7 @@ type driveFixture struct {
 	key        *rsa.PrivateKey
 	srv        *httptest.Server
 	tokenCalls atomic.Int32
-	lastRange  atomic.Value
+	lastShare  atomic.Value
 }
 
 func newDriveFixture(t *testing.T) (*driveFixture, *DriveClient) {
@@ -86,15 +87,20 @@ func (f *driveFixture) token(w http.ResponseWriter, r *http.Request) {
 	payload, _ := base64.RawURLEncoding.DecodeString(parts[1])
 	var claims map[string]any
 	_ = json.Unmarshal(payload, &claims)
-	if claims["scope"] != driveReadonlyScope || claims["iss"] != "ascend-drive@ascend-aulas.iam.gserviceaccount.com" {
+	scope, _ := claims["scope"].(string)
+	if (scope != driveReadonlyScope && scope != driveSharingScope) || claims["iss"] != "ascend-drive@ascend-aulas.iam.gserviceaccount.com" {
 		http.Error(w, "bad claims", 401)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600, "token_type": "Bearer"})
+	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok " + scope, "expires_in": 3600, "token_type": "Bearer"})
 }
 
 func (f *driveFixture) authorized(w http.ResponseWriter, r *http.Request) bool {
-	if r.Header.Get("Authorization") != "Bearer tok" {
+	want := driveReadonlyScope
+	if strings.Contains(r.URL.Path, "/permissions") {
+		want = driveSharingScope
+	}
+	if r.Header.Get("Authorization") != "Bearer tok "+want {
 		http.Error(w, "unauthorized", 401)
 		return false
 	}
@@ -121,13 +127,16 @@ func (f *driveFixture) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case r.URL.Path == "/drive/v3/files/v1" && r.URL.Query().Get("alt") == "media":
-		f.lastRange.Store(r.Header.Get("Range"))
-		w.Header().Set("Content-Type", "video/mp4")
-		w.Header().Set("Content-Range", "bytes 0-3/1234")
-		w.Header().Set("Content-Length", "4")
-		w.WriteHeader(http.StatusPartialContent)
-		_, _ = io.WriteString(w, "abcd")
+	case r.URL.Path == "/drive/v3/files/locked/permissions":
+		http.Error(w, `{"error":{"errors":[{"reason":"insufficientFilePermissions"}]}}`, http.StatusForbidden)
+	case r.URL.Path == "/drive/v3/files/v1/permissions" && r.Method == http.MethodGet:
+		_, _ = io.WriteString(w, `{"permissions":[{"id":"p0","type":"user","role":"owner","emailAddress":"dono@gmail.com"}]}`)
+	case r.URL.Path == "/drive/v3/files/v1/permissions" && r.Method == http.MethodPost:
+		body, _ := io.ReadAll(r.Body)
+		f.lastShare.Store(r.URL.Query().Get("sendNotificationEmail") + " " + string(body))
+		_, _ = io.WriteString(w, `{"id":"p1"}`)
+	case r.URL.Path == "/drive/v3/files/v1/permissions/p1" && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case r.URL.Path == "/drive/v3/files/n1/export" && r.URL.Query().Get("mimeType") == "text/html":
 		_, _ = io.WriteString(w, "<html><body>ata</body></html>")
 	default:
@@ -154,27 +163,6 @@ func TestDriveClient_ListFolderPaginatesAndReusesToken(t *testing.T) {
 	}
 }
 
-func TestDriveClient_OpenMediaForwardsRange(t *testing.T) {
-	f, c := newDriveFixture(t)
-
-	m, err := c.OpenMedia(context.Background(), "v1", "bytes=0-3")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer m.Body.Close()
-	body, _ := io.ReadAll(m.Body)
-
-	if got := f.lastRange.Load(); got != "bytes=0-3" {
-		t.Errorf("forwarded Range = %v", got)
-	}
-	if m.StatusCode != http.StatusPartialContent || string(body) != "abcd" {
-		t.Errorf("status=%d body=%q", m.StatusCode, body)
-	}
-	if m.Header.Get("Content-Range") != "bytes 0-3/1234" {
-		t.Errorf("Content-Range = %q", m.Header.Get("Content-Range"))
-	}
-}
-
 func TestDriveClient_ExportHTML(t *testing.T) {
 	_, c := newDriveFixture(t)
 	rc, err := c.ExportHTML(context.Background(), "n1")
@@ -190,8 +178,34 @@ func TestDriveClient_ExportHTML(t *testing.T) {
 
 func TestDriveClient_ErrorsOnMissingFile(t *testing.T) {
 	_, c := newDriveFixture(t)
-	if _, err := c.OpenMedia(context.Background(), "nope", ""); err == nil {
+	if _, err := c.ExportHTML(context.Background(), "nope"); err == nil {
 		t.Fatal("want error for 404")
+	}
+}
+
+func TestDriveClient_Sharing(t *testing.T) {
+	f, c := newDriveFixture(t)
+	ctx := context.Background()
+
+	perms, err := c.Permissions(ctx, "v1")
+	if err != nil || len(perms) != 1 || perms[0].Email != "dono@gmail.com" {
+		t.Fatalf("permissions = %+v, err %v", perms, err)
+	}
+	id, err := c.Share(ctx, "v1", "maria@gmail.com")
+	if err != nil || id != "p1" {
+		t.Fatalf("share = %q, %v", id, err)
+	}
+	if got, want := f.lastShare.Load(), `false {"emailAddress":"maria@gmail.com","role":"reader","type":"user"}`; got != want {
+		t.Errorf("share request = %v, want %v", got, want)
+	}
+	if err := c.Unshare(ctx, "v1", "p1"); err != nil {
+		t.Errorf("unshare: %v", err)
+	}
+	if err := c.Unshare(ctx, "v1", "gone"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unshare a gone permission: err = %v, want ErrNotFound", err)
+	}
+	if _, err := c.Permissions(ctx, "locked"); !errors.Is(err, ErrCannotShare) {
+		t.Errorf("reader-only file: err = %v, want ErrCannotShare", err)
 	}
 }
 

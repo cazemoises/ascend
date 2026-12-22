@@ -24,8 +24,10 @@ import (
 
 const (
 	driveReadonlyScope = "https://www.googleapis.com/auth/drive.readonly"
-	driveAPIBase       = "https://www.googleapis.com/drive/v3"
-	jwtBearerGrant     = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+	// Full scope, used only to manage who can open a recording.
+	driveSharingScope = "https://www.googleapis.com/auth/drive"
+	driveAPIBase      = "https://www.googleapis.com/drive/v3"
+	jwtBearerGrant    = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 )
 
 // ErrNotFound is returned when Drive answers 404 for a file.
@@ -38,10 +40,10 @@ type serviceAccount struct {
 	TokenURI    string `json:"token_uri"`
 }
 
-// DriveClient is a minimal, stdlib-only read-only Google Drive v3 client
-// authenticated as a service account (OAuth2 JWT bearer flow). It only does
-// what the lessons feature needs: list a folder, download media with Range,
-// and export a Google Doc as HTML.
+// DriveClient is a minimal, stdlib-only Google Drive v3 client authenticated
+// as a service account (OAuth2 JWT bearer flow). It only does what the
+// lessons feature needs: list a folder, export a Google Doc, and manage who
+// can open a recording. Reads use a read-only token.
 type DriveClient struct {
 	http    *http.Client
 	apiBase string
@@ -49,10 +51,14 @@ type DriveClient struct {
 	key     *rsa.PrivateKey
 	tokURI  string
 
-	mu       sync.Mutex
-	token    string
-	tokenExp time.Time
-	now      func() time.Time
+	mu     sync.Mutex
+	tokens map[string]cachedToken // by scope
+	now    func() time.Time
+}
+
+type cachedToken struct {
+	value   string
+	expires time.Time
 }
 
 // DecodeCredentials accepts the service-account key either as raw JSON or
@@ -96,6 +102,7 @@ func NewDriveClient(credentialsJSON []byte, httpClient *http.Client) (*DriveClie
 		email:   sa.ClientEmail,
 		key:     key,
 		tokURI:  sa.TokenURI,
+		tokens:  make(map[string]cachedToken),
 		now:     time.Now,
 	}, nil
 }
@@ -119,15 +126,15 @@ func parseRSAKey(pemKey string) (*rsa.PrivateKey, error) {
 	return rk, nil
 }
 
-func (c *DriveClient) accessToken(ctx context.Context) (string, error) {
+func (c *DriveClient) accessToken(ctx context.Context, scope string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
-	if c.token != "" && now.Before(c.tokenExp) {
-		return c.token, nil
+	if t, ok := c.tokens[scope]; ok && now.Before(t.expires) {
+		return t.value, nil
 	}
 
-	assertion, err := c.signJWT(now)
+	assertion, err := c.signJWT(now, scope)
 	if err != nil {
 		return "", err
 	}
@@ -156,19 +163,19 @@ func (c *DriveClient) accessToken(ctx context.Context) (string, error) {
 	if tok.AccessToken == "" {
 		return "", errors.New("token response without access_token")
 	}
-	c.token = tok.AccessToken
 	// Refresh a minute early so an in-flight request never carries an
 	// expired token.
-	c.tokenExp = now.Add(time.Duration(tok.ExpiresIn)*time.Second - time.Minute)
-	return c.token, nil
+	expires := now.Add(time.Duration(tok.ExpiresIn)*time.Second - time.Minute)
+	c.tokens[scope] = cachedToken{tok.AccessToken, expires}
+	return tok.AccessToken, nil
 }
 
-func (c *DriveClient) signJWT(now time.Time) (string, error) {
+func (c *DriveClient) signJWT(now time.Time, scope string) (string, error) {
 	enc := base64.RawURLEncoding
 	header := enc.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`))
 	claims, err := json.Marshal(map[string]any{
 		"iss":   c.email,
-		"scope": driveReadonlyScope,
+		"scope": scope,
 		"aud":   c.tokURI,
 		"iat":   now.Unix(),
 		"exp":   now.Add(time.Hour).Unix(),
@@ -185,8 +192,12 @@ func (c *DriveClient) signJWT(now time.Time) (string, error) {
 	return unsigned + "." + enc.EncodeToString(sig), nil
 }
 
-func (c *DriveClient) get(ctx context.Context, path string, q url.Values, header http.Header) (*http.Response, error) {
-	tok, err := c.accessToken(ctx)
+func (c *DriveClient) get(ctx context.Context, path string, q url.Values) (*http.Response, error) {
+	return c.do(ctx, http.MethodGet, path, q, nil, driveReadonlyScope)
+}
+
+func (c *DriveClient) do(ctx context.Context, method, path string, q url.Values, body []byte, scope string) (*http.Response, error) {
+	tok, err := c.accessToken(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -194,12 +205,12 @@ func (c *DriveClient) get(ctx context.Context, path string, q url.Values, header
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("build drive request: %w", err)
 	}
-	for k, v := range header {
-		req.Header[k] = v
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", "Bearer "+tok)
 	resp, err := c.http.Do(req)
@@ -210,11 +221,14 @@ func (c *DriveClient) get(ctx context.Context, path string, q url.Values, header
 		resp.Body.Close()
 		return nil, ErrNotFound
 	}
-	// 416 is a legitimate answer to a bad Range; let the caller relay it.
-	if resp.StatusCode >= 400 && resp.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+	if resp.StatusCode >= 400 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		resp.Body.Close()
-		return nil, fmt.Errorf("drive %s: status %d: %s", path, resp.StatusCode, bytes.TrimSpace(body))
+		err := fmt.Errorf("drive %s: status %d: %s", path, resp.StatusCode, bytes.TrimSpace(body))
+		if resp.StatusCode == http.StatusForbidden && scope == driveSharingScope {
+			err = fmt.Errorf("%w: %w", ErrCannotShare, err)
+		}
+		return nil, err
 	}
 	return resp, nil
 }
@@ -233,7 +247,7 @@ func (c *DriveClient) ListFolder(ctx context.Context, folderID string) ([]File, 
 	}
 	var out []File
 	for {
-		resp, err := c.get(ctx, "/files", q, nil)
+		resp, err := c.get(ctx, "/files", q)
 		if err != nil {
 			return nil, err
 		}
@@ -263,21 +277,6 @@ func (c *DriveClient) ListFolder(ctx context.Context, folderID string) ([]File, 
 	}
 }
 
-// OpenMedia downloads a file's bytes, forwarding rangeHeader (may be empty)
-// so the browser's video player can seek. The caller must close Body.
-func (c *DriveClient) OpenMedia(ctx context.Context, id string, rangeHeader string) (*Media, error) {
-	h := http.Header{}
-	if rangeHeader != "" {
-		h.Set("Range", rangeHeader)
-	}
-	q := url.Values{"alt": {"media"}, "supportsAllDrives": {"true"}}
-	resp, err := c.get(ctx, "/files/"+url.PathEscape(id), q, h)
-	if err != nil {
-		return nil, err
-	}
-	return &Media{StatusCode: resp.StatusCode, Header: resp.Header, Body: resp.Body}, nil
-}
-
 // ExportHTML exports a Google Doc (e.g. Gemini meeting notes) as HTML.
 func (c *DriveClient) ExportHTML(ctx context.Context, id string) (io.ReadCloser, error) {
 	return c.export(ctx, id, "text/html")
@@ -290,9 +289,77 @@ func (c *DriveClient) ExportText(ctx context.Context, id string) (io.ReadCloser,
 
 func (c *DriveClient) export(ctx context.Context, id, mime string) (io.ReadCloser, error) {
 	q := url.Values{"mimeType": {mime}}
-	resp, err := c.get(ctx, "/files/"+url.PathEscape(id)+"/export", q, nil)
+	resp, err := c.get(ctx, "/files/"+url.PathEscape(id)+"/export", q)
 	if err != nil {
 		return nil, err
 	}
 	return resp.Body, nil
+}
+
+// Account is the service account's address.
+func (c *DriveClient) Account() string { return c.email }
+
+// Permissions lists who can open a file. Drive only tells editors.
+func (c *DriveClient) Permissions(ctx context.Context, fileID string) ([]Permission, error) {
+	q := url.Values{
+		"fields":            {"nextPageToken,permissions(id,type,role,emailAddress)"},
+		"pageSize":          {"100"},
+		"supportsAllDrives": {"true"},
+	}
+	var out []Permission
+	for {
+		resp, err := c.do(ctx, http.MethodGet, permissionsPath(fileID), q, nil, driveSharingScope)
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			NextPageToken string       `json:"nextPageToken"`
+			Permissions   []Permission `json:"permissions"`
+		}
+		err = json.NewDecoder(resp.Body).Decode(&page)
+		resp.Body.Close()
+		if err != nil {
+			return nil, fmt.Errorf("decode permissions: %w", err)
+		}
+		out = append(out, page.Permissions...)
+		if page.NextPageToken == "" {
+			return out, nil
+		}
+		q.Set("pageToken", page.NextPageToken)
+	}
+}
+
+// Share makes email a reader of the file, without Google mailing them.
+func (c *DriveClient) Share(ctx context.Context, fileID, email string) (string, error) {
+	body, err := json.Marshal(map[string]string{"type": "user", "role": "reader", "emailAddress": email})
+	if err != nil {
+		return "", fmt.Errorf("marshal permission: %w", err)
+	}
+	q := url.Values{"fields": {"id"}, "sendNotificationEmail": {"false"}, "supportsAllDrives": {"true"}}
+	resp, err := c.do(ctx, http.MethodPost, permissionsPath(fileID), q, body, driveSharingScope)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&created); err != nil {
+		return "", fmt.Errorf("decode permission: %w", err)
+	}
+	return created.ID, nil
+}
+
+// Unshare removes one permission from the file.
+func (c *DriveClient) Unshare(ctx context.Context, fileID, permissionID string) error {
+	q := url.Values{"supportsAllDrives": {"true"}}
+	resp, err := c.do(ctx, http.MethodDelete, permissionsPath(fileID)+"/"+url.PathEscape(permissionID), q, nil, driveSharingScope)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+func permissionsPath(fileID string) string {
+	return "/files/" + url.PathEscape(fileID) + "/permissions"
 }

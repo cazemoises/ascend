@@ -1,20 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { lessonNotesURL, lessonVideoURL, listLessons, setLessonVisibility, type Lesson } from '../api'
+import { lessonNotesURL, listLessons, playLesson, setLessonVisibility, type Lesson, type LessonPlayback } from '../api'
 import { useAuth } from '../auth/useAuth'
 import { ErrorState } from '../components/ErrorState'
 import { IconPlay } from '../components/icons'
 import { shortDate } from '../lib/attempts'
-import {
-  formatClock,
-  formatSize,
-  matchesLessonSearch,
-  playbackLabel,
-  playbackState,
-  readPlayback,
-  savePlayback,
-  type Playback,
-} from '../lib/lessons'
+import { formatSize, matchesLessonSearch } from '../lib/lessons'
 import { usePageTitle } from '../lib/usePageTitle'
 import './LessonsPage.css'
 
@@ -40,17 +31,12 @@ export function LessonsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [playback, setPlayback] = useState<Record<string, Playback | null>>({})
   const featuredRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     let active = true
     listLessons()
-      .then((data) => {
-        if (!active) return
-        setLessons(data)
-        setPlayback(Object.fromEntries(data.map((l) => [l.id, readPlayback(l.id)])))
-      })
+      .then((data) => active && setLessons(data))
       .catch((err) => active && setError(err instanceof Error ? err.message : 'Falha ao carregar as aulas'))
       .finally(() => active && setLoading(false))
     return () => {
@@ -64,10 +50,12 @@ export function LessonsPage() {
       setLessons((current) => current.map((l) => (l.id === lesson.id ? { ...l, ...patch } : l)))
     setSaveError(null)
     update({ visible, manual: true })
-    setLessonVisibility(lesson.id, visible).catch((err) => {
-      update({ visible: lesson.visible, manual: lesson.manual })
-      setSaveError(err instanceof Error ? err.message : 'Falha ao salvar a visibilidade')
-    })
+    setLessonVisibility(lesson.id, visible)
+      .then((res) => setSaveError(res?.warning ?? null))
+      .catch((err) => {
+        update({ visible: lesson.visible, manual: lesson.manual })
+        setSaveError(err instanceof Error ? err.message : 'Falha ao salvar a visibilidade')
+      })
   }
 
   function select(lesson: Lesson) {
@@ -112,12 +100,7 @@ export function LessonsPage() {
           <Featured
             key={selected.id}
             lesson={selected}
-            playback={playback[selected.id] ?? null}
             canManage={isTeacher}
-            onProgress={(p) => {
-              savePlayback(selected.id, p)
-              setPlayback((current) => ({ ...current, [selected.id]: p }))
-            }}
             onVisibilityChange={handleVisibilityChange}
           />
           {saveError ? <p className="status-error">{saveError}</p> : null}
@@ -138,9 +121,7 @@ export function LessonsPage() {
                       {lesson.title}
                       {badge ? <span className="lesson-row__badge">{badge}</span> : null}
                     </span>
-                    <span className="lesson-row__state">
-                      {lesson.video_id ? playbackLabel(playback[lesson.id] ?? null) : 'Sem gravação'}
-                    </span>
+                    <span className="lesson-row__state">{lesson.video_id ? '' : 'Sem gravação'}</span>
                   </button>
                 </li>
               )
@@ -155,30 +136,33 @@ export function LessonsPage() {
 
 interface FeaturedProps {
   lesson: Lesson
-  playback: Playback | null
   canManage: boolean
-  onProgress: (playback: Playback) => void
   onVisibilityChange: (lesson: Lesson, visible: boolean) => void
 }
 
-function Featured({ lesson, playback, canManage, onProgress, onVisibilityChange }: FeaturedProps) {
-  // The video only mounts after a click, so the page never downloads a
-  // recording nobody asked to watch.
-  const [playing, setPlaying] = useState(false)
+function Featured({ lesson, canManage, onVisibilityChange }: FeaturedProps) {
+  // Nothing loads from Google before the click: that is also when Ascend
+  // opens the file to this student in Drive.
+  const [playback, setPlayback] = useState<LessonPlayback | null>(null)
+  const [opening, setOpening] = useState(false)
+  const [playError, setPlayError] = useState<string | null>(null)
   const [doc, setDoc] = useState<'notes' | 'transcript' | null>(null)
-  const lastSaved = useRef(0)
-  const state = playbackState(playback)
   const size = formatSize(lesson.size_bytes)
   // The title is usually the first topic already; list only the others.
   const topics = (lesson.topics ?? []).filter((topic) => topic !== lesson.title)
   const date = longDate.format(new Date(lesson.recorded_at))
   const badge = badgeOf(lesson)
-  const label = state === 'seen' ? 'Assistir de novo' : state === 'started' && playback ? `Continuar de ${formatClock(playback.at)}` : 'Assistir'
 
-  function save(video: HTMLVideoElement) {
-    if (!Number.isFinite(video.duration) || video.duration <= 0) return
-    lastSaved.current = video.currentTime
-    onProgress({ at: video.currentTime, duration: video.duration })
+  async function play(videoId: string) {
+    setOpening(true)
+    setPlayError(null)
+    try {
+      setPlayback(await playLesson(videoId))
+    } catch (err) {
+      setPlayError(err instanceof Error ? err.message : 'Não consegui abrir a gravação.')
+    } finally {
+      setOpening(false)
+    }
   }
 
   const docId = doc === 'notes' ? lesson.notes_id : doc === 'transcript' ? lesson.transcript_id : undefined
@@ -187,33 +171,43 @@ function Featured({ lesson, playback, canManage, onProgress, onVisibilityChange 
     <>
       <div className={lesson.video_id ? 'featured__grid' : 'featured__grid featured__grid--text'}>
         {lesson.video_id ? (
+          <div>
           <div className="featured__stage">
-            {playing ? (
-              <video
-                controls
-                autoPlay
-                preload="metadata"
-                src={lessonVideoURL(lesson.video_id)}
-                onLoadedMetadata={(event) => {
-                  if (state === 'started' && playback) event.currentTarget.currentTime = playback.at
-                }}
-                onTimeUpdate={(event) => {
-                  if (Math.abs(event.currentTarget.currentTime - lastSaved.current) >= 5) save(event.currentTarget)
-                }}
-                onPause={(event) => save(event.currentTarget)}
-              />
+            {playback ? (
+              <iframe title={`Gravação: ${lesson.title}`} src={playback.embed_url} allow="autoplay; fullscreen" allowFullScreen />
             ) : (
-              <button type="button" className="featured__play" aria-label={`${label}: ${lesson.title}`} onClick={() => setPlaying(true)}>
+              <button
+                type="button"
+                className="featured__play"
+                aria-label={`Assistir: ${lesson.title}`}
+                disabled={opening}
+                onClick={() => void play(lesson.video_id!)}
+              >
                 <span className="featured__icon">
                   <IconPlay />
                 </span>
-                <span className="featured__resume">{label}</span>
-                {size && state === 'new' ? <span className="featured__size">{size}</span> : null}
-                {playback && state !== 'new' ? (
-                  <span className="featured__progress" aria-hidden="true" style={{ width: `${Math.min(100, (playback.at / playback.duration) * 100)}%` }} />
-                ) : null}
+                <span className="featured__resume">{opening ? 'Abrindo…' : 'Assistir'}</span>
+                {size ? <span className="featured__size">{size}</span> : null}
               </button>
             )}
+          </div>
+            {playError ? <p className="featured__note status-error" role="alert">{playError}</p> : null}
+            {playback ? (
+              <p className="featured__note">
+                {playback.share_with ? (
+                  <>
+                    O Ascend ainda não consegue liberar este vídeo para os alunos. No Drive, torne{' '}
+                    <strong>{playback.share_with}</strong> editora da pasta das gravações.{' '}
+                  </>
+                ) : (
+                  'Não abriu? '
+                )}
+                <a href={playback.drive_url} target="_blank" rel="noreferrer">
+                  Assista no Drive
+                </a>
+                {playback.share_with ? '.' : ' com a mesma conta Google que você usa aqui.'}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

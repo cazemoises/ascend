@@ -92,7 +92,8 @@ func newLessonsService(db *sql.DB) (*lessons.Service, error) {
 	}
 	return lessons.NewService(client, folderID, ttl).
 		WithSchedule(schedule).
-		WithVisibility(lessons.NewPGVisibility(db)), nil
+		WithVisibility(lessons.NewPGVisibility(db)).
+		WithSharing(client, lessons.NewPGGrants(db)), nil
 }
 
 func lessonsSchedule() (*lessons.Schedule, error) {

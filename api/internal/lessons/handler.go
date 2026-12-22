@@ -1,20 +1,12 @@
 package lessons
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 )
-
-// relayedHeaders are the only upstream headers passed to the browser —
-// never Google's cookies or auth-related headers.
-var relayedHeaders = []string{
-	"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges",
-	"ETag", "Last-Modified",
-}
 
 // notesCSP locks the exported Google Doc down: no scripts, no network
 // except images, and its own sandbox even if opened outside the iframe.
@@ -30,6 +22,8 @@ type Handler struct {
 	// IsTeacher reports whether the caller sees off-schedule meetings too;
 	// defaults to false, the router wires the real role check.
 	IsTeacher func(r *http.Request) bool
+	// Email is the caller's address, the one recordings are opened to.
+	Email func(r *http.Request) string
 }
 
 func NewHandler(svc *Service) *Handler {
@@ -37,6 +31,7 @@ func NewHandler(svc *Service) *Handler {
 		svc:       svc,
 		ID:        func(r *http.Request) string { return r.PathValue("id") },
 		IsTeacher: func(*http.Request) bool { return false },
+		Email:     func(*http.Request) string { return "" },
 	}
 }
 
@@ -54,31 +49,24 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, lessons)
 }
 
-func (h *Handler) Video(w http.ResponseWriter, r *http.Request) {
+// Play handles POST /{id}/play: opens the recording to the caller in Drive
+// and answers where Google's player is.
+func (h *Handler) Play(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.allowed(w, r, KindVideo)
 	if !ok {
 		return
 	}
-	m, err := h.svc.OpenMedia(r.Context(), id, r.Header.Get("Range"))
+	p, err := h.svc.Play(r.Context(), id, h.Email(r))
 	if err != nil {
-		h.upstreamError(w, r, err)
-		return
+		// The player may still work (e.g. access given by hand), so the page
+		// gets it, along with the fact that sharing failed.
+		slog.WarnContext(r.Context(), "share lesson video", "file", id, "err", err)
 	}
-	defer m.Body.Close()
-	for _, k := range relayedHeaders {
-		if v := m.Header.Get(k); v != "" {
-			w.Header().Set(k, v)
-		}
+	if !h.IsTeacher(r) {
+		p.ShareWith = ""
 	}
-	w.Header().Set("Accept-Ranges", "bytes")
-	w.Header().Set("Cache-Control", "private, max-age=3600")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(m.StatusCode)
-	// A client seeking or closing the tab cancels the context and ends the
-	// copy; that's normal, not worth logging.
-	if _, err := io.Copy(w, m.Body); err != nil && !errors.Is(r.Context().Err(), context.Canceled) {
-		slog.WarnContext(r.Context(), "stream lesson video", "err", err)
-	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, p)
 }
 
 func (h *Handler) Notes(w http.ResponseWriter, r *http.Request) {
@@ -121,6 +109,11 @@ func (h *Handler) SetVisibility(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrUnknownLesson):
 		writeErr(w, http.StatusNotFound, "aula não encontrada")
+	case errors.Is(err, ErrStillShared):
+		slog.ErrorContext(r.Context(), "revoke lesson access", "err", err)
+		writeJSON(w, http.StatusOK, map[string]string{
+			"warning": "A aula saiu do Ascend, mas não consegui tirar o acesso no Google Drive. Quem já assistiu ainda abre pelo link.",
+		})
 	case err != nil:
 		slog.ErrorContext(r.Context(), "set lesson visibility", "err", err)
 		writeErr(w, http.StatusInternalServerError, "falha ao salvar")

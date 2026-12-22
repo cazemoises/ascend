@@ -1,14 +1,15 @@
 // Package lessons exposes the mentoring class recordings and Gemini meeting
 // notes that Google Meet drops into a Drive folder, so students reach them
 // through Ascend (behind Pangolin) instead of per-file Drive sharing. Drive
-// stays the storage; the API lists the folder and streams bytes through.
+// stays the storage and plays the video; the API lists the folder, relays
+// the notes and opens each recording to the student who asks for it.
 package lessons
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
-	"net/http"
 	"regexp"
 	"sort"
 	"strings"
@@ -30,17 +31,9 @@ type File struct {
 	CreatedTime time.Time
 }
 
-// Media is a (possibly partial) download relayed to the browser.
-type Media struct {
-	StatusCode int
-	Header     http.Header
-	Body       io.ReadCloser
-}
-
 // Source is the Drive port; DriveClient is the production adapter.
 type Source interface {
 	ListFolder(ctx context.Context, folderID string) ([]File, error)
-	OpenMedia(ctx context.Context, id string, rangeHeader string) (*Media, error)
 	ExportHTML(ctx context.Context, id string) (io.ReadCloser, error)
 	ExportText(ctx context.Context, id string) (io.ReadCloser, error)
 }
@@ -108,6 +101,8 @@ type Service struct {
 	ttl        time.Duration
 	schedule   *Schedule
 	visibility VisibilityStore
+	sharer     Sharer
+	grants     GrantStore
 	now        func() time.Time
 
 	mu        sync.Mutex
@@ -355,8 +350,12 @@ func (s *Service) KindOf(ctx context.Context, id string, includeAll bool) (FileK
 // not a lesson of the folder.
 var ErrUnknownLesson = errors.New("lessons: unknown lesson")
 
+// ErrStillShared means a lesson was hidden, but some students can still
+// open its recording directly in Drive.
+var ErrStillShared = errors.New("lessons: recording still shared")
+
 // SetVisibility records the teacher's choice for a lesson; nil goes back to
-// the schedule rule.
+// the schedule rule. Hiding also takes back the Drive access Ascend gave.
 func (s *Service) SetVisibility(ctx context.Context, lessonID string, visible *bool) error {
 	if s.visibility == nil {
 		return errors.New("lessons: visibility store not configured")
@@ -365,10 +364,10 @@ func (s *Service) SetVisibility(ctx context.Context, lessonID string, visible *b
 		return err
 	}
 	s.mu.Lock()
-	known := false
+	known, scheduled, videoID := false, false, ""
 	for _, l := range s.lessons {
 		if l.ID == lessonID {
-			known = true
+			known, scheduled, videoID = true, l.scheduled, l.VideoID
 			break
 		}
 	}
@@ -376,11 +375,16 @@ func (s *Service) SetVisibility(ctx context.Context, lessonID string, visible *b
 	if !known {
 		return ErrUnknownLesson
 	}
-	return s.visibility.Set(ctx, lessonID, visible)
-}
-
-func (s *Service) OpenMedia(ctx context.Context, id, rangeHeader string) (*Media, error) {
-	return s.src.OpenMedia(ctx, id, rangeHeader)
+	if err := s.visibility.Set(ctx, lessonID, visible); err != nil {
+		return err
+	}
+	if visible != nil && *visible || visible == nil && scheduled {
+		return nil
+	}
+	if err := s.revoke(ctx, videoID); err != nil {
+		return fmt.Errorf("%w: %w", ErrStillShared, err)
+	}
+	return nil
 }
 
 func (s *Service) ExportHTML(ctx context.Context, id string) (io.ReadCloser, error) {

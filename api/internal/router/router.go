@@ -111,10 +111,14 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 			claims, ok := auth.FromContext(r.Context())
 			return ok && claims.Role == "teacher"
 		}
+		lsh.Email = func(r *http.Request) string {
+			claims, _ := auth.FromContext(r.Context())
+			return claims.Email
+		}
 		r.Route("/lessons", func(r chi.Router) {
 			r.Use(auth.RequireAuthenticated)
 			r.Get("/", lsh.List)
-			r.Get("/{id}/video", lsh.Video)
+			r.Post("/{id}/play", lsh.Play)
 			r.Get("/{id}/notes", lsh.Notes)
 			r.With(teacherOnly).Put("/{id}/visibility", lsh.SetVisibility)
 		})

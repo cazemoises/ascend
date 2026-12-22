@@ -30,10 +30,6 @@ func (f *fakeSource) ListFolder(_ context.Context, id string) ([]File, error) {
 	return f.files, f.err
 }
 
-func (f *fakeSource) OpenMedia(_ context.Context, _ string, _ string) (*Media, error) {
-	return nil, errors.New("not used")
-}
-
 func (f *fakeSource) ExportHTML(_ context.Context, _ string) (io.ReadCloser, error) {
 	return nil, errors.New("not used")
 }
