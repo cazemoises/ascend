@@ -94,7 +94,7 @@ func NewDriveClient(credentialsJSON []byte, httpClient *http.Client) (*DriveClie
 		return nil, err
 	}
 	if httpClient == nil {
-		httpClient = &http.Client{}
+		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
 	return &DriveClient{
 		http:    httpClient,

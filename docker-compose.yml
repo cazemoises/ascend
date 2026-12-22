@@ -51,9 +51,11 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
-      interval: 15s
+      # A deploy swaps the api and only then the web container: a short
+      # interval keeps that window (502s) to a few seconds.
+      interval: 3s
       timeout: 3s
-      retries: 5
+      retries: 20
       start_period: 5s
     restart: unless-stopped
     networks:
@@ -99,6 +101,8 @@ services:
     environment:
       REDIS_ADDR: redis:6379
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+      # Submissions judged at the same time; each sandbox uses up to half a CPU.
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:

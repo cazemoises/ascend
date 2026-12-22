@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -108,7 +109,21 @@ func New(client *redis.Client, db *sql.DB, executor DockerExecutor, logger *slog
 	}
 }
 
-func (w *Worker) Run(ctx context.Context) {
+// Run judges up to concurrency submissions at a time until ctx ends. A class
+// submitting together would otherwise wait in a single line.
+func (w *Worker) Run(ctx context.Context, concurrency int) {
+	var wg sync.WaitGroup
+	for range max(concurrency, 1) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			w.loop(ctx)
+		}()
+	}
+	wg.Wait()
+}
+
+func (w *Worker) loop(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():

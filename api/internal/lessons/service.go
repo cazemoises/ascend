@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"regexp"
 	"sort"
 	"strings"
@@ -109,6 +110,7 @@ type Service struct {
 	fetchedAt time.Time
 	lessons   []Lesson
 	files     map[string]fileInfo
+	loading   *loadRun
 	notes     notesCache
 }
 
@@ -128,19 +130,71 @@ func (s *Service) WithVisibility(v VisibilityStore) *Service {
 	return s
 }
 
+// loadTimeout bounds one full read of the folder; staleWait is how long a
+// page load waits for a newer listing when there is an older one to show.
+const (
+	loadTimeout = time.Minute
+	staleWait   = 1500 * time.Millisecond
+)
+
+// refresh makes sure there is a listing to serve, reloading an expired one.
+//
+// Reading Drive can take over ten seconds, so the load belongs to the
+// service, not to the request that triggered it: everyone shares a single
+// one, and a student who leaves the page doesn't cancel it for the others.
 func (s *Service) refresh(ctx context.Context) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.files != nil && s.now().Sub(s.fetchedAt) < s.ttl {
+		s.mu.Unlock()
 		return nil
 	}
-	lessons, err := s.load(ctx)
-	if err != nil {
-		if s.files != nil {
-			// Drive hiccup: keep serving the last good listing.
-			return nil
+	hasOld := s.files != nil
+	run := s.loading
+	if run == nil {
+		run = &loadRun{done: make(chan struct{})}
+		s.loading = run
+		go s.reload(run)
+	}
+	s.mu.Unlock()
+
+	var giveUp <-chan time.Time
+	if hasOld {
+		timer := time.NewTimer(staleWait)
+		defer timer.Stop()
+		giveUp = timer.C
+	}
+	select {
+	case <-run.done:
+		if run.err != nil && !hasOld {
+			return run.err
 		}
-		return err
+		// With an old listing, a Drive hiccup just keeps serving it.
+		return nil
+	case <-giveUp:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// loadRun is one load in progress; err is readable once done is closed.
+type loadRun struct {
+	done chan struct{}
+	err  error
+}
+
+func (s *Service) reload(run *loadRun) {
+	ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
+	defer cancel()
+	lessons, err := s.load(ctx)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	defer close(run.done)
+	s.loading = nil
+	if err != nil {
+		run.err = err
+		return
 	}
 	files := make(map[string]fileInfo)
 	for i := range lessons {
@@ -155,10 +209,24 @@ func (s *Service) refresh(ctx context.Context) error {
 			}
 		}
 	}
-	s.lessons = lessons
-	s.files = files
-	s.fetchedAt = s.now()
-	return nil
+	s.lessons, s.files, s.fetchedAt = lessons, files, s.now()
+}
+
+// KeepWarm loads the listing at startup and again every ttl until ctx ends,
+// so no student waits for Drive and a new recording shows up by itself.
+func (s *Service) KeepWarm(ctx context.Context) {
+	ticker := time.NewTicker(max(s.ttl, time.Second))
+	defer ticker.Stop()
+	for {
+		if err := s.refresh(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("lessons: listing not refreshed", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 // load reads the root folder and one level of subfolders. A subfolder named

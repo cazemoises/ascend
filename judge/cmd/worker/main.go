@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 
 	_ "github.com/lib/pq"
@@ -53,6 +54,11 @@ func main() {
 	defer stop()
 
 	w := worker.New(client, db, dockerExecutor, slog.Default())
-	w.Run(ctx)
+	concurrency, err := strconv.Atoi(os.Getenv("JUDGE_CONCURRENCY"))
+	if err != nil || concurrency < 1 {
+		concurrency = 1
+	}
+	slog.Info("judging", "concurrency", concurrency)
+	w.Run(ctx, concurrency)
 	slog.Info("worker stopped")
 }

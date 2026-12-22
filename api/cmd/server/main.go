@@ -199,6 +199,7 @@ func main() {
 		slog.Error("lessons disabled: invalid Drive configuration", "err", err)
 	} else if svc != nil {
 		routerOpts = append(routerOpts, router.WithLessons(svc))
+		go svc.KeepWarm(context.Background())
 		slog.Info("lessons enabled")
 	} else {
 		slog.Info("lessons disabled: GDRIVE_SA_JSON / GDRIVE_FOLDER_ID not set")

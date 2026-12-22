@@ -42,6 +42,9 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 	r.Use(cors)
 	r.Use(middleware.RequestID)
 	r.Use(requestLogger)
+	// The proxy in front talks straight to the api, so nginx's gzip doesn't
+	// cover it; the challenge list alone is ~140KB of JSON.
+	r.Use(middleware.Compress(5, "application/json"))
 	r.Get("/healthz", handler.Health)
 	r.Route("/api/v1", func(r chi.Router) {
 		// Resolves identity from Remote-Email for every route below; never
