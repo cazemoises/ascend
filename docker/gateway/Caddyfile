@@ -1,0 +1,53 @@
+# The one container that is never replaced in a deploy. The portal's Caddy
+# talks to it under the names ascend-web-1 and ascend-api-1, and it passes
+# traffic on to whichever color (blue or green) is healthy.
+#
+# Change it with `caddy reload` (scripts/deploy/deploy.sh does), never by
+# recreating the container.
+{
+	auto_https off
+	# The idle color fails its check every second; that's expected.
+	log default {
+		level WARN
+		exclude http.handlers.reverse_proxy.health_checker.active
+	}
+}
+
+# (pool) name port path-of-the-health-check
+(pool) {
+	reverse_proxy ascend-{args.0}-blue-1:{args.1} ascend-{args.0}-green-1:{args.1} {
+		# Always the same color while both are up, so a page and its assets
+		# come from the same version.
+		lb_policy first
+		# A connection refused moves on to the other color instead of
+		# becoming a 502.
+		lb_try_duration 8s
+		lb_try_interval 100ms
+		# An address that just went away doesn't answer at all; don't let a
+		# student wait for it.
+		transport http {
+			dial_timeout 1s
+			# Nothing here takes this long; without a limit, a request to a
+			# container that vanished would wait forever.
+			response_header_timeout 30s
+		}
+		health_uri {args.2}
+		health_interval 1s
+		health_timeout 2s
+	}
+}
+
+:80 {
+	@api path /ascend/api/* /api/* /readyz /healthz
+	handle @api {
+		uri strip_prefix /ascend
+		import pool api 8080 /readyz
+	}
+	handle {
+		import pool web 80 /livez
+	}
+}
+
+:8080 {
+	import pool api 8080 /readyz
+}

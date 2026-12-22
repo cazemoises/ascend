@@ -18,7 +18,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-A API é exposta em `http://localhost:9001`. O [Makefile](Makefile) documenta os alvos para migrações e testes.
+`make dev` sobe tudo em `http://localhost:8088/ascend/`. Produção e deploy: [docs/deploy.md](docs/deploy.md). O [Makefile](Makefile) documenta os alvos para migrações e testes.
 
 ## Para explorar
 

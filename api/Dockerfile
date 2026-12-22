@@ -18,6 +18,6 @@ COPY --from=builder /build/migrations /migrations
 ENV MIGRATIONS_PATH=/migrations
 USER ascend
 EXPOSE 8080
-HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+HEALTHCHECK --interval=2s --timeout=2s --start-period=60s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:8080/readyz || exit 1
 ENTRYPOINT ["/bin/api"]

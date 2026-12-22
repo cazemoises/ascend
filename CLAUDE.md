@@ -60,11 +60,16 @@ them in a Docker sandbox, runs test cases, and returns a verdict.
 
 ### Production deploy (working)
 - api/Dockerfile: multi-stage, static stripped binary, non-root user, healthcheck
-- web/Dockerfile: npm ci build → nginx:alpine; VITE_API_URL="" build arg = same-origin
-- docker/nginx.conf: SPA fallback, gzip, immutable /assets/ caching, /api + /healthz proxied to api:8080
-- docker-compose: healthchecks + service_healthy ordering for api and web
+- web/Dockerfile: npm ci build → nginx:alpine; docker/web/nginx.conf serves only the SPA
+- docker/gateway/Caddyfile: the only entry point; routes /ascend/api to the api and the rest to web, to whichever color is healthy
+- scripts/deploy/deploy.sh: zero-downtime blue/green deploy and rollback, run by .github/workflows/deploy.yml
+- Read docs/deploy.md before touching docker-compose.yml, the gateway, a migration or the workflows
 
 ### Database migrations
+The previous version keeps running on the migrated database during a deploy and after a
+rollback: only add. To rename or remove, see "Migrations" in docs/deploy.md; CI checks it.
+Published migrations never change.
+
 - 000001: users, challenges, submissions, test_cases (with is_sample boolean)
 - 000002: ADD time_limit_ms, memory_limit_mb to challenges
 - 000003: submissions table (TEXT status, no user_id yet)

@@ -1,10 +1,13 @@
 -include .env
 export
 
-.PHONY: dev down build test migrate
+.PHONY: dev sandboxes down build test migrate
 
 dev:
-	docker compose up -d
+	docker compose up -d --build
+
+sandboxes:
+	docker compose build sqlite cpp csharp
 
 down:
 	docker compose down

@@ -1,3 +1,57 @@
+# Production layout, on a single VM. See docs/deploy.md.
+#
+# api and web exist in two colors. Only one runs; a deploy brings up the other
+# with the new version and retires the first (scripts/deploy/deploy.sh). The
+# gateway in front is never replaced.
+#
+# Locally, `make dev` builds and runs the blue one.
+name: ascend
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-api: &api
+  image: ${ASCEND_REGISTRY:-ghcr.io/cazemoises}/ascend-api:${ASCEND_VERSION:-dev}
+  build:
+    context: .
+    dockerfile: api/Dockerfile
+  environment:
+    DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+    REDIS_URL: redis://redis:6379
+    API_ADDR: 0.0.0.0:8080
+    ASCEND_VERSION: ${ASCEND_VERSION:-dev}
+    DEV_FAKE_EMAIL: ${DEV_FAKE_EMAIL:-}
+    SUBMIT_RATE_LIMIT: ${SUBMIT_RATE_LIMIT:-10}
+    SUBMIT_RATE_WINDOW_S: ${SUBMIT_RATE_WINDOW_S:-60}
+    # Aulas (gravações + atas do Gemini) lidas do Google Drive por uma
+    # service account; sem estes dois, /api/v1/lessons responde 503.
+    GDRIVE_SA_JSON: ${GDRIVE_SA_JSON:-}
+    GDRIVE_FOLDER_ID: ${GDRIVE_FOLDER_ID:-}
+    # Alunos veem só encontros nesse horário (padrão: sexta a partir das
+    # 18h, horário de Brasília); o professor vê todos.
+    LESSONS_WEEKDAY: ${LESSONS_WEEKDAY:-5}
+    LESSONS_FROM_HOUR: ${LESSONS_FROM_HOUR:-18}
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+  # Drain (5s) plus requests in progress (20s).
+  stop_grace_period: 30s
+  logging: *logging
+
+x-web: &web
+  image: ${ASCEND_REGISTRY:-ghcr.io/cazemoises}/ascend-web:${ASCEND_VERSION:-dev}
+  build:
+    context: .
+    dockerfile: web/Dockerfile
+  restart: unless-stopped
+  logging: *logging
+  volumes:
+    - web_assets:/srv/assets
+    # Built by the yamabiko project, served from here.
+    - yamabiko_web_dist:/usr/share/nginx/html/yamabiko:ro
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -23,78 +77,41 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
-    build:
-      context: .
-      dockerfile: api/Dockerfile
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
-      REDIS_URL: redis://redis:6379
-      API_ADDR: 0.0.0.0:8080
-      DEV_FAKE_EMAIL: ${DEV_FAKE_EMAIL:-}
-      SUBMIT_RATE_LIMIT: ${SUBMIT_RATE_LIMIT:-10}
-      SUBMIT_RATE_WINDOW_S: ${SUBMIT_RATE_WINDOW_S:-60}
-      # Aulas (gravações + atas do Gemini) lidas do Google Drive por uma
-      # service account; sem estes dois, /api/v1/lessons responde 503.
-      GDRIVE_SA_JSON: ${GDRIVE_SA_JSON:-}
-      GDRIVE_FOLDER_ID: ${GDRIVE_FOLDER_ID:-}
-      # Alunos veem só encontros nesse horário (padrão: sexta a partir das
-      # 18h, horário de Brasília); o professor vê todos.
-      LESSONS_WEEKDAY: ${LESSONS_WEEKDAY:-5}
-      LESSONS_FROM_HOUR: ${LESSONS_FROM_HOUR:-18}
-    ports:
-      - "9001:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
-      # A deploy swaps the api and only then the web container: a short
-      # interval keeps that window (502s) to a few seconds.
-      interval: 3s
-      timeout: 3s
-      retries: 20
-      start_period: 5s
+  gateway:
+    image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
+    # The directory, not the file: a checkout replaces the file, and a mount
+    # of the file itself would keep showing the old one.
+    volumes:
+      - ./docker/gateway:/etc/caddy:ro,z
+    # Only this machine: the portal's Caddy arrives through shared-services,
+    # after Pangolin has identified the user. Published to the internet, the
+    # api would believe any Remote-Email header.
+    ports:
+      - "127.0.0.1:${ASCEND_PORT:-8088}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
     networks:
-      - default
-      - shared-services
+      default:
+      shared-services:
+        # What the portal's Caddyfile calls.
+        aliases: [ascend-web-1, ascend-api-1]
 
-  # Sandbox image for SQL challenges: not a long-running service, just a
-  # build target so `docker compose build sqlite` tags ascend-sqlite:latest
-  # for the judge to launch as a sibling container (see executor.go). The
-  # build-only profile keeps `docker compose up` from starting it.
-  sqlite:
-    build:
-      context: .
-      dockerfile: docker/sqlite.Dockerfile
-    image: ascend-sqlite:latest
-    profiles: ["build-only"]
-    command: ["true"]
-
-  # Sandbox image for C++ challenges — same build-only shape as sqlite
-  # above, tags ascend-cpp:latest for the judge to launch as a sibling
-  # container (see executor.go).
-  cpp:
-    build:
-      context: .
-      dockerfile: docker/cpp.Dockerfile
-    image: ascend-cpp:latest
-    profiles: ["build-only"]
-    command: ["true"]
-
-  # Sandbox image for C# challenges, same build-only shape as the two above.
-  csharp:
-    build:
-      context: .
-      dockerfile: docker/csharp/Dockerfile
-    image: ascend-csharp:latest
-    profiles: ["build-only"]
-    command: ["true"]
+  api-blue: *api
+  api-green:
+    <<: *api
+    profiles: [green]
+  web-blue: *web
+  web-green:
+    <<: *web
+    profiles: [green]
 
   judge:
+    image: ${ASCEND_REGISTRY:-ghcr.io/cazemoises}/ascend-judge:${ASCEND_VERSION:-dev}
     build:
       context: .
       dockerfile: judge/Dockerfile
@@ -106,69 +123,41 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
     restart: unless-stopped
+    # Finishes the submissions it has already taken before leaving.
+    stop_grace_period: 3m
+    logging: *logging
 
-  web:
-    build:
-      context: .
-      dockerfile: web/Dockerfile
-      args:
-        # Same-origin: browser calls /api/... and nginx proxies to the api
-        # service, so production needs no CORS.
-        VITE_API_URL: "/ascend"
-    ports:
-      - "8000:80"
-    depends_on:
-      api:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
-      start_period: 5s
-    restart: unless-stopped
-    # Listing `networks:` here means this service no longer joins the
-    # compose-generated default network implicitly — `default` is named
-    # explicitly below so it still reaches `api` exactly as before.
-    # `shared-services` (external, see bottom of file) is the only new
-    # thing: it's how this container's nginx reaches the yamabiko-platform
-    # core-api (yamabiko/docker-compose.prod.yml joins the same external
-    # network), without publishing any yamabiko port on the host and
-    # without asking Pangolin to route anything new — same publicly-exposed
-    # 8000:80 as before, nginx just gained two new location blocks (see
-    # docker/nginx.conf).
-    networks:
-      default:
-      shared-services:
-    # Static build output of the yamabiko frontend, published by the
-    # yamabiko-platform `web-static` one-shot service into this same
-    # external volume — read-only here since this container only serves it,
-    # never writes it. Re-running that publisher on the yamabiko side is
-    # enough to update /yamabiko/ content; this container never needs a
-    # rebuild for a yamabiko-only frontend change, only for a nginx.conf
-    # change (which IS baked into the image at build time).
-    volumes:
-      - yamabiko_web_dist:/usr/share/nginx/html/yamabiko:ro
+  # Sandbox images the judge launches by name (see executor.go). Not services:
+  # `make sandboxes` builds them locally, and a deploy pulls them.
+  sqlite:
+    build: { context: ., dockerfile: docker/sqlite.Dockerfile }
+    image: ascend-sqlite:latest
+    profiles: ["build-only"]
+    command: ["true"]
+  cpp:
+    build: { context: ., dockerfile: docker/cpp.Dockerfile }
+    image: ascend-cpp:latest
+    profiles: ["build-only"]
+    command: ["true"]
+  csharp:
+    build: { context: ., dockerfile: docker/csharp/Dockerfile }
+    image: ascend-csharp:latest
+    profiles: ["build-only"]
+    command: ["true"]
 
 volumes:
   postgres_data:
-  # External: created once (`docker volume create yamabiko_web_dist`) and
-  # shared across the ascend and yamabiko-platform compose projects — see
-  # yamabiko/docker-compose.prod.yml and BUILD_STATE.md in both repos.
+  web_assets:
+  # Created once (`docker volume create yamabiko_web_dist`) and shared with
+  # the yamabiko-platform project.
   yamabiko_web_dist:
     external: true
 
 networks:
-  # External: pre-existing network on this VM (see `docker network ls`) so
-  # ascend's `web` (nginx) container and yamabiko-platform's `core-api`
-  # container can reach each other by service name, without either compose
-  # project's internal services (postgres, redis, judge, yamabiko's own
-  # postgres, etc.) being exposed to one another or to the host. See
-  # BUILD_STATE.md for the full same-origin architecture decision.
+  # The VM's network for the portal's Caddy to reach each project. Only the
+  # gateway is on it.
   shared-services:
     external: true
