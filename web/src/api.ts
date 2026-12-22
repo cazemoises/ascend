@@ -556,7 +556,7 @@ export function setLessonVisibility(lessonID: string, visible: boolean | null) {
 export function lessonNotesURL(fileID: string): string { return `${API_BASE_URL}/api/v1/lessons/${encodeURIComponent(fileID)}/notes` }
 
 // Design de domínio (DDD/POO): casos abertos em quatro etapas.
-export interface DesignProgress { marked: boolean; model_status: 'none' | 'draft' | 'submitted'; solved: boolean; reviews_given: number }
+export interface DesignProgress { marked: boolean; built: boolean; guarded: boolean; solved: boolean }
 export interface DesignCaseSummary { slug: string; title: string; summary: string; challenge_id: string | null; progress: DesignProgress }
 export interface MarkFeedback { key: string; chosen: string; accept: string[]; correct: boolean; why: string }
 export interface MarkResult { correct: number; total: number; items: MarkFeedback[] }
@@ -571,11 +571,27 @@ export interface DesignCaseDetail {
   challenge_id: string | null
   marks: Record<string, string>
   feedback: MarkResult | null
+  exercise: DesignExercise
+  progress: DesignProgress
+  reference_code: string
 }
-export interface DesignReview { id: string; reviewer_email: string; body: string; created_at: string }
-export interface StoredDesignModel { id: string; author_email: string; model: unknown; submitted_at: string | null; updated_at: string; reviews: DesignReview[] }
-export interface CheckItem { key: string; title: string; ok: boolean; detail: string }
-export interface DesignModelResponse { model: StoredDesignModel | null; checklist: CheckItem[] }
+// class, why and answer are only there once the student got the item right.
+export interface DesignPiece { key: string; label: string; part: 'dado' | 'acao'; class?: string; why?: string; misses: number }
+export interface DesignDecision {
+  rule: string
+  question: string
+  options: { key: string; text: string; code?: string }[]
+  answer?: string
+  why?: string
+  misses: number
+}
+export interface DesignExercise {
+  classes: { key: string; name: string; kind: string; about: string }[]
+  pieces: DesignPiece[]
+  decisions: DesignDecision[]
+  code_note: string
+}
+export interface DesignVerdict { correct: boolean; text: string }
 
 const designPath = (slug: string) => `/api/v1/design/cases/${encodeURIComponent(slug)}`
 export function listDesignCases() { return requestJSON<DesignCaseSummary[]>('/api/v1/design/cases') }
@@ -583,11 +599,10 @@ export function getDesignCase(slug: string) { return requestJSON<DesignCaseDetai
 export function saveDesignMarks(slug: string, marks: Record<string, string>) {
   return requestJSON<MarkResult>(`${designPath(slug)}/marks`, { method: 'PUT', body: JSON.stringify({ marks }) })
 }
-export function getDesignModel(slug: string) { return requestJSON<DesignModelResponse>(`${designPath(slug)}/model`) }
-export function saveDesignModel(slug: string, model: unknown, submit: boolean) {
-  return requestJSON<DesignModelResponse>(`${designPath(slug)}/model`, { method: 'PUT', body: JSON.stringify({ model, submit }) })
+const designAnswers = (slug: string, step: 'montar' | 'proteger') => `${designPath(slug)}/steps/${step}/answers`
+export function answerDesign(slug: string, step: 'montar' | 'proteger', item: string, choice: string) {
+  return requestJSON<DesignVerdict>(designAnswers(slug, step), { method: 'POST', body: JSON.stringify({ item, choice }) })
 }
-export function listDesignPeers(slug: string) { return requestJSON<StoredDesignModel[]>(`${designPath(slug)}/peers`) }
-export function reviewDesignModel(modelID: string, body: string) {
-  return requestJSON<DesignReview>(`/api/v1/design/models/${encodeURIComponent(modelID)}/reviews`, { method: 'POST', body: JSON.stringify({ body }) })
+export function resetDesignStep(slug: string, step: 'montar' | 'proteger') {
+  return requestJSON<void>(designAnswers(slug, step), { method: 'DELETE' })
 }

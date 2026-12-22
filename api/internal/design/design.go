@@ -1,15 +1,13 @@
 // Package design holds the pure rules of the design journey (DDD/POO): checking
-// how a student classified the concepts of a case and the advisory checklist
-// for the class model they built. No database or HTTP here.
+// how a student classified the concepts of a case, where they put each piece
+// and how they keep each rule, always against the case's answer key. No
+// database or HTTP here.
 package design
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
-	"strings"
 )
 
 // Concept kinds a student can give a [[key|texto]] span of the case story.
@@ -22,7 +20,7 @@ type Concept struct {
 	Why    string   `json:"why"`
 }
 
-// Rule is a business rule every model must place in some class.
+// Rule is a business rule the model must keep.
 type Rule struct {
 	Key  string `json:"key"`
 	Text string `json:"text"`
@@ -82,252 +80,178 @@ func CheckMarks(concepts []Concept, marks map[string]string) MarkResult {
 	return res
 }
 
-// Class kinds in a model.
+// Steps that are answered one question at a time.
 const (
-	KindEntity      = "entidade"
-	KindValueObject = "objeto_de_valor"
-	KindService     = "servico"
+	StepBuild = "montar"   // put each piece in its class
+	StepGuard = "proteger" // pick the code that keeps each rule
 )
 
-var classKinds = []string{KindEntity, KindValueObject, KindService}
-var relationKinds = []string{"composicao", "associacao"}
+// OutOfModel is the "class" of pieces that belong nowhere in the model.
+const OutOfModel = "fora"
 
-type Attribute struct {
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Private  bool   `json:"private"`
-	Identity bool   `json:"identity"`
+// ClassBox is one class of the case's answer key.
+type ClassBox struct {
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	About string `json:"about"`
 }
 
-type Method struct {
-	Name string `json:"name"`
+// Piece is a datum or an action that belongs to exactly one class.
+type Piece struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Part  string `json:"part"` // dado | acao
+	Class string `json:"class"`
+	Why   string `json:"why"`
+	Hint  string `json:"hint"`
 }
 
-type Relation struct {
-	To   string `json:"to"`
-	Kind string `json:"kind"`
+// Option is one way to keep a rule, with why it works or fails.
+type Option struct {
+	Key  string `json:"key"`
+	Text string `json:"text"`
+	Code string `json:"code"`
+	Why  string `json:"why"`
 }
 
-type Class struct {
-	ID         string      `json:"id"`
-	Name       string      `json:"name"`
-	Kind       string      `json:"kind"`
-	Immutable  bool        `json:"immutable"`
-	Attributes []Attribute `json:"attributes"`
-	Methods    []Method    `json:"methods"`
-	Invariants []string    `json:"invariants"`
-	Relations  []Relation  `json:"relations"`
+// Decision asks how to keep one business rule.
+type Decision struct {
+	Rule     string   `json:"rule"`
+	Question string   `json:"question"`
+	Answer   string   `json:"answer"`
+	Options  []Option `json:"options"`
 }
 
-// RuleLink places a case rule in a class member: one of its methods or
-// one of its invariants (by text).
-type RuleLink struct {
-	Class  string `json:"class"`
-	Member string `json:"member"`
+// Exercise is the answer key of the build and guard steps.
+type Exercise struct {
+	Classes   []ClassBox `json:"classes"`
+	Pieces    []Piece    `json:"pieces"`
+	Decisions []Decision `json:"decisions"`
+	CodeNote  string     `json:"code_note"`
 }
 
-// Model is what a student builds in step 2.
-type Model struct {
-	Classes   []Class             `json:"classes"`
-	RuleLinks map[string]RuleLink `json:"rule_links"`
+// Verdict is the answer to one try: the why when right, a hint when wrong.
+type Verdict struct {
+	Correct bool   `json:"correct"`
+	Text    string `json:"text"`
 }
 
-const (
-	maxModelBytes = 64 * 1024
-	maxClasses    = 20
-	maxMembers    = 30
-	maxNameLen    = 80
-	maxTextLen    = 240
-)
+// ErrUnknownAnswer means the step, item or choice isn't part of the case.
+var ErrUnknownAnswer = errors.New("resposta desconhecida para este caso")
 
-var ErrInvalidModel = errors.New("modelo inválido")
-
-func invalid(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", ErrInvalidModel, fmt.Sprintf(format, args...))
-}
-
-// DecodeModel parses and bounds a model sent by the client. It checks shape
-// and size only; whether the design is good is the checklist's job.
-func DecodeModel(raw []byte) (Model, error) {
-	if len(raw) > maxModelBytes {
-		return Model{}, invalid("modelo grande demais")
+// Check compares one choice with the answer key.
+func (e Exercise) Check(step, item, choice string) (Verdict, error) {
+	switch step {
+	case StepBuild:
+		return e.checkPiece(item, choice)
+	case StepGuard:
+		return e.checkDecision(item, choice)
 	}
-	var m Model
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return Model{}, invalid("JSON inválido")
+	return Verdict{}, ErrUnknownAnswer
+}
+
+func (e Exercise) checkPiece(item, choice string) (Verdict, error) {
+	known := choice == OutOfModel || slices.ContainsFunc(e.Classes, func(c ClassBox) bool { return c.Key == choice })
+	i := slices.IndexFunc(e.Pieces, func(p Piece) bool { return p.Key == item })
+	if !known || i < 0 {
+		return Verdict{}, ErrUnknownAnswer
 	}
-	if len(m.Classes) > maxClasses {
-		return Model{}, invalid("no máximo %d classes", maxClasses)
+	if p := e.Pieces[i]; p.Class != choice {
+		return Verdict{Text: p.Hint}, nil
 	}
-	ids := map[string]bool{}
-	for _, c := range m.Classes {
-		if strings.TrimSpace(c.ID) == "" || ids[c.ID] {
-			return Model{}, invalid("cada classe precisa de um id único")
-		}
-		ids[c.ID] = true
-		if err := checkName(c.Name); err != nil {
-			return Model{}, err
-		}
-		if !slices.Contains(classKinds, c.Kind) {
-			return Model{}, invalid("tipo de classe desconhecido: %s", c.Kind)
-		}
-		if len(c.Attributes) > maxMembers || len(c.Methods) > maxMembers || len(c.Invariants) > maxMembers || len(c.Relations) > maxMembers {
-			return Model{}, invalid("no máximo %d itens por lista em %s", maxMembers, c.Name)
-		}
-		for _, a := range c.Attributes {
-			if err := checkName(a.Name); err != nil {
-				return Model{}, err
-			}
-			if len(a.Type) > maxNameLen {
-				return Model{}, invalid("tipo grande demais em %s", c.Name)
-			}
-		}
-		for _, me := range c.Methods {
-			if err := checkName(me.Name); err != nil {
-				return Model{}, err
-			}
-		}
-		for _, inv := range c.Invariants {
-			if strings.TrimSpace(inv) == "" || len(inv) > maxTextLen {
-				return Model{}, invalid("invariante vazia ou longa demais em %s", c.Name)
-			}
-		}
-		for _, r := range c.Relations {
-			if !slices.Contains(relationKinds, r.Kind) {
-				return Model{}, invalid("tipo de relação desconhecido: %s", r.Kind)
-			}
+	return Verdict{Correct: true, Text: e.Pieces[i].Why}, nil
+}
+
+func (e Exercise) checkDecision(item, choice string) (Verdict, error) {
+	i := slices.IndexFunc(e.Decisions, func(d Decision) bool { return d.Rule == item })
+	if i < 0 {
+		return Verdict{}, ErrUnknownAnswer
+	}
+	d := e.Decisions[i]
+	why, ok := d.whyOf(choice)
+	if !ok {
+		return Verdict{}, ErrUnknownAnswer
+	}
+	return Verdict{Correct: choice == d.Answer, Text: why}, nil
+}
+
+func (d Decision) whyOf(choice string) (string, bool) {
+	for _, o := range d.Options {
+		if o.Key == choice {
+			return o.Why, true
 		}
 	}
-	if len(m.RuleLinks) > maxMembers {
-		return Model{}, invalid("ligações de regra demais")
-	}
-	for _, l := range m.RuleLinks {
-		if len(l.Class) > maxNameLen || len(l.Member) > maxTextLen {
-			return Model{}, invalid("ligação de regra inválida")
-		}
-	}
-	return m, nil
+	return "", false
 }
 
-func checkName(name string) error {
-	if strings.TrimSpace(name) == "" {
-		return invalid("nome vazio")
-	}
-	if len([]rune(name)) > maxNameLen {
-		return invalid("nome longo demais: %.20s…", name)
-	}
-	return nil
+// Answer is where a student stands on one item.
+type Answer struct {
+	Solved bool
+	Misses int
 }
 
-// CheckItem is one line of the advisory checklist.
-type CheckItem struct {
+// PublicPiece is a piece as the student may see it: the class and the why
+// only once they got it right.
+type PublicPiece struct {
 	Key    string `json:"key"`
-	Title  string `json:"title"`
-	OK     bool   `json:"ok"`
-	Detail string `json:"detail"`
+	Label  string `json:"label"`
+	Part   string `json:"part"`
+	Class  string `json:"class,omitempty"`
+	Why    string `json:"why,omitempty"`
+	Misses int    `json:"misses"`
 }
 
-// Checklist reviews a model against the case. Nothing here has a single
-// right answer; each item points at a concrete thing to look at again.
-func Checklist(m Model, rules []Rule, concepts []Concept) []CheckItem {
-	byID := make(map[string]Class, len(m.Classes))
-	for _, c := range m.Classes {
-		byID[c.ID] = c
-	}
-
-	var unplaced []string
-	for _, r := range rules {
-		link, ok := m.RuleLinks[r.Key]
-		cls, found := byID[link.Class]
-		if !ok || !found || !hasMember(cls, link.Member) {
-			unplaced = append(unplaced, r.Text)
-		}
-	}
-
-	var noIdentity, publicState, anemic, badValue, badRelation []string
-	valueObjects := 0
-	for _, c := range m.Classes {
-		switch c.Kind {
-		case KindEntity:
-			identity := false
-			for _, a := range c.Attributes {
-				identity = identity || a.Identity
-				if !a.Private {
-					publicState = append(publicState, c.Name+"."+a.Name)
-				}
-			}
-			if !identity {
-				noIdentity = append(noIdentity, c.Name)
-			}
-			if len(c.Methods) == 0 {
-				anemic = append(anemic, c.Name)
-			}
-		case KindValueObject:
-			valueObjects++
-			identity := false
-			for _, a := range c.Attributes {
-				identity = identity || a.Identity
-			}
-			if !c.Immutable || identity {
-				badValue = append(badValue, c.Name)
-			}
-		}
-		for _, r := range c.Relations {
-			if _, ok := byID[r.To]; !ok || r.To == c.ID {
-				badRelation = append(badRelation, c.Name)
-			}
-		}
-	}
-
-	valueDetail := ""
-	if len(badValue) > 0 {
-		valueDetail = "Mutável ou com identidade:\n" + strings.Join(badValue, "\n")
-	} else if valueObjects == 0 && caseHasValueObject(concepts) {
-		badValue = append(badValue, "-")
-		valueDetail = "O caso tem conceitos que valem pelo valor, mas o modelo não tem nenhum objeto de valor."
-	}
-
-	return []CheckItem{
-		item("regras", "Toda regra do caso mora em algum método ou invariante", unplaced, "Sem lugar:"),
-		item("identidade", "Toda entidade tem um atributo de identidade", noIdentity, "Sem identidade:"),
-		item("estado_protegido", "O estado das entidades é privado (só muda por comportamento)", publicState, "Públicos:"),
-		item("comportamento", "Toda entidade tem comportamento, não só dados", anemic, "Só dados:"),
-		{Key: "valor_imutavel", Title: "Objetos de valor são imutáveis e sem identidade", OK: len(badValue) == 0, Detail: valueDetail},
-		item("relacoes", "Relações apontam para outras classes do modelo", dedupe(badRelation), "Relação quebrada em:"),
-	}
+type PublicOption struct {
+	Key  string `json:"key"`
+	Text string `json:"text"`
+	Code string `json:"code,omitempty"`
 }
 
-// item builds a checklist line; the detail lists one offender per line.
-func item(key, title string, offenders []string, prefix string) CheckItem {
-	if len(offenders) == 0 {
-		return CheckItem{Key: key, Title: title, OK: true}
-	}
-	return CheckItem{Key: key, Title: title, Detail: prefix + "\n" + strings.Join(offenders, "\n")}
+type PublicDecision struct {
+	Rule     string         `json:"rule"`
+	Question string         `json:"question"`
+	Options  []PublicOption `json:"options"`
+	Answer   string         `json:"answer,omitempty"`
+	Why      string         `json:"why,omitempty"`
+	Misses   int            `json:"misses"`
 }
 
-func hasMember(c Class, member string) bool {
-	member = strings.TrimSpace(member)
-	if member == "" {
-		return false
+type PublicExercise struct {
+	Classes   []ClassBox       `json:"classes"`
+	Pieces    []PublicPiece    `json:"pieces"`
+	Decisions []PublicDecision `json:"decisions"`
+	CodeNote  string           `json:"code_note"`
+}
+
+// Public hides from the exercise every answer the student hasn't found yet.
+// answers is keyed by step, then item.
+func (e Exercise) Public(answers map[string]map[string]Answer) PublicExercise {
+	out := PublicExercise{
+		Classes:   append([]ClassBox{}, e.Classes...),
+		Pieces:    make([]PublicPiece, 0, len(e.Pieces)),
+		Decisions: make([]PublicDecision, 0, len(e.Decisions)),
+		CodeNote:  e.CodeNote,
 	}
-	for _, m := range c.Methods {
-		if m.Name == member {
-			return true
+	for _, p := range e.Pieces {
+		a := answers[StepBuild][p.Key]
+		pub := PublicPiece{Key: p.Key, Label: p.Label, Part: p.Part, Misses: a.Misses}
+		if a.Solved {
+			pub.Class, pub.Why = p.Class, p.Why
 		}
+		out.Pieces = append(out.Pieces, pub)
 	}
-	return slices.Contains(c.Invariants, member)
-}
-
-func caseHasValueObject(concepts []Concept) bool {
-	for _, c := range concepts {
-		if len(c.Accept) == 1 && c.Accept[0] == KindValueObject {
-			return true
+	for _, d := range e.Decisions {
+		a := answers[StepGuard][d.Rule]
+		pub := PublicDecision{Rule: d.Rule, Question: d.Question, Misses: a.Misses, Options: make([]PublicOption, 0, len(d.Options))}
+		for _, o := range d.Options {
+			pub.Options = append(pub.Options, PublicOption{Key: o.Key, Text: o.Text, Code: o.Code})
 		}
+		if a.Solved {
+			pub.Answer = d.Answer
+			pub.Why, _ = d.whyOf(d.Answer)
+		}
+		out.Decisions = append(out.Decisions, pub)
 	}
-	return false
-}
-
-func dedupe(s []string) []string {
-	sort.Strings(s)
-	return slices.Compact(s)
+	return out
 }

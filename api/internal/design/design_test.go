@@ -1,7 +1,7 @@
 package design
 
 import (
-	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -12,8 +12,6 @@ var caseConcepts = []Concept{
 	{Key: "item", Accept: []string{"objeto_de_valor", "entidade"}, Why: "os dois servem"},
 	{Key: "agencia", Accept: []string{"fora"}, Why: "não participa"},
 }
-
-var caseRules = []Rule{{Key: "r1", Text: "O saldo nunca fica negativo."}, {Key: "r2", Text: "Valor maior que zero."}}
 
 func TestValidateMarks(t *testing.T) {
 	tests := []struct {
@@ -62,93 +60,56 @@ func TestCheckMarks(t *testing.T) {
 	}
 }
 
-func goodModel() Model {
-	return Model{
-		Classes: []Class{
-			{ID: "c1", Name: "Conta", Kind: KindEntity,
-				Attributes: []Attribute{{Name: "numero", Private: true, Identity: true}, {Name: "saldo", Type: "Dinheiro", Private: true}},
-				Methods:    []Method{{Name: "sacar"}, {Name: "depositar"}},
-				Invariants: []string{"saldo >= 0"},
-				Relations:  []Relation{{To: "c2", Kind: "composicao"}}},
-			{ID: "c2", Name: "Dinheiro", Kind: KindValueObject, Immutable: true,
-				Attributes: []Attribute{{Name: "centavos", Private: true}}},
-		},
-		RuleLinks: map[string]RuleLink{
-			"r1": {Class: "c1", Member: "saldo >= 0"},
-			"r2": {Class: "c1", Member: "depositar"},
-		},
-	}
+var exercise = Exercise{
+	Classes: []ClassBox{{Key: "conta", Name: "Conta"}, {Key: "cliente", Name: "Cliente"}},
+	Pieces: []Piece{
+		{Key: "saldo", Label: "saldo", Class: "conta", Why: "cada conta tem o seu", Hint: "de quem é?"},
+		{Key: "horario", Label: "horário", Class: OutOfModel, Why: "nenhuma regra usa", Hint: "alguma regra usa?"},
+	},
+	Decisions: []Decision{{Rule: "r1", Question: "Quem impede?", Answer: "dentro", Options: []Option{
+		{Key: "tela", Text: "A tela", Why: "só nessa tela"},
+		{Key: "dentro", Text: "sacar()", Why: "não há outro caminho"},
+	}}},
 }
 
-func checklistByKey(items []CheckItem) map[string]CheckItem {
-	m := map[string]CheckItem{}
-	for _, it := range items {
-		m[it.Key] = it
-	}
-	return m
-}
-
-func TestChecklist_GoodModelPassesEverything(t *testing.T) {
-	for _, it := range Checklist(goodModel(), caseRules, caseConcepts) {
-		if !it.OK {
-			t.Errorf("%s failed: %s", it.Key, it.Detail)
-		}
-	}
-}
-
-func TestChecklist_FlagsEachProblem(t *testing.T) {
+func TestExerciseCheck(t *testing.T) {
 	tests := []struct {
-		name   string
-		mutate func(*Model)
-		key    string
-		detail string
+		name, step, item, choice string
+		want                     Verdict
+		wantErr                  bool
 	}{
-		{"rule not placed anywhere", func(m *Model) { delete(m.RuleLinks, "r2") }, "regras", "Valor maior que zero."},
-		{"rule linked to a member that does not exist", func(m *Model) { m.RuleLinks["r2"] = RuleLink{Class: "c1", Member: "voar"} }, "regras", "Valor maior que zero."},
-		{"entity without identity", func(m *Model) { m.Classes[0].Attributes[0].Identity = false }, "identidade", "Conta"},
-		{"public entity state", func(m *Model) { m.Classes[0].Attributes[1].Private = false }, "estado_protegido", "Conta.saldo"},
-		{"anemic entity", func(m *Model) { m.Classes[0].Methods = nil; delete(m.RuleLinks, "r2") }, "comportamento", "Conta"},
-		{"mutable value object", func(m *Model) { m.Classes[1].Immutable = false }, "valor_imutavel", "Dinheiro"},
-		{"value object with identity", func(m *Model) { m.Classes[1].Attributes[0].Identity = true }, "valor_imutavel", "Dinheiro"},
-		{"no value object although the case has one", func(m *Model) { m.Classes = m.Classes[:1]; m.Classes[0].Relations = nil }, "valor_imutavel", "objeto de valor"},
-		{"relation to missing class", func(m *Model) { m.Classes[0].Relations[0].To = "c9" }, "relacoes", "Conta"},
+		{"right class", StepBuild, "saldo", "conta", Verdict{true, "cada conta tem o seu"}, false},
+		{"wrong class gets the hint, not the answer", StepBuild, "saldo", "cliente", Verdict{false, "de quem é?"}, false},
+		{"out of the model", StepBuild, "horario", OutOfModel, Verdict{true, "nenhuma regra usa"}, false},
+		{"right option", StepGuard, "r1", "dentro", Verdict{true, "não há outro caminho"}, false},
+		{"wrong option explains itself", StepGuard, "r1", "tela", Verdict{false, "só nessa tela"}, false},
+		{"unknown class", StepBuild, "saldo", "banco", Verdict{}, true},
+		{"unknown piece", StepBuild, "juros", "conta", Verdict{}, true},
+		{"unknown option", StepGuard, "r1", "x", Verdict{}, true},
+		{"unknown step", "revisar", "r1", "dentro", Verdict{}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := goodModel()
-			tt.mutate(&m)
-			it := checklistByKey(Checklist(m, caseRules, caseConcepts))[tt.key]
-			if it.OK {
-				t.Fatalf("%s passed, want failure", tt.key)
-			}
-			if !strings.Contains(it.Detail, tt.detail) {
-				t.Errorf("detail %q does not mention %q", it.Detail, tt.detail)
+			got, err := exercise.Check(tt.step, tt.item, tt.choice)
+			if errors.Is(err, ErrUnknownAnswer) != tt.wantErr || got != tt.want {
+				t.Fatalf("Check = %+v, %v; want %+v, err %v", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}
 }
 
-func TestDecodeModel_Limits(t *testing.T) {
-	ok, _ := json.Marshal(goodModel())
-	if _, err := DecodeModel(ok); err != nil {
-		t.Fatalf("good model rejected: %v", err)
+func TestPublicHidesUnsolvedAnswers(t *testing.T) {
+	pub := exercise.Public(map[string]map[string]Answer{
+		StepBuild: {"saldo": {Solved: true, Misses: 1}, "horario": {Misses: 2}},
+		StepGuard: {"r1": {Misses: 1}},
+	})
+	if p := pub.Pieces[0]; p.Class != "conta" || p.Why == "" || p.Misses != 1 {
+		t.Errorf("solved piece = %+v, want its class and why", p)
 	}
-	tests := []struct {
-		name string
-		raw  string
-	}{
-		{"not json", `{`},
-		{"unknown class kind", `{"classes":[{"id":"a","name":"X","kind":"tabela"}]}`},
-		{"empty class name", `{"classes":[{"id":"a","name":" ","kind":"entidade"}]}`},
-		{"duplicate class id", `{"classes":[{"id":"a","name":"X","kind":"entidade"},{"id":"a","name":"Y","kind":"entidade"}]}`},
-		{"unknown relation kind", `{"classes":[{"id":"a","name":"X","kind":"entidade","relations":[{"to":"a","kind":"heranca"}]}]}`},
-		{"name too long", `{"classes":[{"id":"a","name":"` + strings.Repeat("x", 81) + `","kind":"entidade"}]}`},
+	if p := pub.Pieces[1]; p.Class != "" || p.Why != "" || p.Misses != 2 {
+		t.Errorf("unsolved piece leaks its answer: %+v", p)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if _, err := DecodeModel([]byte(tt.raw)); err == nil {
-				t.Fatal("want error")
-			}
-		})
+	if d := pub.Decisions[0]; d.Answer != "" || d.Why != "" || len(d.Options) != 2 {
+		t.Errorf("unsolved decision leaks its answer: %+v", d)
 	}
 }

@@ -9,6 +9,29 @@
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#14151b" />
     <script>
+      // O Ascend só existe dentro do Portal (iframe em /#ascend), que desenha a
+      // sidebar. Aberto direto, manda para lá e guarda o caminho pedido, que o
+      // iframe retoma ao carregar. Em desenvolvimento local não há Portal.
+      (function () {
+        var key = 'ascend.destino';
+        var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+        try {
+          if (window.top === window.self) {
+            if (local) return;
+            sessionStorage.setItem(key, location.pathname + location.search);
+          } else {
+            var wanted = sessionStorage.getItem(key);
+            sessionStorage.removeItem(key);
+            if (wanted && wanted.indexOf('/ascend/') === 0) history.replaceState(null, '', wanted);
+          }
+        } catch (e) {}
+        if (window.top === window.self && !local) {
+          document.documentElement.style.display = 'none';
+          location.replace('/#ascend');
+        }
+      })();
+    </script>
+    <script>
       (function () {
         try {
           if (localStorage.getItem('theme') === 'light') {

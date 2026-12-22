@@ -29,8 +29,8 @@ export function DesignListPage() {
       <header className="page-head">
         <h1>Design de domínio</h1>
         <p className="page-head__lead">
-          Casos de negócio sem resposta única. Você lê a história, desenha as classes, prova as regras em código e
-          comenta o modelo de um colega.
+          Casos de negócio para aprender a pensar em classes. Você lê a história, decide o que cada classe guarda e faz,
+          escolhe como proteger as regras e escreve o código. Toda resposta é conferida na hora.
         </p>
       </header>
 

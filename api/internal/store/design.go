@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/caze/ascend/api/internal/design"
 )
@@ -28,14 +27,18 @@ type DesignCase struct {
 	Rules       []design.Rule    `json:"rules"`
 	ChallengeID *string          `json:"challenge_id"`
 	Ordinal     int              `json:"ordinal"`
+	// Exercise and ReferenceCode are the answer key; handlers decide what a
+	// student may see of them.
+	Exercise      design.Exercise `json:"-"`
+	ReferenceCode string          `json:"-"`
 }
 
-// DesignProgress is where one student is in a case's four steps.
+// DesignProgress says which of a case's four steps one student finished.
 type DesignProgress struct {
-	Marked       bool   `json:"marked"`
-	ModelStatus  string `json:"model_status"` // none | draft | submitted
-	Solved       bool   `json:"solved"`
-	ReviewsGiven int    `json:"reviews_given"`
+	Marked  bool `json:"marked"`
+	Built   bool `json:"built"`
+	Guarded bool `json:"guarded"`
+	Solved  bool `json:"solved"`
 }
 
 type DesignCaseSummary struct {
@@ -46,15 +49,22 @@ type DesignCaseSummary struct {
 	Progress    DesignProgress `json:"progress"`
 }
 
+// stepDoneExpr is a boolean expression: did the viewer ($1) solve every item
+// the case has under that key of its exercise?
+func stepDoneExpr(step, items string) string {
+	return fmt.Sprintf(`COALESCE(jsonb_array_length(dc.exercise->'%[2]s'), 0) > 0 AND
+		       (SELECT count(*) FROM design_answers a
+		         WHERE a.case_id = dc.id AND a.student_id = NULLIF($1, '')::uuid AND a.step = '%[1]s' AND a.solved)
+		       >= COALESCE(jsonb_array_length(dc.exercise->'%[2]s'), 0)`, step, items)
+}
+
 func (s *Store) ListDesignCases(ctx context.Context, userID string) ([]DesignCaseSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT dc.slug, dc.title, dc.summary, dc.challenge_id,
 		       EXISTS(SELECT 1 FROM design_marks m WHERE m.case_id = dc.id AND m.student_id = NULLIF($1, '')::uuid),
-		       COALESCE((SELECT CASE WHEN dm.submitted_at IS NULL THEN 'draft' ELSE 'submitted' END
-		                   FROM design_models dm WHERE dm.case_id = dc.id AND dm.student_id = NULLIF($1, '')::uuid), 'none'),
-		       COALESCE(`+solvedExpr("dc.challenge_id", 1)+`, false),
-		       (SELECT count(*) FROM design_reviews r JOIN design_models dm ON dm.id = r.model_id
-		         WHERE dm.case_id = dc.id AND r.reviewer_id = NULLIF($1, '')::uuid)
+		       `+stepDoneExpr("montar", "pieces")+`,
+		       `+stepDoneExpr("proteger", "decisions")+`,
+		       COALESCE(`+solvedExpr("dc.challenge_id", 1)+`, false)
 		  FROM design_cases dc
 		 WHERE dc.published
 		 ORDER BY dc.ordinal, dc.created_at`, userID)
@@ -66,7 +76,7 @@ func (s *Store) ListDesignCases(ctx context.Context, userID string) ([]DesignCas
 	for rows.Next() {
 		var c DesignCaseSummary
 		if err := rows.Scan(&c.Slug, &c.Title, &c.Summary, &c.ChallengeID,
-			&c.Progress.Marked, &c.Progress.ModelStatus, &c.Progress.Solved, &c.Progress.ReviewsGiven); err != nil {
+			&c.Progress.Marked, &c.Progress.Built, &c.Progress.Guarded, &c.Progress.Solved); err != nil {
 			return nil, fmt.Errorf("scan design case: %w", err)
 		}
 		out = append(out, c)
@@ -76,11 +86,11 @@ func (s *Store) ListDesignCases(ctx context.Context, userID string) ([]DesignCas
 
 func (s *Store) GetDesignCase(ctx context.Context, slug string) (DesignCase, error) {
 	var c DesignCase
-	var concepts, rules []byte
+	var concepts, rules, exercise []byte
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, slug, title, summary, context, concepts, rules, challenge_id, ordinal
+		SELECT id, slug, title, summary, context, concepts, rules, challenge_id, ordinal, exercise, reference_code
 		  FROM design_cases WHERE slug = $1 AND published`, slug,
-	).Scan(&c.ID, &c.Slug, &c.Title, &c.Summary, &c.Context, &concepts, &rules, &c.ChallengeID, &c.Ordinal)
+	).Scan(&c.ID, &c.Slug, &c.Title, &c.Summary, &c.Context, &concepts, &rules, &c.ChallengeID, &c.Ordinal, &exercise, &c.ReferenceCode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DesignCase{}, ErrNotFound
 	}
@@ -92,6 +102,9 @@ func (s *Store) GetDesignCase(ctx context.Context, slug string) (DesignCase, err
 	}
 	if err := json.Unmarshal(rules, &c.Rules); err != nil {
 		return DesignCase{}, fmt.Errorf("decode rules: %w", err)
+	}
+	if err := json.Unmarshal(exercise, &c.Exercise); err != nil {
+		return DesignCase{}, fmt.Errorf("decode exercise: %w", err)
 	}
 	return c, nil
 }
@@ -130,177 +143,53 @@ func (s *Store) SaveDesignMarks(ctx context.Context, caseID, userID string, mark
 	return nil
 }
 
-type DesignReview struct {
-	ID            string    `json:"id"`
-	ReviewerEmail string    `json:"reviewer_email"`
-	Body          string    `json:"body"`
-	CreatedAt     time.Time `json:"created_at"`
-}
-
-type DesignModel struct {
-	ID          string          `json:"id"`
-	AuthorEmail string          `json:"author_email"`
-	Model       json.RawMessage `json:"model"`
-	SubmittedAt *time.Time      `json:"submitted_at"`
-	UpdatedAt   time.Time       `json:"updated_at"`
-	Reviews     []DesignReview  `json:"reviews"`
-}
-
-// GetDesignModel returns the student's own model with the reviews it got,
-// or ErrNotFound when they haven't started one.
-func (s *Store) GetDesignModel(ctx context.Context, caseID, userID string) (DesignModel, error) {
-	var m DesignModel
-	err := s.db.QueryRowContext(ctx, `
-		SELECT dm.id, u.email, dm.model, dm.submitted_at, dm.updated_at
-		  FROM design_models dm JOIN users u ON u.id = dm.student_id
-		 WHERE dm.case_id = $1 AND dm.student_id = $2`, caseID, userID,
-	).Scan(&m.ID, &m.AuthorEmail, &m.Model, &m.SubmittedAt, &m.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return DesignModel{}, ErrNotFound
-	}
+// GetDesignAnswers returns the student's answers keyed by step, then item.
+func (s *Store) GetDesignAnswers(ctx context.Context, caseID, userID string) (map[string]map[string]design.Answer, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT step, item, solved, misses FROM design_answers WHERE case_id = $1 AND student_id = $2`, caseID, userID)
 	if err != nil {
-		return DesignModel{}, fmt.Errorf("get design model: %w", err)
-	}
-	reviews, err := s.designReviews(ctx, []string{m.ID})
-	if err != nil {
-		return DesignModel{}, err
-	}
-	m.Reviews = reviews[m.ID]
-	return m, nil
-}
-
-// SaveDesignModel upserts the student's model. submit marks it as sent for
-// review; once sent it stays sent, and later edits update what peers see.
-func (s *Store) SaveDesignModel(ctx context.Context, caseID, userID string, model json.RawMessage, submit bool) error {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO design_models (case_id, student_id, model, submitted_at)
-		VALUES ($1, $2, $3, CASE WHEN $4 THEN now() END)
-		ON CONFLICT (case_id, student_id) DO UPDATE
-		   SET model = EXCLUDED.model, updated_at = now(),
-		       submitted_at = COALESCE(design_models.submitted_at, EXCLUDED.submitted_at)`,
-		caseID, userID, []byte(model), submit)
-	if err != nil {
-		return fmt.Errorf("save design model: %w", err)
-	}
-	return nil
-}
-
-// ListPeerDesignModels returns the submitted models of everyone but the
-// viewer, with their reviews. A student must have submitted their own model
-// first, so nobody copies before thinking; teachers see everything.
-func (s *Store) ListPeerDesignModels(ctx context.Context, caseID, viewerID string, teacher bool) ([]DesignModel, error) {
-	if !teacher {
-		var submitted bool
-		err := s.db.QueryRowContext(ctx, `
-			SELECT EXISTS(SELECT 1 FROM design_models WHERE case_id = $1 AND student_id = $2 AND submitted_at IS NOT NULL)`,
-			caseID, viewerID).Scan(&submitted)
-		if err != nil {
-			return nil, fmt.Errorf("check own design model: %w", err)
-		}
-		if !submitted {
-			return nil, ErrForbidden
-		}
-	}
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT dm.id, u.email, dm.model, dm.submitted_at, dm.updated_at
-		  FROM design_models dm JOIN users u ON u.id = dm.student_id
-		 WHERE dm.case_id = $1 AND dm.submitted_at IS NOT NULL AND dm.student_id <> $2
-		 ORDER BY dm.submitted_at`, caseID, viewerID)
-	if err != nil {
-		return nil, fmt.Errorf("query peer design models: %w", err)
+		return nil, fmt.Errorf("query design answers: %w", err)
 	}
 	defer rows.Close()
-	models := []DesignModel{}
-	ids := []string{}
+	out := map[string]map[string]design.Answer{}
 	for rows.Next() {
-		var m DesignModel
-		if err := rows.Scan(&m.ID, &m.AuthorEmail, &m.Model, &m.SubmittedAt, &m.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan peer design model: %w", err)
+		var step, item string
+		var a design.Answer
+		if err := rows.Scan(&step, &item, &a.Solved, &a.Misses); err != nil {
+			return nil, fmt.Errorf("scan design answer: %w", err)
 		}
-		models = append(models, m)
-		ids = append(ids, m.ID)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	reviews, err := s.designReviews(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	for i := range models {
-		models[i].Reviews = reviews[models[i].ID]
-	}
-	return models, nil
-}
-
-func (s *Store) designReviews(ctx context.Context, modelIDs []string) (map[string][]DesignReview, error) {
-	out := make(map[string][]DesignReview, len(modelIDs))
-	for _, id := range modelIDs {
-		out[id] = []DesignReview{}
-	}
-	if len(modelIDs) == 0 {
-		return out, nil
-	}
-	ids, _ := json.Marshal(modelIDs)
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT r.model_id, r.id, u.email, r.body, r.created_at
-		  FROM design_reviews r JOIN users u ON u.id = r.reviewer_id
-		 WHERE r.model_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)
-		 ORDER BY r.created_at`, ids)
-	if err != nil {
-		return nil, fmt.Errorf("query design reviews: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var modelID string
-		var r DesignReview
-		if err := rows.Scan(&modelID, &r.ID, &r.ReviewerEmail, &r.Body, &r.CreatedAt); err != nil {
-			return nil, fmt.Errorf("scan design review: %w", err)
+		if out[step] == nil {
+			out[step] = map[string]design.Answer{}
 		}
-		out[modelID] = append(out[modelID], r)
+		out[step][item] = a
 	}
 	return out, rows.Err()
 }
 
-// AddDesignReview records a comment on a submitted model. Students may only
-// review others' models, and only after submitting their own for the same
-// case; teachers may comment on any submitted model.
-func (s *Store) AddDesignReview(ctx context.Context, modelID, reviewerID string, teacher bool, body string) (DesignReview, error) {
-	var caseID, authorID string
-	var submitted bool
-	err := s.db.QueryRowContext(ctx,
-		`SELECT case_id, student_id, submitted_at IS NOT NULL FROM design_models WHERE id = $1`, modelID,
-	).Scan(&caseID, &authorID, &submitted)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !submitted) {
-		return DesignReview{}, ErrNotFound
+// SaveDesignAnswer records one try. Once an item is solved it stays solved
+// and later tries don't count.
+func (s *Store) SaveDesignAnswer(ctx context.Context, caseID, userID, step, item string, correct bool) error {
+	misses := 1
+	if correct {
+		misses = 0
 	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO design_answers (case_id, student_id, step, item, solved, misses) VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (case_id, student_id, step, item) DO UPDATE
+		   SET solved = EXCLUDED.solved, misses = design_answers.misses + EXCLUDED.misses, updated_at = now()
+		 WHERE NOT design_answers.solved`,
+		caseID, userID, step, item, correct, misses)
 	if err != nil {
-		return DesignReview{}, fmt.Errorf("get reviewed model: %w", err)
+		return fmt.Errorf("save design answer: %w", err)
 	}
-	if authorID == reviewerID {
-		return DesignReview{}, ErrForbidden
+	return nil
+}
+
+// ResetDesignAnswers clears a step so the student can redo it.
+func (s *Store) ResetDesignAnswers(ctx context.Context, caseID, userID, step string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM design_answers WHERE case_id = $1 AND student_id = $2 AND step = $3`, caseID, userID, step); err != nil {
+		return fmt.Errorf("reset design answers: %w", err)
 	}
-	if !teacher {
-		var own bool
-		if err := s.db.QueryRowContext(ctx, `
-			SELECT EXISTS(SELECT 1 FROM design_models WHERE case_id = $1 AND student_id = $2 AND submitted_at IS NOT NULL)`,
-			caseID, reviewerID).Scan(&own); err != nil {
-			return DesignReview{}, fmt.Errorf("check reviewer model: %w", err)
-		}
-		if !own {
-			return DesignReview{}, ErrForbidden
-		}
-	}
-	var r DesignReview
-	err = s.db.QueryRowContext(ctx, `
-		WITH ins AS (
-		  INSERT INTO design_reviews (model_id, reviewer_id, body) VALUES ($1, $2, $3)
-		  RETURNING id, reviewer_id, body, created_at)
-		SELECT ins.id, u.email, ins.body, ins.created_at FROM ins JOIN users u ON u.id = ins.reviewer_id`,
-		modelID, reviewerID, body,
-	).Scan(&r.ID, &r.ReviewerEmail, &r.Body, &r.CreatedAt)
-	if err != nil {
-		return DesignReview{}, fmt.Errorf("insert design review: %w", err)
-	}
-	return r, nil
+	return nil
 }

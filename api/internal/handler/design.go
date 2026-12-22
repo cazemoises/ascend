@@ -1,10 +1,10 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -13,8 +13,9 @@ import (
 	"github.com/caze/ascend/api/internal/store"
 )
 
-// DesignHandler serves the design journey: open-ended DDD/POO cases worked
-// in four steps (classify concepts, model, prove in code, peer review).
+// DesignHandler serves the design journey: DDD/POO cases worked in four steps
+// (classify concepts, put each piece in its class, keep each rule, write the
+// code), all checked against the case's answer key.
 // Every route requires a signed-in caller.
 type DesignHandler struct {
 	store *store.Store
@@ -41,16 +42,20 @@ type publicConcept struct {
 }
 
 type caseResponse struct {
-	Slug        string             `json:"slug"`
-	Title       string             `json:"title"`
-	Summary     string             `json:"summary"`
-	Context     string             `json:"context"`
-	Concepts    []publicConcept    `json:"concepts"`
-	Kinds       []string           `json:"kinds"`
-	Rules       []design.Rule      `json:"rules"`
-	ChallengeID *string            `json:"challenge_id"`
-	Marks       map[string]string  `json:"marks"`
-	Feedback    *design.MarkResult `json:"feedback"`
+	Slug        string                `json:"slug"`
+	Title       string                `json:"title"`
+	Summary     string                `json:"summary"`
+	Context     string                `json:"context"`
+	Concepts    []publicConcept       `json:"concepts"`
+	Kinds       []string              `json:"kinds"`
+	Rules       []design.Rule         `json:"rules"`
+	ChallengeID *string               `json:"challenge_id"`
+	Marks       map[string]string     `json:"marks"`
+	Feedback    *design.MarkResult    `json:"feedback"`
+	Exercise    design.PublicExercise `json:"exercise"`
+	Progress    store.DesignProgress  `json:"progress"`
+	// ReferenceCode is empty until the student's own solution is accepted.
+	ReferenceCode string `json:"reference_code"`
 }
 
 func (h *DesignHandler) loadCase(w http.ResponseWriter, r *http.Request) (store.DesignCase, bool) {
@@ -77,10 +82,21 @@ func (h *DesignHandler) Get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	answers, err := h.store.GetDesignAnswers(r.Context(), c.ID, claims.UserID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	progress, err := h.progress(r.Context(), c.Slug, claims.UserID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
 	resp := caseResponse{
 		Slug: c.Slug, Title: c.Title, Summary: c.Summary, Context: c.Context,
 		Kinds: design.ConceptKinds, Rules: c.Rules, ChallengeID: c.ChallengeID,
 		Concepts: make([]publicConcept, 0, len(c.Concepts)), Marks: map[string]string{},
+		Exercise: c.Exercise.Public(answers), Progress: progress,
 	}
 	for _, concept := range c.Concepts {
 		resp.Concepts = append(resp.Concepts, publicConcept{Key: concept.Key})
@@ -90,7 +106,23 @@ func (h *DesignHandler) Get(w http.ResponseWriter, r *http.Request) {
 		fb := design.CheckMarks(c.Concepts, marks)
 		resp.Feedback = &fb
 	}
+	if progress.Solved || claims.Role == "teacher" {
+		resp.ReferenceCode = c.ReferenceCode
+	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *DesignHandler) progress(ctx context.Context, slug, userID string) (store.DesignProgress, error) {
+	cases, err := h.store.ListDesignCases(ctx, userID)
+	if err != nil {
+		return store.DesignProgress{}, err
+	}
+	for _, c := range cases {
+		if c.Slug == slug {
+			return c.Progress, nil
+		}
+	}
+	return store.DesignProgress{}, nil
 }
 
 // SaveMarks stores the student's classification and answers with the
@@ -119,117 +151,44 @@ func (h *DesignHandler) SaveMarks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, design.CheckMarks(c.Concepts, body.Marks))
 }
 
-type modelResponse struct {
-	Model     *store.DesignModel `json:"model"`
-	Checklist []design.CheckItem `json:"checklist"`
-}
-
-func (h *DesignHandler) checklist(c store.DesignCase, raw json.RawMessage) []design.CheckItem {
-	m, err := design.DecodeModel(raw)
-	if err != nil {
-		m = design.Model{}
-	}
-	return design.Checklist(m, c.Rules, c.Concepts)
-}
-
-func (h *DesignHandler) GetModel(w http.ResponseWriter, r *http.Request) {
-	claims, _ := auth.FromContext(r.Context())
-	c, ok := h.loadCase(w, r)
-	if !ok {
-		return
-	}
-	m, err := h.store.GetDesignModel(r.Context(), c.ID, claims.UserID)
-	if errors.Is(err, store.ErrNotFound) {
-		writeJSON(w, http.StatusOK, modelResponse{Checklist: design.Checklist(design.Model{}, c.Rules, c.Concepts)})
-		return
-	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-	writeJSON(w, http.StatusOK, modelResponse{Model: &m, Checklist: h.checklist(c, m.Model)})
-}
-
-// SaveModel stores the student's model (draft, or submitted for review when
-// submit is true) and answers with the refreshed checklist.
-func (h *DesignHandler) SaveModel(w http.ResponseWriter, r *http.Request) {
+// Answer checks one choice of the build or guard step and records the try.
+func (h *DesignHandler) Answer(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.FromContext(r.Context())
 	c, ok := h.loadCase(w, r)
 	if !ok {
 		return
 	}
 	var body struct {
-		Model  json.RawMessage `json:"model"`
-		Submit bool            `json:"submit"`
+		Item   string `json:"item"`
+		Choice string `json:"choice"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 96*1024)).Decode(&body); err != nil || len(body.Model) == 0 {
-		writeError(w, http.StatusBadRequest, "envie {\"model\": {...}, \"submit\": false}")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4*1024)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "envie {\"item\": \"...\", \"choice\": \"...\"}")
 		return
 	}
-	m, err := design.DecodeModel(body.Model)
+	step := chi.URLParam(r, "step")
+	verdict, err := c.Exercise.Check(step, body.Item, body.Choice)
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if body.Submit && len(m.Classes) == 0 {
-		writeError(w, http.StatusUnprocessableEntity, "modele pelo menos uma classe antes de enviar")
-		return
-	}
-	// Store the normalized model, never the raw client bytes.
-	normalized, _ := json.Marshal(m)
-	if err := h.store.SaveDesignModel(r.Context(), c.ID, claims.UserID, normalized, body.Submit); err != nil {
+	if err := h.store.SaveDesignAnswer(r.Context(), c.ID, claims.UserID, step, body.Item, verdict.Correct); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
-	saved, err := h.store.GetDesignModel(r.Context(), c.ID, claims.UserID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-	writeJSON(w, http.StatusOK, modelResponse{Model: &saved, Checklist: design.Checklist(m, c.Rules, c.Concepts)})
+	writeJSON(w, http.StatusOK, verdict)
 }
 
-func (h *DesignHandler) Peers(w http.ResponseWriter, r *http.Request) {
+// ResetAnswers clears a step so the student can redo it.
+func (h *DesignHandler) ResetAnswers(w http.ResponseWriter, r *http.Request) {
 	claims, _ := auth.FromContext(r.Context())
 	c, ok := h.loadCase(w, r)
 	if !ok {
 		return
 	}
-	models, err := h.store.ListPeerDesignModels(r.Context(), c.ID, claims.UserID, claims.Role == "teacher")
-	if errors.Is(err, store.ErrForbidden) {
-		writeError(w, http.StatusForbidden, "envie o seu modelo para ver os dos colegas")
-		return
-	}
-	if err != nil {
+	if err := h.store.ResetDesignAnswers(r.Context(), c.ID, claims.UserID, chi.URLParam(r, "step")); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
-	writeJSON(w, http.StatusOK, models)
-}
-
-func (h *DesignHandler) Review(w http.ResponseWriter, r *http.Request) {
-	claims, _ := auth.FromContext(r.Context())
-	var body struct {
-		Body string `json:"body"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "corpo inválido")
-		return
-	}
-	text := strings.TrimSpace(body.Body)
-	if text == "" || len([]rune(text)) > 4000 {
-		writeError(w, http.StatusUnprocessableEntity, "o comentário precisa ter entre 1 e 4000 caracteres")
-		return
-	}
-	rev, err := h.store.AddDesignReview(r.Context(), chi.URLParam(r, "id"), claims.UserID, claims.Role == "teacher", text)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		writeError(w, http.StatusNotFound, "modelo não encontrado")
-	case errors.Is(err, store.ErrForbidden):
-		writeError(w, http.StatusForbidden, "você só comenta modelos de colegas, depois de enviar o seu")
-	case err != nil:
-		writeError(w, http.StatusInternalServerError, "internal server error")
-	default:
-		writeJSON(w, http.StatusCreated, rev)
-	}
+	w.WriteHeader(http.StatusNoContent)
 }

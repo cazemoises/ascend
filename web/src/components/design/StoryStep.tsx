@@ -128,7 +128,7 @@ export function StoryStep({ designCase, onChecked, onNext }: Props) {
         </p>
         {checked ? (
           <button type="button" className="btn btn--primary" onClick={onNext}>
-            Modelar
+            Montar as classes
           </button>
         ) : allMarked ? (
           <button type="button" className="btn btn--primary" disabled={saving} onClick={() => void check()}>

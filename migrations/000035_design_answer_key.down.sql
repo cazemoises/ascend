@@ -1,0 +1,4 @@
+BEGIN;
+DROP TABLE IF EXISTS design_answers;
+ALTER TABLE design_cases DROP COLUMN IF EXISTS exercise, DROP COLUMN IF EXISTS reference_code;
+COMMIT;

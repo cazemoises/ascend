@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BackLink } from '../components/BackLink'
 import { ErrorState } from '../components/ErrorState'
 import { usePageTitle } from '../lib/usePageTitle'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 
-import { getDesignCase, listDesignCases, type DesignCaseDetail, type DesignProgress } from '../api'
-import { useAuth } from '../auth/useAuth'
-import { ModelStep } from '../components/design/ModelStep'
-import { ReviewStep } from '../components/design/ReviewStep'
+import { getDesignCase, type DesignCaseDetail, type DesignExercise } from '../api'
+import { BuildStep } from '../components/design/BuildStep'
+import { CodeStep } from '../components/design/CodeStep'
+import { GuardStep } from '../components/design/GuardStep'
 import { StoryStep } from '../components/design/StoryStep'
 import { STEP_LABELS, stepsDone, type StepKey } from '../lib/design'
 import '../components/design/design.css'
@@ -17,32 +17,36 @@ const STEPS = Object.keys(STEP_LABELS) as StepKey[]
 export function DesignCasePage() {
   const { slug = '' } = useParams<{ slug: string }>()
   const [params, setParams] = useSearchParams()
-  const { isTeacher } = useAuth()
   const [designCase, setDesignCase] = useState<DesignCaseDetail | null>(null)
   usePageTitle(designCase?.title)
-  const [progress, setProgress] = useState<DesignProgress | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const requested = params.get('etapa') as StepKey | null
   const step: StepKey = requested && STEPS.includes(requested) ? requested : 'ler'
   const goTo = (next: StepKey) => setParams({ etapa: next }, { replace: false })
 
-  const refreshProgress = useCallback(() => {
-    listDesignCases()
-      .then((cases) => setProgress(cases.find((c) => c.slug === slug)?.progress ?? null))
-      .catch(() => {})
-  }, [slug])
+  // Answers update the page in place; what's done follows from them.
+  function setExercise(exercise: DesignExercise) {
+    setDesignCase((current) => current && {
+      ...current,
+      exercise,
+      progress: {
+        ...current.progress,
+        built: exercise.pieces.every((p) => p.class),
+        guarded: exercise.decisions.every((d) => d.answer),
+      },
+    })
+  }
 
   useEffect(() => {
     let active = true
     getDesignCase(slug)
       .then((data) => active && setDesignCase(data))
       .catch((err) => active && setError(err instanceof Error ? err.message : 'Falha ao carregar o caso'))
-    refreshProgress()
     return () => {
       active = false
     }
-  }, [slug, refreshProgress])
+  }, [slug])
 
   if (error) {
     return (
@@ -60,7 +64,7 @@ export function DesignCasePage() {
     )
   }
 
-  const done = progress ? stepsDone(progress) : null
+  const done = stepsDone(designCase.progress)
 
   return (
     <main className="page-shell design-page">
@@ -75,12 +79,12 @@ export function DesignCasePage() {
             <li key={key}>
               <button
                 type="button"
-                className={`stepper__step ${step === key ? 'is-current' : ''} ${done?.[key] ? 'is-done' : ''}`}
+                className={`stepper__step ${step === key ? 'is-current' : ''} ${done[key] ? 'is-done' : ''}`}
                 aria-current={step === key ? 'step' : undefined}
                 onClick={() => goTo(key)}
               >
                 {i + 1}. {STEP_LABELS[key]}
-                {done?.[key] ? ', feito' : ''}
+                {done[key] ? ', feito' : ''}
               </button>
             </li>
           ))}
@@ -91,41 +95,20 @@ export function DesignCasePage() {
         {step === 'ler' ? (
           <StoryStep
             designCase={designCase}
-            onChecked={(marks, feedback) => {
-              setDesignCase({ ...designCase, marks, feedback })
-              refreshProgress()
-            }}
-            onNext={() => goTo('modelar')}
+            onChecked={(marks, feedback) =>
+              setDesignCase({ ...designCase, marks, feedback, progress: { ...designCase.progress, marked: true } })
+            }
+            onNext={() => goTo('montar')}
           />
         ) : null}
-        {step === 'modelar' ? <ModelStep designCase={designCase} onSubmitted={refreshProgress} /> : null}
-        {step === 'provar' ? <CodeStep challengeId={designCase.challenge_id} solved={Boolean(progress?.solved)} /> : null}
-        {step === 'revisar' ? (
-          <ReviewStep designCase={designCase} isTeacher={isTeacher} onGoToModel={() => goTo('modelar')} onReviewed={refreshProgress} />
+        {step === 'montar' ? (
+          <BuildStep designCase={designCase} onChange={setExercise} onNext={() => goTo('proteger')} />
         ) : null}
+        {step === 'proteger' ? (
+          <GuardStep designCase={designCase} onChange={setExercise} onNext={() => goTo('codar')} />
+        ) : null}
+        {step === 'codar' ? <CodeStep designCase={designCase} onGoToBuild={() => goTo('montar')} /> : null}
       </section>
     </main>
-  )
-}
-
-// Step 3: the case's rules as executable tests, through a regular challenge.
-function CodeStep({ challengeId, solved }: { challengeId: string | null; solved: boolean }) {
-  if (!challengeId) return <p className="design-empty">Este caso ainda não tem desafio de código.</p>
-  return (
-    <div className="code-step">
-      <p className="design-lead">
-        Agora o modelo vira Python. Os testes não conferem nomes nem estrutura: eles tentam quebrar as regras do caso,
-        como sacar mais do que tem, mudar o saldo por fora ou mexer num pedido já fechado. Se o seu código protege as
-        regras, ele passa.
-      </p>
-      <div className="code-step__card">
-        <p className={solved ? 'code-step__status is-done' : 'code-step__status'}>
-          {solved ? 'Você já passou em todos os testes deste caso.' : 'Ainda sem uma solução aceita.'}
-        </p>
-        <Link className="btn btn--primary" to={`/challenges/${challengeId}`}>
-          {solved ? 'Abrir o desafio de novo' : 'Abrir o desafio'}
-        </Link>
-      </div>
-    </div>
   )
 }

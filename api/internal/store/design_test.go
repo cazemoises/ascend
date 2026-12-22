@@ -4,28 +4,27 @@ package store_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
+	"github.com/caze/ascend/api/internal/design"
 	"github.com/caze/ascend/api/internal/store"
 )
 
-// Exercises the seeded "conta-bancaria" case (migration 000033) through the
-// four steps for two students and a teacher.
+// Exercises the seeded "conta-bancaria" case (migrations 000033 and 000035)
+// through the answered steps for two students.
 func TestDesignJourney(t *testing.T) {
 	db := openTestDB(t)
 	s := store.New(db, nil)
 	ctx := context.Background()
 	ana := createTestUser(t, s, db, ctx, "design-ana@example.com")
 	beto := createTestUser(t, s, db, ctx, "design-beto@example.com")
-	teacher := createTestUser(t, s, db, ctx, "design-teacher@example.com")
 
 	c, err := s.GetDesignCase(ctx, "conta-bancaria")
 	if err != nil {
 		t.Fatalf("GetDesignCase: %v", err)
 	}
-	if len(c.Concepts) == 0 || len(c.Rules) != 5 || c.ChallengeID == nil {
+	if len(c.Concepts) == 0 || len(c.Rules) != 5 || c.ChallengeID == nil || len(c.Exercise.Pieces) == 0 || len(c.Exercise.Decisions) != 5 || c.ReferenceCode == "" {
 		t.Fatalf("seeded case incomplete: %+v", c)
 	}
 	if _, err := s.GetDesignCase(ctx, "nao-existe"); !errors.Is(err, store.ErrNotFound) {
@@ -46,7 +45,7 @@ func TestDesignJourney(t *testing.T) {
 		t.Fatal("conta-bancaria not listed")
 		return store.DesignProgress{}
 	}
-	if p := progress(ana.ID); p.Marked || p.ModelStatus != "none" || p.Solved || p.ReviewsGiven != 0 {
+	if p := progress(ana.ID); p != (store.DesignProgress{}) {
 		t.Fatalf("fresh progress = %+v", p)
 	}
 
@@ -64,61 +63,43 @@ func TestDesignJourney(t *testing.T) {
 		t.Fatalf("marks not upserted: %v", m)
 	}
 
-	// Step 2: draft, then submit; peers stay hidden until Ana submits.
-	model := json.RawMessage(`{"classes":[{"id":"c1","name":"Conta","kind":"entidade"}],"rule_links":{}}`)
-	if err := s.SaveDesignModel(ctx, c.ID, ana.ID, model, false); err != nil {
-		t.Fatal(err)
+	// Steps 2 and 3: a miss counts, solving sticks, and a step is only done
+	// when every item is.
+	try := func(step, item string, correct bool) {
+		t.Helper()
+		if err := s.SaveDesignAnswer(ctx, c.ID, ana.ID, step, item, correct); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if p := progress(ana.ID); !p.Marked || p.ModelStatus != "draft" {
-		t.Fatalf("progress after draft = %+v", p)
+	first := c.Exercise.Pieces[0].Key
+	try(design.StepBuild, first, false)
+	try(design.StepBuild, first, true)
+	try(design.StepBuild, first, false)
+	answers, err := s.GetDesignAnswers(ctx, c.ID, ana.ID)
+	if err != nil || answers[design.StepBuild][first] != (design.Answer{Solved: true, Misses: 1}) {
+		t.Fatalf("answers = %+v, %v; want solved with one miss", answers, err)
 	}
-	if _, err := s.ListPeerDesignModels(ctx, c.ID, ana.ID, false); !errors.Is(err, store.ErrForbidden) {
-		t.Fatalf("peers before submitting err = %v, want ErrForbidden", err)
+	for _, p := range c.Exercise.Pieces[1:] {
+		if progress(ana.ID).Built {
+			t.Fatal("built before the last piece")
+		}
+		try(design.StepBuild, p.Key, true)
 	}
-	if err := s.SaveDesignModel(ctx, c.ID, ana.ID, model, true); err != nil {
-		t.Fatal(err)
+	for _, d := range c.Exercise.Decisions {
+		try(design.StepGuard, d.Rule, true)
 	}
-	// Editing after submitting keeps it submitted.
-	if err := s.SaveDesignModel(ctx, c.ID, ana.ID, model, false); err != nil {
-		t.Fatal(err)
+	if p := progress(ana.ID); p != (store.DesignProgress{Marked: true, Built: true, Guarded: true}) {
+		t.Fatalf("progress after answering everything = %+v", p)
 	}
-	anaModel, err := s.GetDesignModel(ctx, c.ID, ana.ID)
-	if err != nil || anaModel.SubmittedAt == nil {
-		t.Fatalf("Ana's model = %+v, %v; want submitted", anaModel, err)
-	}
-
-	// Step 4: Beto can't review before submitting his own; nobody reviews themselves.
-	if _, err := s.AddDesignReview(ctx, anaModel.ID, beto.ID, false, "oi"); !errors.Is(err, store.ErrForbidden) {
-		t.Fatalf("review before own submission err = %v, want ErrForbidden", err)
-	}
-	if _, err := s.AddDesignReview(ctx, anaModel.ID, ana.ID, false, "eu mesma"); !errors.Is(err, store.ErrForbidden) {
-		t.Fatalf("self review err = %v, want ErrForbidden", err)
-	}
-	if err := s.SaveDesignModel(ctx, c.ID, beto.ID, model, true); err != nil {
-		t.Fatal(err)
-	}
-	peers, err := s.ListPeerDesignModels(ctx, c.ID, beto.ID, false)
-	if err != nil || len(peers) != 1 || peers[0].ID != anaModel.ID {
-		t.Fatalf("Beto's peers = %+v, %v; want Ana's model only", peers, err)
-	}
-	rev, err := s.AddDesignReview(ctx, anaModel.ID, beto.ID, false, "Cadê o objeto de valor Dinheiro?")
-	if err != nil || rev.ReviewerEmail != beto.Email {
-		t.Fatalf("Beto's review = %+v, %v", rev, err)
-	}
-	if _, err := s.AddDesignReview(ctx, anaModel.ID, teacher.ID, true, "Boa! Falta a invariante do saldo."); err != nil {
-		t.Fatalf("teacher review: %v", err)
-	}
-	anaModel, _ = s.GetDesignModel(ctx, c.ID, ana.ID)
-	if len(anaModel.Reviews) != 2 || anaModel.Reviews[0].Body != "Cadê o objeto de valor Dinheiro?" {
-		t.Fatalf("Ana's reviews = %+v", anaModel.Reviews)
-	}
-	if p := progress(beto.ID); p.ReviewsGiven != 1 || p.ModelStatus != "submitted" {
-		t.Fatalf("Beto's progress = %+v", p)
+	if p := progress(beto.ID); p != (store.DesignProgress{}) {
+		t.Fatalf("Beto's progress = %+v, want untouched by Ana's", p)
 	}
 
-	// The teacher sees every submitted model without submitting anything.
-	all, err := s.ListPeerDesignModels(ctx, c.ID, teacher.ID, true)
-	if err != nil || len(all) < 2 {
-		t.Fatalf("teacher view = %d models, %v", len(all), err)
+	// Redoing a step clears only that step.
+	if err := s.ResetDesignAnswers(ctx, c.ID, ana.ID, design.StepBuild); err != nil {
+		t.Fatal(err)
+	}
+	if p := progress(ana.ID); p.Built || !p.Guarded {
+		t.Fatalf("progress after reset = %+v", p)
 	}
 }
