@@ -22,3 +22,14 @@ func TestReadinessTurnsOffWhenDraining(t *testing.T) {
 		t.Fatalf("draining = %d, want 503", w.Code)
 	}
 }
+
+func TestVersionReportsTheCommit(t *testing.T) {
+	w := httptest.NewRecorder()
+	Version("abc123")(w, httptest.NewRequest(http.MethodGet, "/api/v1/version", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"version":"abc123"`) {
+		t.Fatalf("version = %d %s", w.Code, w.Body)
+	}
+	if w.Header().Get("Cache-Control") != "no-store" {
+		t.Error("a cached version would lie after a deploy")
+	}
+}

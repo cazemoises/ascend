@@ -45,6 +45,8 @@ x-web: &web
   build:
     context: .
     dockerfile: web/Dockerfile
+    args:
+      ASCEND_VERSION: ${ASCEND_VERSION:-dev}
   restart: unless-stopped
   logging: *logging
   volumes:

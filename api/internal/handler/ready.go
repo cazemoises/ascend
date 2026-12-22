@@ -30,3 +30,13 @@ func (rd *Readiness) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, code, map[string]string{"status": status, "version": rd.version})
 }
+
+// Version tells which commit this instance was built from. The site shows it
+// next to its own, so a half-finished deploy is visible without opening the
+// server.
+func Version(version string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]string{"version": version})
+	}
+}

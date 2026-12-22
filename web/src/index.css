@@ -227,6 +227,8 @@ kbd {
   right: var(--s4);
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--s2);
 }
 
@@ -256,6 +258,28 @@ kbd {
 .app-toolbar__icon-btn:hover {
   color: var(--ink);
   border-color: var(--line-strong);
+}
+
+.version-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s2);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  text-decoration: none;
+}
+
+a.version-tag:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.version-tag.is-outdated {
+  color: var(--warn);
 }
 
 /* ---------- Páginas ---------- */

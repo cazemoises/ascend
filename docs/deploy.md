@@ -26,6 +26,11 @@ pelos nomes `ascend-web-1` e `ascend-api-1`.
 Durante a troca, uma sonda visita o site dez vezes por segundo. O log do deploy termina com a contagem:
 `availability during the deploy: 280 visits, 0 failed`.
 
+## Qual versão está no ar
+
+Logado como professor, o canto superior direito mostra o commit e leva a ele no GitHub. Se a tela e a API
+estiverem em commits diferentes, aparecem os dois: recarregue a página; se continuar, o deploy parou no meio.
+
 ## Voltar para uma versão anterior
 
 No GitHub: Actions → Deploy ascend → Run workflow, com o SHA completo do commit. É o mesmo processo, também

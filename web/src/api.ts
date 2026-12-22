@@ -606,3 +606,8 @@ export function answerDesign(slug: string, step: 'montar' | 'proteger', item: st
 export function resetDesignStep(slug: string, step: 'montar' | 'proteger') {
   return requestJSON<void>(designAnswers(slug, step), { method: 'DELETE' })
 }
+
+// The commit the API is running; the site knows its own from the build.
+export function getApiVersion() {
+  return requestJSON<{ version: string }>('/api/v1/version')
+}

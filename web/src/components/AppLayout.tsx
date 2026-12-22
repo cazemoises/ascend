@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth'
 import { useSharedTheme } from '../lib/sharedTheme'
 import { SoundToggle } from './SoundToggle'
 import { useAscendShellNav } from './useAscendShellNav'
+import { VersionTag } from './VersionTag'
 
 // Sidebar própria removida — navegação e identidade agora vivem só na
 // sidebar do Portal (ver useAscendShellNav.ts e PORTAL_SHELL_PROTOCOL.md
@@ -23,6 +24,7 @@ export function AppLayout() {
         <Outlet />
       </div>
       <div className="app-toolbar">
+        {isRealTeacher ? <VersionTag /> : null}
         {isRealTeacher ? (
           <button
             type="button"

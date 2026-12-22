@@ -58,6 +58,8 @@ jobs:
           file: ${{ matrix.file }}
           push: true
           provenance: false
+          # Only the web image uses it; the others read it at run time.
+          build-args: ${{ matrix.name == 'web' && format('ASCEND_VERSION={0}', github.sha) || '' }}
           tags: ghcr.io/cazemoises/ascend-${{ matrix.name }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.name }}

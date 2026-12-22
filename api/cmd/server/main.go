@@ -218,9 +218,11 @@ func main() {
 	}
 
 	r := router.New(s, pa, rl, routerOpts...)
-	ready := handler.NewReadiness(os.Getenv("ASCEND_VERSION"))
+	version := os.Getenv("ASCEND_VERSION")
+	ready := handler.NewReadiness(version)
 	mux := http.NewServeMux()
 	mux.Handle("GET /readyz", ready)
+	mux.Handle("GET /api/v1/version", handler.Version(version))
 	mux.Handle("/", r)
 	srv := &http.Server{
 		Addr:              addr,

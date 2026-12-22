@@ -6,6 +6,9 @@ COPY web/ .
 # Same-origin requests, routed to the API by the gateway.
 ARG VITE_API_URL="/ascend"
 ENV VITE_API_URL=${VITE_API_URL}
+# The commit this build came from, shown in the corner to the teacher.
+ARG ASCEND_VERSION="dev"
+ENV VITE_APP_VERSION=${ASCEND_VERSION}
 RUN npm run build
 
 FROM nginx:1.27-alpine
