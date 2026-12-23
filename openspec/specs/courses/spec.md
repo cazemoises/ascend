@@ -1,0 +1,78 @@
+# courses Specification
+
+## Purpose
+
+TBD - created by archiving change cursos-e-turmas. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: Course catalog
+The system SHALL list published courses to every authenticated user, saying whether they have access, and SHALL
+list drafts only to teachers.
+
+#### Scenario: Student without the course
+- **WHEN** a student with no active membership lists courses
+- **THEN** the course appears with `access: "locked"`
+
+#### Scenario: Draft course
+- **WHEN** a student requests an unpublished course
+- **THEN** the system responds with 404
+
+### Requirement: Course access
+The system SHALL open a course's lessons to a student only while they belong to a class that includes it and their
+membership has not expired. The last day counts, in São Paulo time.
+
+#### Scenario: Membership ends today
+- **WHEN** a member whose `expires_on` is today opens a lesson
+- **THEN** the lesson opens
+
+#### Scenario: Membership ended yesterday
+- **WHEN** a member whose `expires_on` was yesterday opens a lesson or presses play
+- **THEN** the system responds with 403
+
+#### Scenario: Preview lesson
+- **WHEN** a student without access opens a lesson marked as preview
+- **THEN** the lesson opens, with its video
+
+#### Scenario: Locked lesson leaks nothing
+- **WHEN** a student without access requests the course
+- **THEN** each lesson shows title, summary and length, and neither its notes nor its video
+
+### Requirement: Lesson content
+A lesson SHALL have a title and MAY have a summary, notes in Markdown, a video and an ordered list of exercises.
+Each exercise is a challenge or a design case, and shows whether the student has solved it.
+
+#### Scenario: Unpublished lesson
+- **WHEN** a member opens an unpublished lesson of a published course
+- **THEN** the system responds with 404
+
+#### Scenario: Unknown video link
+- **WHEN** a teacher saves a lesson with a link that is neither Google Drive nor YouTube
+- **THEN** the system responds with 422 and saves nothing
+
+### Requirement: Progress
+The system SHALL let a student mark a lesson as done and undo it, and SHALL report lessons done and exercises
+solved per course.
+
+#### Scenario: Marking a locked lesson
+- **WHEN** a student without access marks a lesson as done
+- **THEN** the system responds with 403
+
+### Requirement: Access request
+A student without a published course SHALL be able to request it. Requesting again changes nothing.
+
+#### Scenario: Already a member
+- **WHEN** a student who has the course requests it
+- **THEN** the system responds with 409
+
+### Requirement: Drive access follows course access
+The system SHALL give a student read access to a Drive video when they press play, and SHALL take it back within 15
+minutes of losing the course.
+
+#### Scenario: Membership expires
+- **WHEN** a membership expires after the student watched a Drive video
+- **THEN** the permission Ascend created is removed from the file
+
+#### Scenario: Access given by hand
+- **WHEN** the teacher shared the file with someone directly in Drive
+- **THEN** the system never removes that permission
