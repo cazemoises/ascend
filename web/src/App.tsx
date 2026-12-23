@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth, RequireTeacher } from './auth/RequireAuth'
+import { BASE } from './lib/base'
 import { AppLayout } from './components/AppLayout'
 import { ClassesPage } from './pages/ClassesPage'
 import { CourseEditPage } from './pages/CourseEditPage'
@@ -22,7 +23,7 @@ import { SubmissionPage } from './pages/SubmissionPage'
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <BrowserRouter basename={BASE}>
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/" element={<ChallengeList />} />

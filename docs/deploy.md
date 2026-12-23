@@ -80,5 +80,5 @@ O mesmo vale entre a tela e a API: um campo novo é opcional até a versão anti
 - [ ] Homologação com o mesmo compose e o mesmo script, outro nome de projeto, e produção por clique.
 - [ ] Um deploy por vez, com sonda medindo falhas e rollback pelo mesmo caminho.
 
-Para copiar: `docker/gateway/`, `scripts/deploy/`, `scripts/staging/`, `docker-compose.staging.yml`, `.github/workflows/`, o bloco `x-api`/`x-web` do
+Para copiar: `docker/gateway/`, `scripts/deploy/`, `scripts/hom/`, `docker-compose.hom.yml`, `.github/workflows/`, o bloco `x-api`/`x-web` do
 `docker-compose.yml`, `api/internal/handler/ready.go` e o fim do `main` em `api/cmd/server/main.go`.

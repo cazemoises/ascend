@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -197,10 +198,10 @@ func main() {
 		slog.Warn("DEV_FAKE_EMAIL ativo — NÃO usar em produção", "email", devFakeEmail)
 	}
 	pa := appmw.NewPangolinAuth(s, devFakeEmail)
-	staging := os.Getenv("ASCEND_ENV") == "staging"
-	if staging {
-		slog.Warn("staging: anyone who reaches this can be anyone")
-		pa = pa.WithTestPeople()
+	hom := os.Getenv("ASCEND_ENV") == "hom"
+	if hom {
+		slog.Warn("homologação: testers can be anyone")
+		pa = pa.WithTestPeople(strings.Split(os.Getenv("ASCEND_TESTERS"), ","))
 	}
 
 	rl := appmw.NewRateLimiter(rdb,
@@ -226,14 +227,14 @@ func main() {
 		slog.Info("lessons disabled: GDRIVE_SA_JSON / GDRIVE_FOLDER_ID not set")
 	}
 
-	if staging {
+	if hom {
 		routerOpts = append(routerOpts, router.WithTestPeople(handler.TestPeople(s)))
 	}
 	if key := os.Getenv("ASAAS_API_KEY"); key != "" {
 		// Follows the environment, not the key: a key pasted in the wrong
 		// place is refused by the provider instead of charging someone.
 		base := payments.AsaasProduction
-		if staging {
+		if hom {
 			base = payments.AsaasSandbox
 		}
 		if v := os.Getenv("ASAAS_URL"); v != "" {

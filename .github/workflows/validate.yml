@@ -20,9 +20,9 @@ jobs:
         env:
           BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: |
-          shellcheck -x scripts/deploy/*.sh scripts/staging/*.sh docker/web/*.sh docker/csharp/run.sh
+          shellcheck -x scripts/deploy/*.sh scripts/hom/*.sh docker/web/*.sh docker/csharp/run.sh
           POSTGRES_USER=x POSTGRES_PASSWORD=x POSTGRES_DB=x docker compose config -q
-          (. scripts/staging/env.sh && docker compose config -q)
+          (. scripts/hom/env.sh && docker compose config -q)
           scripts/deploy/check-migrations.sh "$BASE"
       - uses: actions/setup-go@v5
         with:

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Puts staging back to the known test data (scripts/staging/seed.sql).
+# Puts staging back to the known test data (scripts/hom/seed.sql).
 #
-#   scripts/staging/reset.sh [--if-empty]
+#   scripts/hom/reset.sh [--if-empty]
 #
 # Challenges, design cases and courses come from production. People never do:
 # only the tables listed below are read there, and none of them has any.
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
-# shellcheck source=scripts/staging/env.sh
-. scripts/staging/env.sh
+# shellcheck source=scripts/hom/env.sh
+. scripts/hom/env.sh
 export COMPOSE_IGNORE_ORPHANS=1
 
 CONTENT="challenge_collections challenges test_cases design_cases courses course_lessons course_lesson_items"
@@ -23,7 +23,7 @@ if [ "${1:-}" = --if-empty ] && [ "$(db -d "$POSTGRES_DB" -Atc 'SELECT count(*) 
 fi
 
 color=blue
-[ "$(docker inspect -f '{{.State.Running}}' ascend-staging-api-green-1 2>/dev/null)" = true ] && color=green
+[ "$(docker inspect -f '{{.State.Running}}' ascend-hom-api-green-1 2>/dev/null)" = true ] && color=green
 
 say "Reading the content of production"
 dump=$(mktemp)
@@ -59,6 +59,6 @@ docker compose exec -T "api-$color" wget -qO- http://127.0.0.1:8080/readyz >/dev
 }
 
 say "Test people and courses"
-db -d "$POSTGRES_DB" <scripts/staging/seed.sql
+db -d "$POSTGRES_DB" <scripts/hom/seed.sql
 docker compose start judge
 say "Staging is ready"

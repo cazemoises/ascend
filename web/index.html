@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="ascend-base" content="/ascend/" />
     <title>Ascend</title>
     <meta name="description" content="Trilhas de programação com correção na hora, aulas gravadas e casos de design." />
     <meta name="robots" content="noindex" />
@@ -13,7 +14,9 @@
       // sidebar. Aberto direto, manda para lá e guarda o caminho pedido, que o
       // iframe retoma ao carregar. Em desenvolvimento local não há Portal.
       (function () {
-        var key = 'ascend.destino';
+        // "/ascend/", ou "/ascend-hom/" em homologação.
+        var base = document.querySelector('meta[name="ascend-base"]').content;
+        var key = 'ascend.destino' + base;
         var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
         try {
           if (window.top === window.self) {
@@ -22,12 +25,12 @@
           } else {
             var wanted = sessionStorage.getItem(key);
             sessionStorage.removeItem(key);
-            if (wanted && wanted.indexOf('/ascend/') === 0) history.replaceState(null, '', wanted);
+            if (wanted && wanted.indexOf(base) === 0) history.replaceState(null, '', wanted);
           }
         } catch (e) {}
         if (window.top === window.self && !local) {
           document.documentElement.style.display = 'none';
-          location.replace('/#ascend');
+          location.replace('/#' + base.replace(/\//g, ''));
         }
       })();
     </script>

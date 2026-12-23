@@ -2,7 +2,7 @@
 # Checks, on staging, what would hurt most in production: who can open what,
 # and the judge with a real submission. Needs the data from reset.sh.
 #
-#   scripts/staging/smoke.sh [base url]
+#   scripts/hom/smoke.sh [base url]
 set -Eeuo pipefail
 API="${1:-http://127.0.0.1:8089}/ascend/api/v1"
 failed=0

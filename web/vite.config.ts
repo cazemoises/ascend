@@ -7,6 +7,11 @@ export default defineConfig(({ mode }) => {
   return {
     base: '/ascend/',
     plugins: [react()],
+    experimental: {
+      // Scripts and styles point to each other relatively, so index.html is
+      // the only file that depends on the path (docker/web/30-base-path.sh).
+      renderBuiltUrl: (_file, { hostType }) => (hostType === 'html' ? undefined : { relative: true }),
+    },
     server: {
       port: 8000,
       host: true,

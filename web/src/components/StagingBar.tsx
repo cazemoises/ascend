@@ -3,17 +3,19 @@ import { NavLink } from 'react-router-dom'
 
 import { listTestPeople } from '../api'
 import { useAuth } from '../auth/useAuth'
+import { BASE, IS_HOM } from '../lib/base'
 import { useNavItems } from './useAscendShellNav'
 
 const COOKIE = 'ascend_as'
 const OTHER = 'outra'
 
-// Staging is only reached through a tunnel, so on localhost; anywhere else
-// this never even asks the API.
-const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+// Production never even asks the API who it could be.
+const enabled = IS_HOM || import.meta.env.DEV
+// Inside the portal, its sidebar already has the navigation.
+const embedded = window.parent !== window
 
 function become(email: string) {
-  document.cookie = `${COOKIE}=${encodeURIComponent(email)}; path=/; max-age=2592000; samesite=strict`
+  document.cookie = `${COOKIE}=${encodeURIComponent(email)}; path=${IS_HOM ? BASE : '/'}; max-age=2592000; samesite=strict`
   location.reload()
 }
 
@@ -25,7 +27,7 @@ export function StagingBar() {
   const [typing, setTyping] = useState(false)
 
   useEffect(() => {
-    if (!local) return
+    if (!enabled) return
     let active = true
     listTestPeople()
       .then((list) => active && setPeople(list))
@@ -67,13 +69,13 @@ export function StagingBar() {
           </select>
         </label>
       )}
-      <nav aria-label="Seções">
+      {embedded ? null : <nav aria-label="Seções">
         {items.map((item) => (
           <NavLink key={item.id} to={item.path} end={item.path === '/'}>
             {item.label}
           </NavLink>
         ))}
-      </nav>
+      </nav>}
     </div>
   )
 }

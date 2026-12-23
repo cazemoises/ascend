@@ -283,9 +283,27 @@ func TestPayments(t *testing.T) {
 	if w := do(r, as, "GET", "/auth/me", nil); w.Code != 401 {
 		t.Errorf("production accepted the test cookie: %d", w.Code)
 	}
-	staging := router.New(s, appmw.NewPangolinAuth(s, "").WithTestPeople(), nil, router.WithCourses(cs))
-	if w := do(staging, as, "GET", "/auth/me", nil); w.Code != 200 || !strings.Contains(w.Body.String(), teacher) {
-		t.Errorf("staging as teacher = %d %s", w.Code, w.Body)
+	hom := router.New(s, appmw.NewPangolinAuth(s, "").WithTestPeople([]string{"P-Testador@example.com"}), nil, router.WithCourses(cs))
+	for _, tt := range []struct {
+		name, host, signedIn string
+		want                 int
+	}{
+		{"tester through the portal", "site.example.com", "p-testador@example.com", 200},
+		{"student through the portal", "site.example.com", buyer, 403},
+		{"nobody signed in", "site.example.com", "", 403},
+		{"tunnel", "localhost:8089", "", 200},
+	} {
+		req := httptest.NewRequest("GET", "/api/v1/auth/me", nil)
+		req.Host = tt.host
+		req.Header.Set("Cookie", as["Cookie"].(string))
+		if tt.signedIn != "" {
+			req.Header.Set("Remote-Email", tt.signedIn)
+		}
+		w := httptest.NewRecorder()
+		hom.ServeHTTP(w, req)
+		if w.Code != tt.want || (tt.want == 200) != strings.Contains(w.Body.String(), teacher) {
+			t.Errorf("%s: %d %s", tt.name, w.Code, w.Body)
+		}
 	}
 	if w := do(r, m{"Remote-Email": teacher}, "GET", "/test-people", nil); w.Code != 404 {
 		t.Errorf("production lists people: %d", w.Code)

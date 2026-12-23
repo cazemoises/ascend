@@ -104,7 +104,7 @@ services:
       default:
       shared-services:
         # What the portal's Caddyfile calls.
-        aliases: [ascend-web-1, ascend-api-1]
+        aliases: ["${COMPOSE_PROJECT_NAME:-ascend}-web-1", "${COMPOSE_PROJECT_NAME:-ascend}-api-1"]
 
   api-blue: *api
   api-green:
@@ -167,4 +167,3 @@ networks:
   # gateway is on it.
   shared-services:
     external: true
-    name: ${ASCEND_EDGE_NETWORK:-shared-services}

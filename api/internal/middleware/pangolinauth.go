@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -26,17 +27,46 @@ const remoteEmailHeader = "Remote-Email"
 type PangolinAuth struct {
 	store        *store.Store
 	devFakeEmail string
-	testPeople   bool
+	testers      map[string]bool // nil outside homologação
 }
 
 // TestPersonCookie says who a tester in staging wants to be.
 const TestPersonCookie = "ascend_as"
 
-// WithTestPeople accepts the identity in TestPersonCookie. For staging only:
-// it lets whoever reaches the site be anyone.
-func (m *PangolinAuth) WithTestPeople() *PangolinAuth {
-	m.testPeople = true
+// WithTestPeople accepts the identity in TestPersonCookie, from whoever is in
+// testers or came through a tunnel to the machine itself, and keeps everyone
+// else out. For homologação only: a tester can be anyone.
+func (m *PangolinAuth) WithTestPeople(testers []string) *PangolinAuth {
+	m.testers = map[string]bool{}
+	for _, t := range testers {
+		if t = normalizeEmail(t); t != "" {
+			m.testers[t] = true
+		}
+	}
 	return m
+}
+
+// testerAs says who a request in homologação is, and whether it may be there.
+func (m *PangolinAuth) testerAs(r *http.Request, signedIn string) (email string, ok bool) {
+	if signedIn != "" {
+		ok = m.testers[signedIn]
+	} else {
+		// No identity: the portal always sends one, so only a tunnel is fine.
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		ok = host == "localhost" || host == "127.0.0.1"
+	}
+	if !ok {
+		return "", false
+	}
+	if c, err := r.Cookie(TestPersonCookie); err == nil {
+		if as, err := url.QueryUnescape(c.Value); err == nil && strings.Contains(as, "@") {
+			return normalizeEmail(as), true
+		}
+	}
+	return signedIn, true
 }
 
 // NewPangolinAuth wires the middleware to the user store. devFakeEmail
@@ -50,11 +80,11 @@ func NewPangolinAuth(s *store.Store, devFakeEmail string) *PangolinAuth {
 func (m *PangolinAuth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		email := normalizeEmail(r.Header.Get(remoteEmailHeader))
-		if email == "" && m.testPeople {
-			if c, err := r.Cookie(TestPersonCookie); err == nil {
-				if as, err := url.QueryUnescape(c.Value); err == nil && strings.Contains(as, "@") {
-					email = normalizeEmail(as)
-				}
+		if m.testers != nil {
+			var ok bool
+			if email, ok = m.testerAs(r, email); !ok {
+				writeJSONError(w, http.StatusForbidden, "a homologação é só para quem testa o Ascend")
+				return
 			}
 		}
 		if email == "" {

@@ -1,7 +1,11 @@
 # Homologação: como testar antes de publicar
 
 Homologação é uma cópia do Ascend na mesma VM, com banco, fila e juiz próprios. O dinheiro é de mentira e as pessoas são
-inventadas. Só abre por túnel SSH: não existe endereço público.
+inventadas.
+
+**Endereço: https://moises-server.learnops.duckdns.org/#ascend-hom**
+
+Só entra quem é professor em produção. Os alunos usam o mesmo login do portal e recebem um 403.
 
 ## O caminho de uma mudança
 
@@ -20,7 +24,7 @@ O push nunca mexe em produção.
 3. **No seu computador**, guarde a chave no GitHub. O comando pede o valor sem mostrar na tela:
 
 ```
-gh secret set ASAAS_API_KEY_HOMOLOGACAO --repo cazemoises/ascend
+gh secret set ASAAS_API_KEY_HOM --repo cazemoises/ascend
 ```
 
 Sem a chave tudo funciona, mas os cursos com preço mostram "Pedir acesso". Depois de guardar, faça um push ou rode de novo
@@ -29,17 +33,15 @@ o último workflow "Homologação".
 **2. Vídeo do Drive (opcional)**
 
 Crie no Drive uma pasta só para testes, compartilhe com a service account como Editora e guarde o ID em
-`GDRIVE_FOLDER_ID_HOMOLOGACAO`. Não use a pasta das aulas de verdade.
+`GDRIVE_FOLDER_ID_HOM`. Não use a pasta das aulas de verdade.
 
 ## Abrir
 
-**No seu computador**, deixe este comando rodando:
+https://moises-server.learnops.duckdns.org/#ascend-hom, com o seu login de sempre. A barra amarela no topo diz que é
+homologação e troca quem você é.
 
-```
-ssh -N -L 8089:127.0.0.1:8089 vm
-```
-
-Abra http://localhost:8089/ascend/. A barra amarela no topo diz que é homologação e troca quem você é.
+Se o portal estiver fora do ar, **no seu computador**: `ssh -N -L 8089:127.0.0.1:8089 vm` e abra
+http://localhost:8089/ascend-hom/.
 
 ## A massa
 
@@ -118,7 +120,6 @@ cobrança e um token de 32 caracteres ou mais, guardado também em `ASAAS_WEBHOO
 ## Limites
 
 - Homologação divide a VM com produção. Tem teto de CPU e memória, mas não faça teste de carga nela em horário de aula.
-- O Pangolin e o portal não são testados aqui: não existe barra lateral, e a navegação fica na barra amarela.
 - Os dois ambientes leem o `docker/gateway/Caddyfile` da mesma pasta na VM. Uma mudança nele que ainda não foi publicada só chega à
   produção se o gateway reiniciar antes: publique logo ou desfaça.
 - Quem compra ainda precisa de um login no Pangolin.

@@ -1,6 +1,9 @@
 // Empty string = same-origin (production behind nginx); dev talks to the Go
 // server directly.
-export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+import { BASE } from './lib/base'
+
+// Built, the API is under the site's own path; in development, wherever .env says.
+export const API_BASE_URL = import.meta.env.PROD ? BASE.slice(0, -1) : (import.meta.env.VITE_API_URL ?? 'http://localhost:8080')
 
 export type UserRole = 'student' | 'teacher'
 
@@ -750,7 +753,7 @@ export const buyCourse = (slug: string, payer: { name: string; cpf: string }) =>
 export const cancelPurchase = (slug: string) => send<void>('DELETE', `${coursePath(slug)}/purchase`)
 export const listSales = () => requestJSON<Sale[]>('/api/v1/sales')
 
-// Only answered in staging: who a tester can be.
+// Only answered in homologação: who a tester can be.
 export const listTestPeople = () => requestJSON<{ email: string; role: UserRole }[]>('/api/v1/test-people')
 
 export const getCourseLesson = (slug: string, id: string) => requestJSON<CourseLesson>(courseLessonPath(slug, id))

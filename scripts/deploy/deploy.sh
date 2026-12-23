@@ -3,7 +3,7 @@
 #
 #   ASCEND_VERSION=<commit> scripts/deploy/deploy.sh
 #
-# scripts/staging/env.sh, sourced first, makes the same script deploy staging.
+# scripts/hom/env.sh, sourced first, makes the same script deploy staging.
 #
 # The new version comes up next to the one serving. Traffic only moves once
 # the new one is healthy; if it never is, it's removed and nothing changes for

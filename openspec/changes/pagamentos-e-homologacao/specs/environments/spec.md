@@ -1,8 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Isolated staging
-Staging SHALL have its own database, queue and judge, listen only on the machine itself, and use the payment
-provider's test environment.
+Staging SHALL have its own database, queue and judge, use the payment provider's test environment, and admit only
+people who are teachers in production.
+
+#### Scenario: Student opens staging
+- **WHEN** a student signed in to the portal calls staging
+- **THEN** the system responds with 403
 
 #### Scenario: Switching person
 - **WHEN** a tester picks a person in staging

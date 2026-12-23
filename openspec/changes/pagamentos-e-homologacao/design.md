@@ -21,9 +21,10 @@ Pagou o mês que vence no dia D: acesso até D + 1 mês + 3 dias de folga. Só a
 Garantido por índice. Antes de criar no Asaas, procura pelo `externalReference`: clique duplo ou resposta perdida não
 viram duas assinaturas. Quem não paga em 7 dias, ou fica 30 dias sem renovar, tem a cobrança cancelada.
 
-### 6. Homologação fechada
-Escuta só em 127.0.0.1 e é aberta por túnel SSH. Não passa pelo Pangolin, então uma barra na tela troca de pessoa.
-Isso só existe com `ASCEND_ENV=staging`.
+### 6. Homologação em /ascend-hom, só para professor
+Fica no mesmo domínio, então o Pangolin já exige login. Como os alunos têm esse login e lá um testador pode ser qualquer
+pessoa, a API só aceita quem é professor em produção; o deploy lê essa lista do banco de produção. A mesma imagem serve
+os dois caminhos: só o `index.html` conhece o endereço, e o container o ajusta ao subir.
 
 ### 7. Massa sem dado pessoal
 O banco de homologação recebe de produção uma lista fechada de tabelas de conteúdo (desafios, casos, cursos). Usuário,

@@ -38,6 +38,9 @@
 }
 
 :80 {
+	# Homologação lives under another path (scripts/hom); from here on it's the
+	# same as production.
+	uri strip_prefix /ascend-hom
 	@api path /ascend/api/* /api/* /readyz /healthz
 	handle @api {
 		uri strip_prefix /ascend
