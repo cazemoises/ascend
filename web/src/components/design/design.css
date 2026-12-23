@@ -1,10 +1,6 @@
 /* Jornada de design. Usa os tokens de index.css: um destaque (índigo),
    verde e vermelho só como certo e errado. Espaços em múltiplos de 4. */
 
-.design-page {
-  max-width: 1088px;
-}
-
 .design-lead {
   max-width: 64ch;
   margin: 0 0 24px;

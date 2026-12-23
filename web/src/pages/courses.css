@@ -111,10 +111,6 @@
   gap: 0 var(--s3);
 }
 
-.course-lesson {
-  max-width: 960px;
-}
-
 .course-notes {
   margin-top: var(--s8);
 }
@@ -133,10 +129,6 @@
 }
 
 /* Edição */
-
-.course-edit {
-  max-width: 900px;
-}
 
 .course-edit__bar {
   display: flex;
@@ -390,5 +382,5 @@ input.title-input:hover:not(:focus):not([type='checkbox']) {
 }
 
 .form-pair--price {
-  grid-template-columns: 160px 200px;
+  grid-template-columns: minmax(0, 160px) minmax(0, 200px);
 }

@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, type Params, Route, Routes, useLocation, useParams } from 'react-router-dom'
 
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth, RequireTeacher } from './auth/RequireAuth'
@@ -26,6 +26,12 @@ const StudentsOverviewPage = lazy(() => import('./pages/StudentsOverviewPage').t
 const SubmissionHistoryPage = lazy(() => import('./pages/SubmissionHistoryPage').then((m) => ({ default: m.SubmissionHistoryPage })))
 const SubmissionPage = lazy(() => import('./pages/SubmissionPage').then((m) => ({ default: m.SubmissionPage })))
 
+function Moved({ to }: { to: (params: Readonly<Params>) => string }) {
+  const params = useParams()
+  const { search } = useLocation()
+  return <Navigate to={to(params) + search} replace />
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -48,9 +54,13 @@ function App() {
             <Route path="/turmas" element={<RequireTeacher><ClassesPage /></RequireTeacher>} />
             <Route path="/aulas" element={<RequireAuth><LessonsPage /></RequireAuth>} />
             <Route path="/progresso" element={<RequireTeacher><StudentsOverviewPage /></RequireTeacher>} />
-            <Route path="/submissions" element={<RequireAuth><SubmissionHistoryPage /></RequireAuth>} />
-            <Route path="/challenges/:id" element={<RequireAuth><ChallengePage /></RequireAuth>} />
-            <Route path="/challenges/:id/submissions/:subId" element={<RequireAuth><SubmissionPage /></RequireAuth>} />
+            <Route path="/historico" element={<RequireAuth><SubmissionHistoryPage /></RequireAuth>} />
+            <Route path="/desafios/:id" element={<RequireAuth><ChallengePage /></RequireAuth>} />
+            <Route path="/desafios/:id/envios/:subId" element={<RequireAuth><SubmissionPage /></RequireAuth>} />
+            {/* Addresses from before, still in people's bookmarks and messages. */}
+            <Route path="/submissions" element={<Moved to={() => '/historico'} />} />
+            <Route path="/challenges/:id" element={<Moved to={(p) => `/desafios/${p.id}`} />} />
+            <Route path="/challenges/:id/submissions/:subId" element={<Moved to={(p) => `/desafios/${p.id}/envios/${p.subId}`} />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

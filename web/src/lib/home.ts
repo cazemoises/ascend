@@ -24,7 +24,7 @@ export function resumeChallenge(challenges: Challenge[]): Resume | null {
     key: 'desafio',
     where: track.title,
     title: next.title,
-    to: `/challenges/${next.id}`,
+    to: `/desafios/${next.id}`,
     action: solved > 0 ? 'Resolver' : 'Começar',
     done: solved,
     total,

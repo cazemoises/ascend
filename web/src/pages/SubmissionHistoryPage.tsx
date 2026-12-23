@@ -167,8 +167,8 @@ function Versions({ group }: { group: ChallengeHistory }) {
         </>
       ) : null}
       <div className="versions__links">
-        <Link to={`/challenges/${group.challengeId}`}>Abrir o desafio</Link>
-        <Link to={`/challenges/${group.challengeId}/submissions/${current.id}`}>Ver o resultado completo</Link>
+        <Link to={`/desafios/${group.challengeId}`}>Abrir o desafio</Link>
+        <Link to={`/desafios/${group.challengeId}/envios/${current.id}`}>Ver o resultado completo</Link>
       </div>
     </div>
   )

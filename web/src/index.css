@@ -291,6 +291,12 @@ a.version-tag:hover {
   padding: var(--s12) var(--s8) var(--s16);
 }
 
+/* Pages of forms and text are narrower inside the same frame, so the left
+   edge stays put from one page to the next. */
+:where(.home, .course-edit, .course-lesson, .page-shell--submission) > * {
+  max-width: 860px;
+}
+
 .page-head {
   display: grid;
   gap: var(--s2);
@@ -1259,10 +1265,6 @@ label {
 
 /* ---------- Editor de desafio (professor) ---------- */
 
-.studio {
-  max-width: 960px;
-}
-
 .studio form {
   display: grid;
   gap: var(--s6);
@@ -2006,7 +2008,6 @@ label {
   display: grid;
   gap: var(--s8);
   justify-items: stretch;
-  max-width: 920px;
 }
 
 .page-shell--submission > .back-link,

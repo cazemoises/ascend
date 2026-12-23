@@ -3,7 +3,6 @@
 .home {
   display: grid;
   gap: var(--s10);
-  max-width: 860px;
 }
 
 .home__notice {

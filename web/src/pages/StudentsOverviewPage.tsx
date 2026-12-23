@@ -63,7 +63,7 @@ export function StudentsOverviewPage() {
               <li key={student.student_id}>
                 <h2>{shortName(student.email)}</h2>
                 <p>
-                  {main.total_attempts} tentativas em <Link to={`/challenges/${main.challenge_id}`}>{main.challenge_title}</Link>. {stuckReason(main)}
+                  {main.total_attempts} tentativas em <Link to={`/desafios/${main.challenge_id}`}>{main.challenge_title}</Link>. {stuckReason(main)}
                   {others.length > 0 ? ` Travou também em mais ${others.length}.` : ''}
                 </p>
                 <button type="button" className="link-btn" onClick={() => openStudent(student.student_id)}>
@@ -79,7 +79,7 @@ export function StudentsOverviewPage() {
                 <h2>{shortName(student.email)}</h2>
                 <p>
                   {daysAgo(last.attempt.created_at)} dias sem enviar. Parou em{' '}
-                  <Link to={`/challenges/${last.challenge.challenge_id}`}>{last.challenge.challenge_title}</Link>.
+                  <Link to={`/desafios/${last.challenge.challenge_id}`}>{last.challenge.challenge_title}</Link>.
                 </p>
                 <button type="button" className="link-btn" onClick={() => openStudent(student.student_id)}>
                   Ver as tentativas
@@ -191,7 +191,7 @@ function DetailRow({ challenge }: { challenge: StudentChallengeSummary }) {
         <ol className="attempts disclose">
           {challenge.attempts.map((a) => (
             <li key={a.submission_id}>
-              <Link to={`/challenges/${challenge.challenge_id}/submissions/${a.submission_id}`}>{text(a)}</Link>
+              <Link to={`/desafios/${challenge.challenge_id}/envios/${a.submission_id}`}>{text(a)}</Link>
               <span className="muted">
                 {languageLabel(a.language)}, {whenText(a.created_at)}
               </span>

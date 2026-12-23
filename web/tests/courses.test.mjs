@@ -16,6 +16,7 @@ test('progress line for who has the course and who does not', () => {
   const c = { lessons: 7, lessons_done: 1, exercises: 1, exercises_solved: 0 }
   assert.equal(progressLine({ ...c, open: false }), '7 aulas, 1 exercício')
   assert.equal(progressLine({ ...c, open: true }), '1 de 7 aulas, 0 de 1 exercício')
+  assert.equal(progressLine({ ...c, exercises: 0, open: true }), '1 de 7 aulas')
 })
 
 test('the next lesson skips the ones done and the locked ones', () => {
@@ -26,7 +27,7 @@ test('the next lesson skips the ones done and the locked ones', () => {
 
 test('an exercise opened from a lesson knows the way back', () => {
   const path = itemPath({ kind: 'challenge', ref: 'x1' }, 'poo', 'l1')
-  assert.equal(path, '/challenges/x1?curso=poo&aula=l1')
+  assert.equal(path, '/desafios/x1?curso=poo&aula=l1')
   assert.equal(returnPath(new URLSearchParams(path.split('?')[1])), '/cursos/poo/aulas/l1')
   assert.equal(returnPath(new URLSearchParams('curso=poo')), null)
 })

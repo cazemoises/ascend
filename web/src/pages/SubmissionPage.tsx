@@ -101,7 +101,7 @@ export function SubmissionPage() {
   if (error && !submission) {
     return (
       <main className="page-shell">
-        <BackLink to="/submissions">Histórico</BackLink>
+        <BackLink to="/historico">Histórico</BackLink>
         <ErrorState title="Não consegui abrir este envio" message={error} />
       </main>
     )
@@ -109,7 +109,7 @@ export function SubmissionPage() {
 
   return (
     <main className="page-shell page-shell--submission">
-      <BackLink to={`/challenges/${id}`}>Voltar ao desafio</BackLink>
+      <BackLink to={`/desafios/${id}`}>Voltar ao desafio</BackLink>
       {loading ? <p className="status-message" role="status">Carregando resultado…</p> : null}
 
       {submission && submission.status === 'pending' ? (
@@ -128,7 +128,7 @@ export function SubmissionPage() {
               <code>{submission.source_code}</code>
             </pre>
           </section>
-          <Link className="btn" to={`/challenges/${id}`}>
+          <Link className="btn" to={`/desafios/${id}`}>
             Abrir o desafio
           </Link>
         </>

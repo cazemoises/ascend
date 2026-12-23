@@ -56,16 +56,14 @@ function buildNavItems(isAuthenticated: boolean, isTeacher: boolean, sections: S
   if (isAuthenticated) items.push({ id: 'design', label: 'design de domínio', path: '/design', icon: ICON_DESIGN })
   if (isAuthenticated && sections.courses) items.push({ id: 'courses', label: 'cursos', path: '/cursos', icon: ICON_COURSES })
   if (isAuthenticated && sections.recordings) items.push({ id: 'lessons', label: 'aulas', path: '/aulas', icon: ICON_LESSONS })
-  if (isAuthenticated) items.push({ id: 'history', label: 'histórico', path: '/submissions', icon: ICON_HISTORY })
+  if (isAuthenticated) items.push({ id: 'history', label: 'histórico', path: '/historico', icon: ICON_HISTORY })
   if (isTeacher) items.push({ id: 'progress', label: 'turma', path: '/progresso', icon: ICON_STUDENTS })
   if (isTeacher) items.push({ id: 'access', label: 'acessos', path: '/turmas', icon: ICON_ACCESS })
   return items
 }
 
 function activeIdForPath(pathname: string, items: NavItemDef[]): string | null {
-  // Um desafio aberto (/challenges/…) continua sendo "desafios".
-  const path = pathname.startsWith('/challenges/') ? '/desafios' : pathname
-  const match = items.find((item) => (item.path === '/' ? path === '/' : path === item.path || path.startsWith(`${item.path}/`)))
+  const match = items.find((item) => (item.path === '/' ? pathname === '/' : pathname === item.path || pathname.startsWith(`${item.path}/`)))
   return match?.id ?? null
 }
 

@@ -100,7 +100,7 @@ function NextChallenge({ challenge }: { challenge: Challenge }) {
       </div>
       {short ? <SampleIO input={sample.input} output={sample.expected_output} sql={challenge.language === 'sql'} /> : null}
       <div className="next__go">
-        <Link className="btn btn--primary" to={`/challenges/${challenge.id}`}>
+        <Link className="btn btn--primary" to={`/desafios/${challenge.id}`}>
           Resolver
         </Link>
         <span className="muted">
@@ -179,7 +179,7 @@ function LevelSteps({
                 <NextChallenge challenge={challenge} />
               ) : (
                 <div className="step__row">
-                  <Link to={`/challenges/${challenge.id}`}>
+                  <Link to={`/desafios/${challenge.id}`}>
                     {challenge.title}
                     {challenge.solved ? <span className="sr-only"> (resolvido)</span> : null}
                   </Link>

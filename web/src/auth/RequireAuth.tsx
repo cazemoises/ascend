@@ -1,6 +1,21 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
+import { usePageTitle } from '../lib/usePageTitle'
 import { useAuth } from './useAuth'
+
+function Closed({ title, text }: { title: string; text: string }) {
+  usePageTitle(title)
+  return (
+    <main className="page-shell">
+      <header className="page-head">
+        <h1>{title}</h1>
+        <p className="page-head__lead">{text}</p>
+      </header>
+      <Link className="btn" to="/">Ir para o painel</Link>
+    </main>
+  )
+}
 
 // Route guard: identity comes from Pangolin (or DEV_FAKE_EMAIL locally),
 // never from a login form, so there is nowhere to redirect an unidentified
@@ -12,7 +27,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return null
   }
   if (!isAuthenticated) {
-    return <p className="status-message">Sem acesso. Sua identidade não foi reconhecida.</p>
+    return <Closed title="Não sei quem é você" text="Entre pelo portal. Se já entrou, saia e entre de novo." />
   }
   return <>{children}</>
 }
@@ -26,7 +41,7 @@ export function RequireTeacher({ children }: { children: ReactNode }) {
     return null
   }
   if (!isAuthenticated || !isTeacher) {
-    return <p className="status-message">Sem acesso. Esta área é restrita a professores.</p>
+    return <Closed title="Só para professores" text="Esta tela é de quem dá aula. Seus desafios e cursos estão no painel." />
   }
   return <>{children}</>
 }

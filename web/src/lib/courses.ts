@@ -31,8 +31,8 @@ export function parsePrice(text: string): number | null {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export function progressLine(c: Pick<CourseSummary, 'open' | 'lessons' | 'lessons_done' | 'exercises' | 'exercises_solved'>): string {
-  if (!c.open) return `${plural(c.lessons, 'aula', 'aulas')}, ${plural(c.exercises, 'exercício', 'exercícios')}`
-  return `${c.lessons_done} de ${plural(c.lessons, 'aula', 'aulas')}, ${c.exercises_solved} de ${plural(c.exercises, 'exercício', 'exercícios')}`
+  const lessons = plural(c.lessons, 'aula', 'aulas')
+  return [c.open ? `${c.lessons_done} de ${lessons}` : lessons, exercisesLine(c)].filter(Boolean).join(', ')
 }
 
 // One lesson's exercises: how many there are, and how many are solved once
@@ -51,7 +51,7 @@ export function nextLesson(outline: CourseLessonSummary[]): CourseLessonSummary 
 // The exercise's page, knowing which lesson to come back to.
 export function itemPath(item: Pick<CourseItem, 'kind' | 'ref'>, slug: string, lessonId: string): string {
   const back = `curso=${encodeURIComponent(slug)}&aula=${encodeURIComponent(lessonId)}`
-  return item.kind === 'design' ? `/design/${item.ref}?${back}` : `/challenges/${item.ref}?${back}`
+  return item.kind === 'design' ? `/design/${item.ref}?${back}` : `/desafios/${item.ref}?${back}`
 }
 
 export function lessonPath(slug: string, lessonId: string): string {

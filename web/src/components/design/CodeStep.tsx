@@ -24,7 +24,7 @@ export function CodeStep({ designCase, onGoToBuild }: Props) {
             : 'O desafio já traz o esqueleto pronto. Você preenche os métodos, e os testes tentam quebrar cada regra.'}
         </p>
         <div className="guided__actions">
-          <Link className={progress.solved ? 'btn' : 'btn btn--primary'} to={`/challenges/${challengeId}`}>
+          <Link className={progress.solved ? 'btn' : 'btn btn--primary'} to={`/desafios/${challengeId}`}>
             {progress.solved ? 'Abrir o desafio de novo' : 'Abrir o desafio'}
           </Link>
         </div>
