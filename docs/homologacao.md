@@ -69,7 +69,8 @@ Os desafios e os seus cursos vêm de produção. Aluno, envio e turma, nunca.
 
 ## Roteiro (uns 15 minutos)
 
-Uma parte já é conferida sozinha a cada push: quem abre o quê, e o juiz com Python e C#. Confira à mão:
+Uma parte já é conferida sozinha a cada push: quem abre o quê, o juiz com Python e C#, e uma compra completa no Asaas de
+testes (pagar, abrir, estornar, cancelar). Confira à mão:
 
 **Comprar**
 1. Seja `visitante` e abra "Teste: curso por assinatura". A aula paga tem cadeado.

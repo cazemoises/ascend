@@ -105,6 +105,8 @@ jobs:
         run: scripts/hom/reset.sh
       - name: Check who opens what, and the judge
         run: scripts/hom/smoke.sh
+      - name: Buy a course in the provider's sandbox
+        run: scripts/hom/purchase.sh
       - name: Approve this version for production
         if: github.event_name == 'push'
         env:
