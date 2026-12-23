@@ -327,8 +327,8 @@
 }
 
 .workspace__insights {
-  border-top: 1px solid var(--code-line);
-  color: var(--code-ink);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
 }
 
 .workspace__insights-toggle {
@@ -340,7 +340,7 @@
   padding: 0 var(--s4);
   border: 0;
   background: transparent;
-  color: var(--code-muted);
+  color: var(--ink-2);
   font: inherit;
   font-size: var(--t-s);
   text-align: left;
@@ -348,46 +348,13 @@
 }
 
 .workspace__insights-toggle:hover {
-  color: var(--code-ink);
+  color: var(--ink);
 }
 
 .workspace__insights-body {
   display: grid;
   gap: var(--s3);
-  max-height: 34vh;
-  overflow-y: auto;
   padding: 0 var(--s4) var(--s4);
-}
-
-.workspace__insights .studio__mode-tabs {
-  border-color: var(--code-line);
-  background: transparent;
-}
-
-.workspace__insights .studio__mode-tab {
-  color: var(--code-muted);
-}
-
-.workspace__insights .studio__mode-tab--active {
-  background: color-mix(in srgb, #fff 7%, var(--code-bg));
-  color: var(--code-ink);
-  box-shadow: none;
-}
-
-.workspace__insights .datagrid {
-  border-color: var(--code-line);
-  background: transparent;
-}
-
-.workspace__insights .datagrid th,
-.workspace__insights .datagrid td {
-  border-color: var(--code-line);
-  color: var(--code-ink);
-}
-
-.workspace__insights .muted,
-.workspace__insights .datagrid th {
-  color: var(--code-muted);
 }
 
 .audit-caret {
@@ -415,11 +382,12 @@
 }
 
 .metrics-highlight--muted {
-  color: var(--code-muted);
+  color: var(--ink-2);
 }
 
 .histogram {
   display: flex;
+  margin-top: var(--s5);
   align-items: flex-end;
   gap: 3px;
   height: 96px;
@@ -455,12 +423,12 @@
 .histogram__axis {
   display: flex;
   justify-content: space-between;
-  color: var(--code-muted);
+  color: var(--ink-2);
   font-size: var(--t-s);
   font-variant-numeric: tabular-nums;
 }
 
 .histogram__caption {
-  color: var(--code-muted);
+  color: var(--ink-2);
   font-size: var(--t-s);
 }

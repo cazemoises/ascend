@@ -222,7 +222,7 @@ kbd {
 }
 
 .app-toolbar {
-  position: fixed;
+  position: absolute;
   top: var(--s3);
   right: var(--s4);
   z-index: 20;

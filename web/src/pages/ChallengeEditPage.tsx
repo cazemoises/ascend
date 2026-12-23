@@ -258,7 +258,7 @@ function Editor({ id }: { id?: string }) {
           <nav className="studio__breadcrumbs" aria-label="Breadcrumb">
             <Link to="/desafios">Desafios</Link>
             <span className="studio__breadcrumb-sep">/</span>
-            <strong>{id ? 'Editar desafio' : 'Novo desafio'}</strong>
+            <h1>{id ? 'Editar desafio' : 'Novo desafio'}</h1>
           </nav>
           <div className="studio__actions">
             <button

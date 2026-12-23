@@ -93,18 +93,17 @@ export function ChallengeInsights({ stats, submissions }: { stats: ChallengeStat
             {tab === 'metrics' ? (
               stats !== null && stats.total_runs > 0 ? (
                 <div className="panel metrics-panel">
-                  {stats.faster_than_pct !== null ? (
-                    <p className="metrics-highlight">
-                      Seu código foi mais rápido que{' '}
-                      <strong>{stats.faster_than_pct}%</strong> das submissões para este
-                      desafio.
-                    </p>
-                  ) : (
-                    <p className="metrics-highlight metrics-highlight--muted">
-                      Envie uma solução aceita para ver sua posição na distribuição.
-                    </p>
-                  )}
-                  <Histogram stats={stats} />
+                  {stats.user_best_ms === null ? (
+                <p className="metrics-highlight metrics-highlight--muted">
+                  Envie uma solução aceita para ver onde seu tempo fica entre os outros.
+                </p>
+              ) : (
+                <p className="metrics-highlight">
+                  Seu melhor tempo foi <strong>{stats.user_best_ms} ms</strong>
+                  {stats.faster_than_pct ? `, mais rápido que ${stats.faster_than_pct}% das soluções aceitas.` : '.'}
+                </p>
+              )}
+              <Histogram stats={stats} />
                 </div>
               ) : (
                 <p className="status-message">
