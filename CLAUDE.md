@@ -62,7 +62,9 @@ them in a Docker sandbox, runs test cases, and returns a verdict.
 - api/Dockerfile: multi-stage, static stripped binary, non-root user, healthcheck
 - web/Dockerfile: npm ci build → nginx:alpine; docker/web/nginx.conf serves only the SPA
 - docker/gateway/Caddyfile: the only entry point; routes /ascend/api to the api and the rest to web, to whichever color is healthy
-- scripts/deploy/deploy.sh: zero-downtime blue/green deploy and rollback, run by .github/workflows/deploy.yml
+- scripts/deploy/deploy.sh: zero-downtime blue/green deploy and rollback, for both environments
+- Push to main deploys staging only (deploy.yml); production is production.yml, by hand, same images
+- scripts/staging/: environment, test data and smoke test. New behaviour that depends on who is asking gets a person in seed.sql and a line in smoke.sh. See docs/homologacao.md
 - Read docs/deploy.md before touching docker-compose.yml, the gateway, a migration or the workflows
 
 ### Database migrations

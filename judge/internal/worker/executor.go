@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strconv"
 	"sync"
@@ -195,6 +196,16 @@ func (w outputStream) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// ownImage names a sandbox image built in this repository. Staging uses its
+// own tag, so trying a new image there doesn't change production's.
+func ownImage(name string) string {
+	tag := os.Getenv("SANDBOX_TAG")
+	if tag == "" {
+		tag = "latest"
+	}
+	return "ascend-" + name + ":" + tag
+}
+
 func containerConfig(language Language) (image string, command []string, fileName string, err error) {
 	switch language {
 	case LanguagePython:
@@ -210,7 +221,7 @@ func containerConfig(language Language) (image string, command []string, fileNam
 		// solution.sql is the schema + seed + student query already
 		// concatenated by the worker (see buildSQLScript); input.txt is
 		// written but unused for this language.
-		return "ascend-sqlite:latest",
+		return ownImage("sqlite"),
 			[]string{"sh", "-c", "tar -xf - -C /tmp && sqlite3 -list -separator '|' :memory: < /tmp/solution.sql"},
 			"solution.sql", nil
 	case LanguageCSharp:
@@ -220,13 +231,13 @@ func containerConfig(language Language) (image string, command []string, fileNam
 		// hidden harness when there is one. A failed compile exits non-zero
 		// with the compiler's message on stderr, so it takes the same
 		// ErrRuntimeError path as every other language.
-		return "ascend-csharp:latest",
+		return ownImage("csharp"),
 			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && csharp-run solution.cs < input.txt"},
 			"solution.cs", nil
 	case LanguageCPP:
 		// docker/cpp.Dockerfile: no official minimal Alpine image ships g++
 		// pre-installed, same reasoning as ascend-sqlite next to it.
-		return "ascend-cpp:latest",
+		return ownImage("cpp"),
 			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && g++ -O2 -std=c++17 -o solution solution.cpp && ./solution < input.txt"},
 			"solution.cpp", nil
 	default:

@@ -1,26 +1,23 @@
-name: Deploy ascend
+name: Homologação
 
-# Push to main: tests, builds the images outside the VM, then swaps versions
-# without downtime (docs/deploy.md). To go back to an older version, run it by
-# hand with that commit.
+# Push to main: tests, builds the images outside the VM and puts them in
+# staging, where they're checked. Production is never touched from here: that
+# is production.yml, by hand, with these same images. See docs/homologacao.md.
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
-      version:
-        description: Commit (full SHA) of a version that was already deployed
-        required: true
-      recreate_gateway:
-        description: Apply changes to the gateway container (takes the site down for ~2s)
+      reset:
+        description: Zerar a massa de teste
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-ascend
+  group: ascend-staging
   cancel-in-progress: false
 
 jobs:
@@ -65,28 +62,47 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,scope=${{ matrix.name }},mode=max
 
-  deploy:
+  staging:
     needs: [validate, images]
-    # Also runs for a rollback, where the two jobs above are skipped.
+    # Also runs for a reset by hand, where the two jobs above are skipped.
     if: ${{ !failure() && !cancelled() }}
     runs-on: [self-hosted, linux]
     permissions:
       contents: read
       packages: read
+      # Marks the commit as approved, which production.yml requires.
+      statuses: write
     env:
-      ASCEND_VERSION: ${{ inputs.version || github.sha }}
-      ASCEND_RECREATE_GATEWAY: ${{ inputs.recreate_gateway && '1' || '0' }}
-      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-      GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
-      GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+      ASCEND_VERSION: ${{ github.sha }}
+      ASAAS_API_KEY: ${{ secrets.ASAAS_API_KEY_HOMOLOGACAO }}
+      # Without a folder of its own, staging has no Drive: production's
+      # credentials would let it take back real students' access.
+      GDRIVE_SA_JSON: ${{ secrets.GDRIVE_FOLDER_ID_HOMOLOGACAO && secrets.GDRIVE_SA_JSON || '' }}
+      GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID_HOMOLOGACAO }}
+      LESSONS_WEEKDAY: all
     steps:
       - uses: actions/checkout@v4
-      - name: Log in to the image registry
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Deploy
-        run: scripts/deploy/deploy.sh
-      - name: Log out
-        if: always()
-        run: docker logout ghcr.io
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          trap 'docker logout ghcr.io' EXIT
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          . scripts/staging/env.sh
+          scripts/deploy/deploy.sh
+          scripts/staging/reset.sh --if-empty
+      - name: Reset the test data
+        if: inputs.reset
+        run: scripts/staging/reset.sh
+      - name: Check who opens what, and the judge
+        run: scripts/staging/smoke.sh
+      - name: Approve this version for production
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/statuses/$GITHUB_SHA" \
+            -d '{"state":"success","context":"homologacao","description":"Passou em homologação"}' >/dev/null
+          echo "Pronto para produção: Actions → Publicar em produção → Run workflow" >>"$GITHUB_STEP_SUMMARY"

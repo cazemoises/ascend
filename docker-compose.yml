@@ -32,6 +32,9 @@ x-api: &api
     # 18h, horário de Brasília); o professor vê todos.
     LESSONS_WEEKDAY: ${LESSONS_WEEKDAY:-5}
     LESSONS_FROM_HOUR: ${LESSONS_FROM_HOUR:-18}
+    # Venda de cursos (docs/homologacao.md). Sem a chave, o aluno pede acesso.
+    ASAAS_API_KEY: ${ASAAS_API_KEY:-}
+    ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -122,6 +125,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
       # Submissions judged at the same time; each sandbox uses up to half a CPU.
       JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      SANDBOX_TAG: ${SANDBOX_TAG:-latest}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
@@ -163,3 +167,4 @@ networks:
   # gateway is on it.
   shared-services:
     external: true
+    name: ${ASCEND_EDGE_NETWORK:-shared-services}

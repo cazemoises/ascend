@@ -1,0 +1,26 @@
+# What staging changes on top of docker-compose.yml. Used through
+# scripts/staging/env.sh, never by itself.
+#
+# It shares the VM with production, so everything here has a ceiling.
+x-limits: &limits
+  cpus: 0.5
+  mem_limit: 512m
+
+x-staging-api: &api
+  <<: *limits
+  environment:
+    ASCEND_ENV: staging
+
+services:
+  postgres: *limits
+  redis: { cpus: 0.25, mem_limit: 128m }
+  gateway:
+    cpus: 0.25
+    mem_limit: 128m
+    environment:
+      ASCEND_PROJECT: ascend-staging
+  api-blue: *api
+  api-green: *api
+  web-blue: { cpus: 0.25, mem_limit: 128m }
+  web-green: { cpus: 0.25, mem_limit: 128m }
+  judge: *limits

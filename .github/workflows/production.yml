@@ -1,0 +1,65 @@
+name: Publicar em produção
+
+# By hand, always: puts in production the images that passed staging. Nothing
+# is built again. With an older commit and `rollback`, goes back to it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Commit (SHA completo). Em branco, o último da main
+        required: false
+      rollback:
+        description: Voltar para uma versão antiga, sem exigir homologação
+        type: boolean
+        default: false
+      recreate_gateway:
+        description: Aplicar mudanças no container do gateway (uns 2 s fora do ar)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ascend-production
+  cancel-in-progress: false
+
+jobs:
+  production:
+    runs-on: [self-hosted, linux]
+    environment: producao
+    permissions:
+      contents: read
+      packages: read
+      statuses: read
+    env:
+      ASCEND_VERSION: ${{ inputs.version || github.sha }}
+      ASCEND_RECREATE_GATEWAY: ${{ inputs.recreate_gateway && '1' || '0' }}
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+      GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+      GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+      ASAAS_API_KEY: ${{ secrets.ASAAS_API_KEY }}
+      ASAAS_WEBHOOK_TOKEN: ${{ secrets.ASAAS_WEBHOOK_TOKEN }}
+    steps:
+      - name: Only from main
+        run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::run this from main"; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Passed staging?
+        if: ${{ !inputs.rollback }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ "$ASCEND_VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::use the full SHA of the commit"; exit 1; }
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/commits/$ASCEND_VERSION/status" |
+            grep -Eq '"context": ?"homologacao"' ||
+            { echo "::error::$ASCEND_VERSION did not pass staging"; exit 1; }
+      - name: Deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          trap 'docker logout ghcr.io' EXIT
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          scripts/deploy/deploy.sh

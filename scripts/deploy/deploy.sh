@@ -3,6 +3,8 @@
 #
 #   ASCEND_VERSION=<commit> scripts/deploy/deploy.sh
 #
+# scripts/staging/env.sh, sourced first, makes the same script deploy staging.
+#
 # The new version comes up next to the one serving. Traffic only moves once
 # the new one is healthy; if it never is, it's removed and nothing changes for
 # whoever is using the site. Running it with an older version is the rollback.
@@ -15,16 +17,19 @@ export ASCEND_REGISTRY="${ASCEND_REGISTRY:-ghcr.io/cazemoises}"
 # The containers of the layout before blue/green count as orphans; this script
 # retires them itself.
 export COMPOSE_IGNORE_ORPHANS=1
+# Containers are called <project>-<service>-1.
+P="${COMPOSE_PROJECT_NAME:-ascend}"
+SANDBOX_TAG="${SANDBOX_TAG:-latest}"
 PORT="${ASCEND_PORT:-8088}"
 WAIT_S="${ASCEND_WAIT_S:-120}"
-BACKUP_DIR="${ASCEND_BACKUP_DIR:-$HOME/backups/ascend}"
+BACKUP_DIR="${ASCEND_BACKUP_DIR:-$HOME/backups/$P}"
 SANDBOXES="sqlite cpp csharp"
 
 say() { printf '\n==> %s\n' "$*"; }
 fail() { echo "::error::$*"; exit 1; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
 
-exec 9>"${TMPDIR:-/tmp}/ascend-deploy.lock"
+exec 9>"${TMPDIR:-/tmp}/$P-deploy.lock"
 flock -n 9 || fail "another deploy is running"
 
 # --- images: everything is on the machine before anything changes ----------
@@ -34,7 +39,7 @@ if [ "${ASCEND_PULL:-1}" = 1 ]; then
   docker image inspect caddy:2-alpine >/dev/null 2>&1 || docker compose pull -q gateway
   for s in $SANDBOXES; do
     docker pull -q "$ASCEND_REGISTRY/ascend-sandbox-$s:$ASCEND_VERSION"
-    docker tag "$ASCEND_REGISTRY/ascend-sandbox-$s:$ASCEND_VERSION" "ascend-$s:latest"
+    docker tag "$ASCEND_REGISTRY/ascend-sandbox-$s:$ASCEND_VERSION" "ascend-$s:$SANDBOX_TAG"
   done
   # Pulled during a submission, these would count as the student's time.
   for image in python:3.11-alpine node:20-alpine golang:1.26-alpine; do
@@ -55,8 +60,8 @@ find "$BACKUP_DIR" -name '*.sql.gz' -printf '%T@ %p\n' | sort -rn | tail -n +15 
 echo "$backup"
 
 # --- the new version, next to the current one ------------------------------
-if running ascend-api-blue-1; then old=blue new=green; else old=green new=blue; fi
-say "Starting $new (serving now: $(running "ascend-api-$old-1" && echo $old || echo "no color yet"))"
+if running "$P-api-blue-1"; then old=blue new=green; else old=green new=blue; fi
+say "Starting $new (serving now: $(running "$P-api-$old-1" && echo $old || echo "no color yet"))"
 
 give_up() {
   docker compose logs --tail 60 "api-$new" "web-$new" || true
@@ -80,8 +85,8 @@ say "Gateway"
 # is the one thing that takes the site down. It has to be asked for.
 recreate=--no-recreate
 if [ "${ASCEND_RECREATE_GATEWAY:-0}" = 1 ]; then recreate=--force-recreate; fi
-if running ascend-gateway-1 && [ "$recreate" = --no-recreate ]; then
-  has=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' ascend-gateway-1)
+if running "$P-gateway-1" && [ "$recreate" = --no-recreate ]; then
+  has=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$P-gateway-1")
   wants=$(docker compose config --hash gateway | cut -d' ' -f2)
   [ "$has" = "$wants" ] || echo "::warning::the gateway changed in docker-compose.yml and was left as it is; outside class hours, run the deploy with recreate_gateway"
 fi
@@ -110,7 +115,7 @@ if running ascend-api-1 || running ascend-web-1; then
 fi
 
 # --- retire the old color --------------------------------------------------
-if running "ascend-api-$old-1" || running "ascend-web-$old-1"; then
+if running "$P-api-$old-1" || running "$P-web-$old-1"; then
   say "Retiring $old"
   # The api announces it's leaving when it gets the signal; nginx can't.
   docker compose exec -T "web-$old" touch /tmp/draining || true
@@ -124,7 +129,7 @@ via_gateway || fail "the site stopped answering after retiring $old"
 say "Judge"
 docker compose up -d --no-build --no-deps judge
 sleep 3
-running ascend-judge-1 || { docker compose logs --tail 40 judge; fail "judge did not stay up"; }
+running "$P-judge-1" || { docker compose logs --tail 40 judge; fail "judge did not stay up"; }
 
 kill "$probe" 2>/dev/null || true
 wait "$probe" || true

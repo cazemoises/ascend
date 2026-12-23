@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Checks, on staging, what would hurt most in production: who can open what,
+# and the judge with a real submission. Needs the data from reset.sh.
+#
+#   scripts/staging/smoke.sh [base url]
+set -Eeuo pipefail
+API="${1:-http://127.0.0.1:8089}/ascend/api/v1"
+failed=0
+command -v jq >/dev/null || jq() { docker run -i --rm ghcr.io/jqlang/jq:1.7.1 "$@"; }
+
+as() { # person method path [body]
+  curl -sS -m 20 -X "$2" -b "ascend_as=$1%40example.com" -H 'Content-Type: application/json' ${4:+-d "$4"} "$API$3"
+}
+code() { curl -sS -m 20 -o /dev/null -w '%{http_code}' -b "ascend_as=$1%40example.com" "$API$2"; }
+check() { # what wanted got
+  if [ "$2" = "$3" ]; then echo "ok    $1"; else
+    echo "::error::$1: wanted $2, got $3"
+    failed=1
+  fi
+}
+
+outline=$(as professor GET /courses/teste-assinatura)
+lesson() { jq -r --argjson n "$1" '.outline[$n].id' <<<"$outline"; }
+free=$(lesson 0) paid=$(lesson 1) draft=$(lesson 3)
+at=/courses/teste-assinatura/lessons
+
+check "visitor opens the free lesson" 200 "$(code visitante "$at/$free")"
+check "visitor is kept out of a paid lesson" 403 "$(code visitante "$at/$paid")"
+check "subscriber opens a paid lesson" 200 "$(code assinante "$at/$paid")"
+check "last day still counts" 200 "$(code vence-hoje "$at/$paid")"
+check "the day after doesn't" 403 "$(code vencido-ontem "$at/$paid")"
+check "nobody opens a draft lesson" 404 "$(code assinante "$at/$draft")"
+check "nobody sees a draft course" 404 "$(code assinante /courses/teste-rascunho)"
+check "one-time buyer has the course" true "$(as comprou-uma-vez GET /courses/teste-compra-unica | jq .open)"
+check "mentee sees the recordings" true "$(as mentorado GET /auth/me | jq .sees_recordings)"
+check "visitor doesn't" false "$(as visitante GET /auth/me | jq .sees_recordings)"
+check "students are kept out of the classes" 403 "$(code assinante /classes)"
+
+challenge=$(as professor GET "$at/$paid" | jq -r '.items[] | select(.title | test("soma")) | .ref')
+exclusive=$(as professor GET "$at/$paid" | jq -r '.items[] | select(.course_only) | .ref')
+check "course-only challenge is hidden" 404 "$(code visitante "/challenges/$exclusive")"
+
+judge() { # language code
+  local id status=pending
+  id=$(as professor POST "/challenges/$challenge/submissions" "$(jq -nc --arg l "$1" --arg c "$2" '{language: $l, source_code: $c}')" | jq -r .submission_id)
+  for _ in $(seq 40); do
+    status=$(as professor GET "/submissions/$id" | jq -r .status)
+    case $status in pending | running | null) sleep 1 ;; *) break ;; esac
+  done
+  echo "$status"
+}
+check "judge accepts Python" accepted "$(judge python 'print(int(input()) + int(input()))')"
+check "judge refuses a wrong answer" wrong_answer "$(judge python 'print(0)')"
+check "judge accepts C#" accepted "$(judge csharp 'using System; class P { static void Main() { Console.WriteLine(int.Parse(Console.ReadLine()) + int.Parse(Console.ReadLine())); } }')"
+
+exit "$failed"

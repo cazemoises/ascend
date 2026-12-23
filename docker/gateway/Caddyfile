@@ -15,7 +15,7 @@
 
 # (pool) name port path-of-the-health-check
 (pool) {
-	reverse_proxy ascend-{args.0}-blue-1:{args.1} ascend-{args.0}-green-1:{args.1} {
+	reverse_proxy {$ASCEND_PROJECT:ascend}-{args.0}-blue-1:{args.1} {$ASCEND_PROJECT:ascend}-{args.0}-green-1:{args.1} {
 		# Always the same color while both are up, so a page and its assets
 		# come from the same version.
 		lb_policy first

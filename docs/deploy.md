@@ -12,16 +12,22 @@ Pangolin → Caddy do portal → gateway → api-blue  ou api-green  → Postgre
 Só uma cor fica no ar. O gateway é o único container que nunca é trocado. O Caddy do portal o chama
 pelos nomes `ascend-web-1` e `ascend-api-1`.
 
-## O que acontece num push para a main
+## Do push à produção
 
-1. **Testes.** Se falharem, nada muda no site.
+1. **Testes.** Se falharem, para aqui.
 2. **Imagens.** São montadas no GitHub, não na VM, e guardadas com o commit como nome.
-3. **Backup** do banco em `~/backups/ascend` (ficam os 14 últimos).
-4. **A versão nova sobe na outra cor.** A API aplica as migrations e só então fica saudável. Se ela não
+3. **Homologação** recebe a versão e passa pelo teste de fumaça ([homologacao.md](homologacao.md)).
+4. **Produção, quando você mandar.** Actions → Publicar em produção → Run workflow. Usa as mesmas imagens e recusa
+   um commit que não passou em homologação.
+
+## O que acontece numa publicação
+
+1. **Backup** do banco em `~/backups/ascend` (ficam os 14 últimos).
+2. **A versão nova sobe na outra cor.** A API aplica as migrations e só então fica saudável. Se ela não
    ficar saudável, é removida e a antiga continua atendendo.
-5. **O tráfego passa para a nova.** A antiga avisa que está saindo, espera o gateway perceber, termina os
+3. **O tráfego passa para a nova.** A antiga avisa que está saindo, espera o gateway perceber, termina os
    pedidos em andamento e é removida.
-6. **O juiz** termina as correções que já pegou. As novas esperam na fila do Redis.
+4. **O juiz** termina as correções que já pegou. As novas esperam na fila do Redis.
 
 Durante a troca, uma sonda visita o site dez vezes por segundo. O log do deploy termina com a contagem:
 `availability during the deploy: 280 visits, 0 failed`.
@@ -33,7 +39,7 @@ estiverem em commits diferentes, aparecem os dois: recarregue a página; se cont
 
 ## Voltar para uma versão anterior
 
-No GitHub: Actions → Deploy ascend → Run workflow, com o SHA completo do commit. É o mesmo processo, também
+No GitHub: Actions → Publicar em produção → Run workflow, com o SHA completo do commit e `rollback` marcado. É o mesmo processo, também
 sem queda. O banco não volta junto, e não precisa, por causa da regra abaixo.
 
 ## Migrations
@@ -71,7 +77,8 @@ O mesmo vale entre a tela e a API: um campo novo é opcional até a versão anti
 - [ ] Migrations que só acrescentam, com a CI conferindo.
 - [ ] Arquivos com hash no nome ficam disponíveis por semanas depois de trocados.
 - [ ] Nenhuma porta publicada além de `127.0.0.1`.
+- [ ] Homologação com o mesmo compose e o mesmo script, outro nome de projeto, e produção por clique.
 - [ ] Um deploy por vez, com sonda medindo falhas e rollback pelo mesmo caminho.
 
-Para copiar: `docker/gateway/`, `scripts/deploy/`, `.github/workflows/deploy.yml`, o bloco `x-api`/`x-web` do
+Para copiar: `docker/gateway/`, `scripts/deploy/`, `scripts/staging/`, `docker-compose.staging.yml`, `.github/workflows/`, o bloco `x-api`/`x-web` do
 `docker-compose.yml`, `api/internal/handler/ready.go` e o fim do `main` em `api/cmd/server/main.go`.
