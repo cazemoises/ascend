@@ -22,7 +22,6 @@ P="${COMPOSE_PROJECT_NAME:-ascend}"
 SANDBOX_TAG="${SANDBOX_TAG:-latest}"
 PORT="${ASCEND_PORT:-8088}"
 WAIT_S="${ASCEND_WAIT_S:-120}"
-BACKUP_DIR="${ASCEND_BACKUP_DIR:-$HOME/backups/$P}"
 SANDBOXES="sqlite go cpp csharp"
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -51,13 +50,7 @@ say "Database and queue"
 docker compose up -d --no-build --wait --wait-timeout "$WAIT_S" postgres redis
 
 say "Backup"
-mkdir -p "$BACKUP_DIR" && chmod 700 "$BACKUP_DIR"
-backup="$BACKUP_DIR/$(date +%Y%m%d-%H%M%S).sql.gz"
-# shellcheck disable=SC2016 # expanded inside the container
-docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip >"$backup.part"
-mv "$backup.part" "$backup"
-find "$BACKUP_DIR" -name '*.sql.gz' -printf '%T@ %p\n' | sort -rn | tail -n +15 | cut -d' ' -f2- | xargs -r rm --
-echo "$backup"
+COMPOSE_PROJECT_NAME="$P" scripts/deploy/backup.sh deploy
 
 # --- the new version, next to the current one ------------------------------
 if running "$P-api-blue-1"; then old=blue new=green; else old=green new=blue; fi

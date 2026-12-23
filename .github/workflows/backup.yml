@@ -1,0 +1,23 @@
+name: Backup diário
+
+# Every night: copies the production database and restores the copy in a
+# throwaway one to be sure. GitHub e-mails the owner when it fails.
+on:
+  schedule:
+    - cron: "23 7 * * *" # 04:23 in São Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ascend-production
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/deploy/backup.sh diario

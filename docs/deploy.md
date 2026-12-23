@@ -22,7 +22,7 @@ pelos nomes `ascend-web-1` e `ascend-api-1`.
 
 ## O que acontece numa publicação
 
-1. **Backup** do banco em `~/backups/ascend` (ficam os 14 últimos).
+1. **Backup** do banco em `~/backups/ascend` (ficam os 14 últimos de publicação e os 14 diários).
 2. **A versão nova sobe na outra cor.** A API aplica as migrations e só então fica saudável. Se ela não
    ficar saudável, é removida e a antiga continua atendendo.
 3. **O tráfego passa para a nova.** A antiga avisa que está saindo, espera o gateway perceber, termina os
@@ -63,7 +63,22 @@ O mesmo vale entre a tela e a API: um campo novo é opcional até a versão anti
 - **Mudar o gateway no `docker-compose.yml`** exige recriá-lo, e são uns 2 s fora do ar. O deploy avisa e não faz
   sozinho: rode o workflow à mão com `recreate_gateway`. Mudar o `Caddyfile` não tem esse custo.
 - **O portal e o Pangolin** ficam na frente e têm o próprio deploy.
+- **Backup diário** às 4h23 (workflow "Backup diário"): copia o banco, restaura a cópia num banco descartável e
+  compara. Se falhar, ou se o disco passar de 90%, o GitHub manda e-mail. O GitHub desliga agendamentos de um
+  repositório público depois de 60 dias sem commit.
 - **O backup fica na mesma VM.** Copie para fora de tempos em tempos.
+
+### Restaurar um backup
+
+Na VM, com o site parado para ninguém escrever durante a troca. O banco atual é guardado com outro nome, não apagado:
+
+```bash
+cd ~/backups/ascend && ls -t | head            # escolha o arquivo
+docker stop $(docker ps -qf name='^ascend-(api|judge)')
+docker exec -i ascend-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "ALTER DATABASE $POSTGRES_DB RENAME TO antes_de_restaurar" -c "CREATE DATABASE $POSTGRES_DB"'
+gunzip -c ARQUIVO.sql.gz | docker exec -i ascend-postgres-1 sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker start $(docker ps -aqf name='^ascend-(api|judge)' -f status=exited)
+```
 
 ## Levar para outro projeto
 
