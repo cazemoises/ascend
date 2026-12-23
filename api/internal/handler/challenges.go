@@ -25,7 +25,7 @@ func NewChallengesHandler(s *store.Store) *ChallengesHandler {
 // by the router with the appropriate middleware.
 func (h *ChallengesHandler) Routes(r chi.Router) {
 	r.With(h.RequireVisible).Get("/{id}", h.get)
-	r.With(h.RequireVisible).Get("/{id}/submissions", h.listSubmissions)
+	r.With(auth.RequireAuthenticated, h.RequireVisible).Get("/{id}/submissions", h.listSubmissions)
 }
 
 var validDifficulties = map[string]bool{
@@ -511,9 +511,12 @@ func (h *ChallengesHandler) GetLastSubmission(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusOK, last)
 }
 
+// listSubmissions is the caller's own history in one challenge, never the
+// class's.
 func (h *ChallengesHandler) listSubmissions(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	subs, err := h.store.ListRecentSubmissions(r.Context(), id, 10)
+	claims, _ := auth.FromContext(r.Context())
+	subs, err := h.store.ListRecentSubmissions(r.Context(), id, claims.UserID, 10)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "challenge not found")

@@ -18,6 +18,10 @@ import (
 // slowExecutor takes a while and records whether it was cut short.
 type slowExecutor struct{ started chan struct{} }
 
+func (e slowExecutor) Compile(context.Context, RunRequest) ([]byte, RunResult, error) {
+	return nil, RunResult{}, nil
+}
+
 func (e slowExecutor) Run(ctx context.Context, _ RunRequest) (RunResult, error) {
 	close(e.started)
 	select {

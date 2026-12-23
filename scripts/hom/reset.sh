@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 . scripts/hom/env.sh
 export COMPOSE_IGNORE_ORPHANS=1
 
-CONTENT="challenge_collections challenges test_cases design_cases courses course_lessons course_lesson_items"
+CONTENT="challenge_groups challenge_collections challenges test_cases design_cases courses course_lessons course_lesson_items"
 SOURCE="${ASCEND_SOURCE_DB:-ascend-postgres-1}"
 
 say() { printf '\n==> %s\n' "$*"; }

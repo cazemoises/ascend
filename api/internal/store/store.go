@@ -739,7 +739,7 @@ type SubmissionSummary struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func (s *Store) ListRecentSubmissions(ctx context.Context, challengeID string, limit int) ([]SubmissionSummary, error) {
+func (s *Store) ListRecentSubmissions(ctx context.Context, challengeID, userID string, limit int) ([]SubmissionSummary, error) {
 	var exists bool
 	if err := s.db.QueryRowContext(ctx,
 		`SELECT EXISTS(SELECT 1 FROM challenges WHERE id = $1)`, challengeID).Scan(&exists); err != nil {
@@ -751,8 +751,8 @@ func (s *Store) ListRecentSubmissions(ctx context.Context, challengeID string, l
 
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, status, language, is_test_run, created_at FROM submissions
-		 WHERE challenge_id = $1 ORDER BY created_at DESC LIMIT $2`,
-		challengeID, limit)
+		 WHERE challenge_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT $3`,
+		challengeID, userID, limit)
 	if err != nil {
 		return nil, err
 	}

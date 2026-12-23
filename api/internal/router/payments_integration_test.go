@@ -278,6 +278,24 @@ func TestPayments(t *testing.T) {
 		t.Errorf("request without payments = %d %s", w.Code, w.Body)
 	}
 
+	// A challenge's history is the caller's own, not the class's.
+	ch, err := s.CreateChallenge(ctx, store.CreateChallengeRequest{Slug: "p-desafio", Title: "p", Difficulty: "easy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.ExecContext(ctx, `DELETE FROM challenges WHERE id = $1`, ch.ID)
+	defer db.ExecContext(ctx, `DELETE FROM submissions WHERE challenge_id = $1`, ch.ID)
+	if _, err := db.ExecContext(ctx, `INSERT INTO submissions (challenge_id, user_id, language, source_code, status)
+		SELECT $1, id, 'python', 'x', 'accepted' FROM users WHERE email = $2`, ch.ID, mentee); err != nil {
+		t.Fatal(err)
+	}
+	for who, want := range map[string]int{mentee: 1, buyer: 0} {
+		var subs []struct{ ID string }
+		if call(who, "GET", "/challenges/"+ch.ID+"/submissions", nil, 200, &subs); len(subs) != want {
+			t.Errorf("%s sees %d submissions, want %d", who, len(subs), want)
+		}
+	}
+
 	// Being someone else by cookie exists only in staging.
 	as := m{"Cookie": appmw.TestPersonCookie + "=" + "p-prof%40example.com"}
 	if w := do(r, as, "GET", "/auth/me", nil); w.Code != 401 {

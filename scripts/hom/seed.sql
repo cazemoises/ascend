@@ -17,9 +17,9 @@ SELECT v.name || '@example.com', '!teste', v.role FROM (VALUES
   ('visitante',         'student')
 ) AS v(name, role);
 
--- The collections' owner isn't copied from production.
-UPDATE challenge_collections SET group_id = NULL,
-       teacher_id = (SELECT id FROM users WHERE email = 'professor@example.com');
+-- The owner of the trails isn't copied from production.
+UPDATE challenge_groups SET teacher_id = (SELECT id FROM users WHERE email = 'professor@example.com');
+UPDATE challenge_collections SET teacher_id = (SELECT id FROM users WHERE email = 'professor@example.com');
 
 -- --- challenges: small ones, so the judge can be checked in a second --------
 INSERT INTO challenges (slug, title, description, difficulty) VALUES
