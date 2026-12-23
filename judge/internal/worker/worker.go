@@ -280,6 +280,22 @@ type evalResult struct {
 	failedIsSample bool
 }
 
+// compileAllowance is time to compile, on top of the challenge's limit, which
+// is about the student's program. These languages compile on every test case,
+// inside the sandbox's half CPU: on the production VM, C# alone took more
+// than the usual 2s limit. An endless loop in them takes this much longer to
+// be stopped.
+const compileAllowance = 10 * time.Second
+
+func runBudget(language Language, timeLimitMs int) time.Duration {
+	budget := time.Duration(timeLimitMs) * time.Millisecond
+	switch language {
+	case LanguageCSharp, LanguageCPP, LanguageGo:
+		budget += compileAllowance
+	}
+	return budget
+}
+
 // evaluate runs the submission against every test case in order, stopping at
 // the first failure (fail-fast), and reports how many cases passed before it
 // stopped. total is len(testCases); passedCount is the number that produced
@@ -291,7 +307,7 @@ func evaluate(ctx context.Context, executor DockerExecutor, language, sourceCode
 	res := evalResult{status: "accepted", total: len(testCases)}
 
 	for _, testCase := range testCases {
-		runCtx, cancel := context.WithTimeout(ctx, time.Duration(timeLimitMs)*time.Millisecond)
+		runCtx, cancel := context.WithTimeout(ctx, runBudget(Language(language), timeLimitMs))
 		start := time.Now()
 
 		runSource := sourceCode

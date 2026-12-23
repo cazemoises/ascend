@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"testing"
+	"time"
 )
 
 // scriptedExecutor replays a fixed sequence of RunResult/error pairs, one per
@@ -255,4 +256,19 @@ type recordingExecutor struct {
 
 func (e *recordingExecutor) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	return e.onRun(req)
+}
+
+func TestRunBudget(t *testing.T) {
+	for language, want := range map[Language]time.Duration{
+		LanguagePython:     2 * time.Second,
+		LanguageJavaScript: 2 * time.Second,
+		LanguageSQL:        2 * time.Second,
+		LanguageCSharp:     12 * time.Second,
+		LanguageCPP:        12 * time.Second,
+		LanguageGo:         12 * time.Second,
+	} {
+		if got := runBudget(language, 2000); got != want {
+			t.Errorf("runBudget(%s, 2000) = %v, want %v", language, got, want)
+		}
+	}
 }
