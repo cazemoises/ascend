@@ -1,0 +1,30 @@
+name: Manutenção
+
+# What's done by hand on the VM, as a fixed list and without SSH. The log of
+# this repository is public: print nothing beyond the state of the service.
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: O que fazer
+        type: choice
+        options: [religar-runner-do-portal]
+        required: true
+
+permissions: {}
+
+jobs:
+  vm:
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 3
+    steps:
+      - name: Religar o runner do portal
+        if: inputs.acao == 'religar-runner-do-portal'
+        run: |
+          cd /home/opc/actions-runner-portal
+          before=$(sudo -n ./svc.sh status 2>&1 | grep -E '^ *(Active|Loaded):' || true)
+          echo "antes: ${before:-sem serviço}"
+          sudo -n ./svc.sh start >/dev/null
+          sleep 5
+          sudo -n ./svc.sh status 2>&1 | grep -E '^ *(Active|Loaded):'
+          sudo -n ./svc.sh status 2>&1 | grep -q 'active (running)'
