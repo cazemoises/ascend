@@ -129,14 +129,14 @@ const FILE_NAMES: Record<SubmissionLanguage, string> = {
 // challenge to another, and each one starts with a clean workspace.
 export function ChallengePage() {
   const { id } = useParams<{ id: string }>()
-  return id ? <Workspace key={id} id={id} /> : <Navigate to="/" replace />
+  return id ? <Workspace key={id} id={id} /> : <Navigate to="/desafios" replace />
 }
 
 function Workspace({ id }: { id: string }) {
   const { isTeacher, user, role } = useAuth()
   const [params] = useSearchParams()
   const lesson = returnPath(params)
-  const back = lesson ? <BackLink to={lesson}>Voltar à aula</BackLink> : <BackLink to="/">Desafios</BackLink>
+  const back = lesson ? <BackLink to={lesson}>Voltar à aula</BackLink> : <BackLink to="/desafios">Desafios</BackLink>
 
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   usePageTitle(challenge?.title)

@@ -50,7 +50,7 @@ export function SubmissionHistoryPage() {
       {!loading && !error && items.length === 0 ? (
         <div className="empty">
           <p>Você ainda não enviou nenhuma solução.</p>
-          <Link className="btn btn--primary" to="/">Ir para os desafios</Link>
+          <Link className="btn btn--primary" to="/desafios">Ir para os desafios</Link>
         </div>
       ) : null}
 

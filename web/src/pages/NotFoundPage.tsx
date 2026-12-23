@@ -22,7 +22,7 @@ export function NotFoundPage() {
         </p>
       </header>
       <Link className="btn btn--primary" to="/">
-        Ir para os desafios
+        Voltar ao painel
       </Link>
     </main>
   )

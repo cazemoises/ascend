@@ -1,24 +1,30 @@
+import { lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth, RequireTeacher } from './auth/RequireAuth'
 import { BASE } from './lib/base'
 import { AppLayout } from './components/AppLayout'
-import { ClassesPage } from './pages/ClassesPage'
-import { CourseEditPage } from './pages/CourseEditPage'
-import { CourseLessonEditPage } from './pages/CourseLessonEditPage'
-import { CourseLessonPage } from './pages/CourseLessonPage'
-import { CoursePage } from './pages/CoursePage'
-import { CoursesPage } from './pages/CoursesPage'
 import { ChallengeList } from './pages/ChallengeList'
-import { ChallengePage } from './pages/ChallengePage'
-import { DesignCasePage } from './pages/DesignCasePage'
-import { DesignListPage } from './pages/DesignListPage'
-import { LessonsPage } from './pages/LessonsPage'
+import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { StudentsOverviewPage } from './pages/StudentsOverviewPage'
-import { SubmissionHistoryPage } from './pages/SubmissionHistoryPage'
-import { SubmissionPage } from './pages/SubmissionPage'
+
+// The panel and the challenge list are where people land; every other page is
+// downloaded when it's opened.
+const ChallengeEditPage = lazy(() => import('./pages/ChallengeEditPage').then((m) => ({ default: m.ChallengeEditPage })))
+const ClassesPage = lazy(() => import('./pages/ClassesPage').then((m) => ({ default: m.ClassesPage })))
+const CourseEditPage = lazy(() => import('./pages/CourseEditPage').then((m) => ({ default: m.CourseEditPage })))
+const CourseLessonEditPage = lazy(() => import('./pages/CourseLessonEditPage').then((m) => ({ default: m.CourseLessonEditPage })))
+const CourseLessonPage = lazy(() => import('./pages/CourseLessonPage').then((m) => ({ default: m.CourseLessonPage })))
+const CoursePage = lazy(() => import('./pages/CoursePage').then((m) => ({ default: m.CoursePage })))
+const CoursesPage = lazy(() => import('./pages/CoursesPage').then((m) => ({ default: m.CoursesPage })))
+const ChallengePage = lazy(() => import('./pages/ChallengePage').then((m) => ({ default: m.ChallengePage })))
+const DesignCasePage = lazy(() => import('./pages/DesignCasePage').then((m) => ({ default: m.DesignCasePage })))
+const DesignListPage = lazy(() => import('./pages/DesignListPage').then((m) => ({ default: m.DesignListPage })))
+const LessonsPage = lazy(() => import('./pages/LessonsPage').then((m) => ({ default: m.LessonsPage })))
+const StudentsOverviewPage = lazy(() => import('./pages/StudentsOverviewPage').then((m) => ({ default: m.StudentsOverviewPage })))
+const SubmissionHistoryPage = lazy(() => import('./pages/SubmissionHistoryPage').then((m) => ({ default: m.SubmissionHistoryPage })))
+const SubmissionPage = lazy(() => import('./pages/SubmissionPage').then((m) => ({ default: m.SubmissionPage })))
 
 function App() {
   return (
@@ -26,7 +32,10 @@ function App() {
       <BrowserRouter basename={BASE}>
         <Routes>
           <Route element={<AppLayout />}>
-            <Route path="/" element={<ChallengeList />} />
+            <Route path="/" element={<HomePage />} />
+            <Route path="/desafios" element={<ChallengeList />} />
+            <Route path="/desafios/novo" element={<RequireTeacher><ChallengeEditPage /></RequireTeacher>} />
+            <Route path="/desafios/:id/editar" element={<RequireTeacher><ChallengeEditPage /></RequireTeacher>} />
             <Route path="/design" element={<RequireAuth><DesignListPage /></RequireAuth>} />
             <Route path="/design/:slug" element={<RequireAuth><DesignCasePage /></RequireAuth>} />
             <Route path="/cursos" element={<RequireAuth><CoursesPage /></RequireAuth>} />

@@ -359,7 +359,10 @@ func (s *Store) UpdateChallenge(ctx context.Context, id string, req CreateChalle
 		`UPDATE challenges
 		 SET slug = $2, title = $3, description = $4, difficulty = $5,
 		     time_limit_ms = $6, memory_limit_mb = $7,
-		     notes = COALESCE($8, notes), starter_code = $9, starter_code_by_language = $10,
+		     -- Left out of the request means left as it is: the editor doesn't
+		     -- show these two, and saving must not erase them.
+		     notes = COALESCE($8, notes), starter_code = $9,
+		     starter_code_by_language = COALESCE($10, starter_code_by_language),
 		     language = $11, sql_schema = $12, collection_id = $13, updated_at = now()
 		 WHERE id = $1
 		 RETURNING `+challengeColumns,

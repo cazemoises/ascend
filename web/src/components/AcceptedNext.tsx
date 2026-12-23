@@ -24,7 +24,7 @@ export function AcceptedNext({ challengeId, title }: { challengeId: string; titl
     return (
       <div className="verdict-panel__next">
         <p className="muted">Este era o último desafio da trilha.</p>
-        <Link className="btn" to="/">Ver a trilha</Link>
+        <Link className="btn" to="/desafios">Ver a trilha</Link>
       </div>
     )
   }

@@ -95,7 +95,7 @@ export function SubmissionPage() {
   }, [subId])
 
   if (!id || !subId) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/desafios" replace />
   }
 
   if (error && !submission) {

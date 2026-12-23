@@ -36,17 +36,17 @@ type Course struct {
 	LessonsDone     int     `json:"lessons_done"`
 	Exercises       int     `json:"exercises"`
 	ExercisesSolved int     `json:"exercises_solved"`
+	// PriceCents is nil for a course that isn't sold through the site.
+	PriceCents *int   `json:"price_cents"`
+	Billing    string `json:"billing"`
 }
 
 type CourseDetail struct {
 	Course
-	Description string `json:"description"`
-	Offer       string `json:"offer"`
-	// PriceCents is nil for a course that isn't sold through the site.
-	PriceCents *int            `json:"price_cents"`
-	Billing    string          `json:"billing"`
-	Requested  bool            `json:"requested"`
-	Outline    []LessonSummary `json:"outline"`
+	Description string          `json:"description"`
+	Offer       string          `json:"offer"`
+	Requested   bool            `json:"requested"`
+	Outline     []LessonSummary `json:"outline"`
 }
 
 // LessonSummary is what everyone who sees the course may know about a lesson.
@@ -133,11 +133,12 @@ const courseColumns = `c.slug, c.title, c.tagline, c.published,
 	  WHERE l.course_id = c.id AND ($3 OR l.published)),
 	(SELECT count(*) FROM course_lessons l JOIN course_lesson_items i ON i.lesson_id = l.id WHERE l.course_id = c.id AND ($3 OR l.published)),
 	(SELECT count(*) FROM course_lessons l JOIN course_lesson_items i ON i.lesson_id = l.id
-	  WHERE l.course_id = c.id AND ($3 OR l.published) AND ` + itemSolved + `)`
+	  WHERE l.course_id = c.id AND ($3 OR l.published) AND ` + itemSolved + `),
+	c.price_cents, c.billing`
 
 func courseDest(c *Course) []any {
 	return []any{&c.Slug, &c.Title, &c.Tagline, &c.Published, &c.Open, &c.ExpiresOn,
-		&c.Lessons, &c.LessonsDone, &c.Exercises, &c.ExercisesSolved}
+		&c.Lessons, &c.LessonsDone, &c.Exercises, &c.ExercisesSolved, &c.PriceCents, &c.Billing}
 }
 
 func (s *Store) List(ctx context.Context, v Viewer) ([]Course, error) {
@@ -161,8 +162,8 @@ func (s *Store) List(ctx context.Context, v Viewer) ([]Course, error) {
 
 func (s *Store) Get(ctx context.Context, v Viewer, slug string) (CourseDetail, error) {
 	var d CourseDetail
-	dest := append(courseDest(&d.Course), &d.Description, &d.Offer, &d.PriceCents, &d.Billing, &d.Requested)
-	err := s.db.QueryRowContext(ctx, `SELECT `+courseColumns+`, c.description, c.offer, c.price_cents, c.billing,
+	dest := append(courseDest(&d.Course), &d.Description, &d.Offer, &d.Requested)
+	err := s.db.QueryRowContext(ctx, `SELECT `+courseColumns+`, c.description, c.offer,
 		EXISTS (SELECT 1 FROM course_requests r WHERE r.course_id = c.id AND r.user_id = NULLIF($1, '')::uuid)
 		FROM courses c WHERE c.slug = $4 AND ($3 OR c.published)`,
 		v.UserID, v.Email, v.Teacher, slug).Scan(dest...)

@@ -24,6 +24,8 @@ const ICON_STUDENTS =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
 const ICON_DESIGN =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 6.5h4a2 2 0 0 1 2 2V14"/></svg>'
+const ICON_START =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.5"/><path d="M5 8.5v9"/><circle cx="5" cy="20" r="2.5"/><path d="M12 6h9M12 20h6"/></svg>'
 const ICON_COURSES =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>'
 const ICON_ACCESS =
@@ -49,7 +51,8 @@ interface Sections {
 
 function buildNavItems(isAuthenticated: boolean, isTeacher: boolean, sections: Sections): NavItemDef[] {
   const items: NavItemDef[] = []
-  items.push({ id: 'challenges', label: 'desafios', path: '/', icon: ICON_CHALLENGES })
+  items.push({ id: 'home', label: 'painel', path: '/', icon: ICON_START })
+  items.push({ id: 'challenges', label: 'desafios', path: '/desafios', icon: ICON_CHALLENGES })
   if (isAuthenticated) items.push({ id: 'design', label: 'design de domínio', path: '/design', icon: ICON_DESIGN })
   if (isAuthenticated && sections.courses) items.push({ id: 'courses', label: 'cursos', path: '/cursos', icon: ICON_COURSES })
   if (isAuthenticated && sections.recordings) items.push({ id: 'lessons', label: 'aulas', path: '/aulas', icon: ICON_LESSONS })
@@ -60,12 +63,9 @@ function buildNavItems(isAuthenticated: boolean, isTeacher: boolean, sections: S
 }
 
 function activeIdForPath(pathname: string, items: NavItemDef[]): string | null {
-  const challengesItem = items.find((item) => item.path === '/')
-  if (pathname === '/') return challengesItem?.id ?? null
-  // do mais específico pro menos — evita "/" bater com tudo num
-  // startsWith ingênuo (nenhum item hoje compartilha prefixo, mas a mesma
-  // lógica do Yamabiko se aplica caso itens futuros passem a compartilhar).
-  const match = [...items].reverse().find((item) => item.path !== '/' && pathname.startsWith(item.path))
+  // Um desafio aberto (/challenges/…) continua sendo "desafios".
+  const path = pathname.startsWith('/challenges/') ? '/desafios' : pathname
+  const match = items.find((item) => (item.path === '/' ? path === '/' : path === item.path || path.startsWith(`${item.path}/`)))
   return match?.id ?? null
 }
 

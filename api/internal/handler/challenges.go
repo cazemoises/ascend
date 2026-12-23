@@ -140,8 +140,11 @@ func validateSQLFields(language, sqlSchema *string) string {
 	if language == nil || *language == "" {
 		return ""
 	}
+	if !validLanguages[*language] {
+		return "language must be omitted or one the judge runs"
+	}
 	if *language != "sql" {
-		return `language must be omitted or "sql"`
+		return ""
 	}
 	if sqlSchema == nil || strings.TrimSpace(*sqlSchema) == "" {
 		return `sql_schema is required when language is "sql"`

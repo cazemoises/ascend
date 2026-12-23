@@ -37,20 +37,6 @@ export const DIFFICULTY_LABELS: Record<ChallengeDifficulty, string> = {
   hard: 'Difícil',
 }
 export type SubmissionLanguage = 'python' | 'go' | 'javascript' | 'sql' | 'csharp' | 'cpp'
-// A challenge's language: null keeps today's multi-language behavior (the
-// student picks from every SubmissionLanguage). A non-null value pins the
-// challenge to exactly that one — enforced generically server-side
-// (store.languageAllowed: submission.language must equal challenge.language
-// whenever the latter is set, not just for "sql"), so any SubmissionLanguage
-// value is possible on read even though 'sql' is the only one the create/
-// edit Studio form (ChallengeList.tsx's LanguageDraft) currently offers —
-// e.g. the Trilha de Evolução challenges are pinned to "python" this way
-// without going through that form. ChallengeLanguage stays scoped to just
-// 'sql' for LanguageDraft/CreateChallengeInput below, matching what the API
-// actually accepts on write; only the read-side Challenge.language field
-// uses the full SubmissionLanguage union, since GET can return any pinned
-// value regardless of what POST/PUT currently allow.
-export type ChallengeLanguage = 'sql'
 
 export interface SampleTestCase {
   input: string
@@ -73,6 +59,7 @@ export interface Challenge {
   // instead of starter_code (which only ever holds one language's harness).
   // Absent/undefined for every challenge that predates this field.
   starter_code_by_language?: Partial<Record<SubmissionLanguage, string>> | null
+  // null: the student picks. Otherwise the server only takes this one.
   language: SubmissionLanguage | null
   sql_schema: string | null
   collection_id: string | null
@@ -227,7 +214,7 @@ export interface CreateChallengeInput {
   notes?: string | null
   starter_code?: string | null
   starter_code_by_language?: Partial<Record<SubmissionLanguage, string>> | null
-  language?: ChallengeLanguage | null
+  language?: SubmissionLanguage | null
   sql_schema?: string | null
   collection_id?: string | null
 }
@@ -642,6 +629,9 @@ export interface Sale extends Purchase {
 
 export interface CourseSummary {
   slug: string
+  // Absent from an older API; null when not sold through the site.
+  price_cents?: number | null
+  billing: Billing
   title: string
   tagline: string
   published: boolean

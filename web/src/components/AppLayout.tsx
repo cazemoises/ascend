@@ -1,7 +1,9 @@
-import { Outlet } from 'react-router-dom'
+import { Suspense } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
 import { useSharedTheme } from '../lib/sharedTheme'
+import { ErrorBoundary } from './ErrorBoundary'
 import { SoundToggle } from './SoundToggle'
 import { StagingBar } from './StagingBar'
 import { useAscendShellNav } from './useAscendShellNav'
@@ -16,6 +18,7 @@ import { VersionTag } from './VersionTag'
 // hospedava não existe mais.
 export function AppLayout() {
   const { isRealTeacher, viewingAsStudent, setViewingAsStudent } = useAuth()
+  const { pathname } = useLocation()
   useAscendShellNav()
   useSharedTheme()
 
@@ -23,7 +26,11 @@ export function AppLayout() {
     <div className="app-shell">
       <div className="app-main">
         <StagingBar />
-        <Outlet />
+        <ErrorBoundary key={pathname}>
+          <Suspense fallback={<p className="status-message page-shell" role="status">Abrindo…</p>}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </div>
       <div className="app-toolbar">
         {isRealTeacher ? <VersionTag /> : null}
