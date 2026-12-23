@@ -143,6 +143,11 @@ services:
     image: ascend-sqlite:latest
     profiles: ["build-only"]
     command: ["true"]
+  go:
+    build: { context: ., dockerfile: docker/go.Dockerfile }
+    image: ascend-go:latest
+    profiles: ["build-only"]
+    command: ["true"]
   cpp:
     build: { context: ., dockerfile: docker/cpp.Dockerfile }
     image: ascend-cpp:latest

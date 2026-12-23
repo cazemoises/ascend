@@ -40,6 +40,7 @@ jobs:
           - { name: judge, file: judge/Dockerfile }
           - { name: sandbox-sqlite, file: docker/sqlite.Dockerfile }
           - { name: sandbox-cpp, file: docker/cpp.Dockerfile }
+          - { name: sandbox-go, file: docker/go.Dockerfile }
           - { name: sandbox-csharp, file: docker/csharp/Dockerfile }
     steps:
       - uses: actions/checkout@v4

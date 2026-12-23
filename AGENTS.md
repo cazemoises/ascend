@@ -45,7 +45,8 @@ them in a Docker sandbox, runs test cases, and returns a verdict.
 - Fetches submission + challenge + test_cases from PostgreSQL
 - Executes code via: docker run --rm -i --network none --memory Xm --cpus 0.5 {image}
 - Code injected via tar stream on stdin (avoids Docker-in-Docker bind mount issues)
-- Languages: python:3.11-alpine, node:20-alpine, golang:1.26-alpine
+- Languages: python:3.11-alpine, node:20-alpine, and our own ascend-go, ascend-csharp, ascend-cpp and ascend-sqlite (docker/)
+- Compiled languages build once per submission (Compile) and run the program per test case (Run)
 - Verdicts: accepted, wrong_answer, runtime_error, time_limit_exceeded
 - Fail-fast: stops on first failing test case
 

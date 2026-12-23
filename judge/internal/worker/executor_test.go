@@ -2,43 +2,33 @@ package worker
 
 import "testing"
 
-func TestContainerConfig(t *testing.T) {
-	cases := []struct {
-		lang         Language
-		wantImage    string
-		wantFileName string
+func TestToolchainFor(t *testing.T) {
+	for _, tt := range []struct {
+		language Language
+		image    string
+		source   string
+		compiled bool
 	}{
-		{LanguagePython, "python:3.11-alpine", "solution.py"},
-		{LanguageJavaScript, "node:20-alpine", "solution.js"},
-		{LanguageGo, "golang:1.26-alpine", "solution.go"},
-		{LanguageSQL, "ascend-sqlite:latest", "solution.sql"},
-		{LanguageCSharp, "ascend-csharp:latest", "solution.cs"},
-		{LanguageCPP, "ascend-cpp:latest", "solution.cpp"},
-	}
-
-	for _, tt := range cases {
-		t.Run(string(tt.lang), func(t *testing.T) {
-			image, command, fileName, err := containerConfig(tt.lang)
-			if err != nil {
-				t.Fatalf("containerConfig(%q): %v", tt.lang, err)
-			}
-			if image != tt.wantImage {
-				t.Errorf("image = %q, want %q", image, tt.wantImage)
-			}
-			if fileName != tt.wantFileName {
-				t.Errorf("fileName = %q, want %q", fileName, tt.wantFileName)
-			}
-			if len(command) == 0 {
-				t.Error("expected a non-empty command")
-			}
-		})
-	}
-}
-
-func TestContainerConfig_UnsupportedLanguage(t *testing.T) {
-	for _, lang := range []Language{"ruby", "java", "c"} {
-		if _, _, _, err := containerConfig(lang); err == nil {
-			t.Errorf("containerConfig(%q): expected an error for an unsupported language", lang)
+		{LanguagePython, "python:3.11-alpine", "solution.py", false},
+		{LanguageJavaScript, "node:20-alpine", "solution.js", false},
+		{LanguageSQL, "ascend-sqlite:latest", "solution.sql", false},
+		{LanguageGo, "ascend-go:latest", "solution.go", true},
+		{LanguageCSharp, "ascend-csharp:latest", "solution.cs", true},
+		{LanguageCPP, "ascend-cpp:latest", "solution.cpp", true},
+	} {
+		got, err := toolchainFor(tt.language)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.language, err)
 		}
+		if got.image != tt.image || got.source != tt.source || (got.compile != "") != tt.compiled || (got.program != "") != tt.compiled || got.run == "" {
+			t.Errorf("%s: %+v", tt.language, got)
+		}
+	}
+	if _, err := toolchainFor("java"); err == nil {
+		t.Error("java: want an error")
+	}
+	t.Setenv("SANDBOX_TAG", "hom")
+	if got, _ := toolchainFor(LanguageGo); got.image != "ascend-go:hom" {
+		t.Errorf("with SANDBOX_TAG: %s", got.image)
 	}
 }

@@ -280,21 +280,9 @@ type evalResult struct {
 	failedIsSample bool
 }
 
-// compileAllowance is time to compile, on top of the challenge's limit, which
-// is about the student's program. These languages compile on every test case,
-// inside the sandbox's half CPU: on the production VM, C# alone took more
-// than the usual 2s limit. An endless loop in them takes this much longer to
-// be stopped.
-const compileAllowance = 10 * time.Second
-
-func runBudget(language Language, timeLimitMs int) time.Duration {
-	budget := time.Duration(timeLimitMs) * time.Millisecond
-	switch language {
-	case LanguageCSharp, LanguageCPP, LanguageGo:
-		budget += compileAllowance
-	}
-	return budget
-}
+// compileBudget is generous because it's shared by every test case and isn't
+// the student's fault. The challenge's limit is only about their program.
+const compileBudget = 60 * time.Second
 
 // evaluate runs the submission against every test case in order, stopping at
 // the first failure (fail-fast), and reports how many cases passed before it
@@ -306,8 +294,20 @@ func runBudget(language Language, timeLimitMs int) time.Duration {
 func evaluate(ctx context.Context, executor DockerExecutor, language, sourceCode, sqlSchema string, testCases []testCaseRecord, timeLimitMs, memoryLimitMB int) evalResult {
 	res := evalResult{status: "accepted", total: len(testCases)}
 
+	compileCtx, cancel := context.WithTimeout(ctx, compileBudget)
+	program, compiled, err := executor.Compile(compileCtx, RunRequest{Language: Language(language), SourceCode: sourceCode})
+	cancel()
+	if err != nil {
+		res.stderr = compiled.Stderr
+		res.status = "runtime_error"
+		if errors.Is(err, ErrCompile) {
+			res.status = "compile_error"
+		}
+		return res
+	}
+
 	for _, testCase := range testCases {
-		runCtx, cancel := context.WithTimeout(ctx, runBudget(Language(language), timeLimitMs))
+		runCtx, cancel := context.WithTimeout(ctx, time.Duration(timeLimitMs)*time.Millisecond)
 		start := time.Now()
 
 		runSource := sourceCode
@@ -326,6 +326,7 @@ func evaluate(ctx context.Context, executor DockerExecutor, language, sourceCode
 			SourceCode:    runSource,
 			Input:         runInput,
 			MemoryLimitMB: memoryLimitMB,
+			Program:       program,
 		})
 		cancel()
 

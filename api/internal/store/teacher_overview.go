@@ -141,7 +141,7 @@ func (s *Store) TeacherStudentsOverview(ctx context.Context) ([]StudentOverview,
 			cs.AcceptedCount++
 		case "wrong_answer":
 			cs.WrongAnswerCount++
-		case "runtime_error":
+		case "runtime_error", "compile_error":
 			cs.RuntimeErrorCount++
 		case "time_limit_exceeded":
 			cs.TimeoutCount++

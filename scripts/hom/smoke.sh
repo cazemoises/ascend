@@ -47,10 +47,22 @@ judge() { # language code
     status=$(as professor GET "/submissions/$id" | jq -r .status)
     case $status in pending | running | null) sleep 1 ;; *) break ;; esac
   done
+  echo "$status ($(as professor GET "/submissions/$id" | jq -r .exec_time_ms) ms)" >&2
   echo "$status"
 }
 check "judge accepts Python" accepted "$(judge python 'print(int(input()) + int(input()))')"
 check "judge refuses a wrong answer" wrong_answer "$(judge python 'print(0)')"
 check "judge accepts C#" accepted "$(judge csharp 'using System; class P { static void Main() { Console.WriteLine(int.Parse(Console.ReadLine()) + int.Parse(Console.ReadLine())); } }')"
+check "judge accepts Go" accepted "$(judge go 'package main
+
+import "fmt"
+
+func main() { var a, b int; fmt.Scan(&a, &b); fmt.Println(a + b) }')"
+check "judge accepts C++" accepted "$(judge cpp '#include <iostream>
+int main() { int a, b; std::cin >> a >> b; std::cout << a + b; }')"
+check "judge accepts JavaScript" accepted "$(judge javascript 'const [a, b] = require("fs").readFileSync(0, "utf8").split("\n").map(Number); console.log(a + b)')"
+check "judge explains a compile error" compile_error "$(judge go 'package main
+func main() { x }')"
+check "judge stops an endless loop" time_limit_exceeded "$(judge cpp 'int main() { volatile int x = 0; while (true) x = x + 1; }')"
 
 exit "$failed"

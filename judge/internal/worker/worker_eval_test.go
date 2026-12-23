@@ -3,7 +3,6 @@ package worker
 import (
 	"context"
 	"testing"
-	"time"
 )
 
 // scriptedExecutor replays a fixed sequence of RunResult/error pairs, one per
@@ -12,6 +11,10 @@ type scriptedExecutor struct {
 	results []RunResult
 	errs    []error
 	calls   int
+}
+
+func (e *scriptedExecutor) Compile(context.Context, RunRequest) ([]byte, RunResult, error) {
+	return nil, RunResult{}, nil
 }
 
 func (e *scriptedExecutor) Run(ctx context.Context, req RunRequest) (RunResult, error) {
@@ -70,8 +73,7 @@ func TestEvaluate_CountsAllPassed(t *testing.T) {
 	}
 }
 
-// A failure on the very first case (e.g. a compile error surfacing as a
-// non-zero exit from `go run`) means nothing passed: 0 of N, runtime_error.
+// A failure on the very first case means nothing passed: 0 of N.
 // This is distinct from the worker failing before the loop at all, which
 // leaves passed_count/total_test_cases NULL by never calling the update.
 func TestEvaluate_FirstCaseErrorCountsZero(t *testing.T) {
@@ -254,21 +256,49 @@ type recordingExecutor struct {
 	onRun func(RunRequest) (RunResult, error)
 }
 
+func (e *recordingExecutor) Compile(context.Context, RunRequest) ([]byte, RunResult, error) {
+	return nil, RunResult{}, nil
+}
+
 func (e *recordingExecutor) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	return e.onRun(req)
 }
 
-func TestRunBudget(t *testing.T) {
-	for language, want := range map[Language]time.Duration{
-		LanguagePython:     2 * time.Second,
-		LanguageJavaScript: 2 * time.Second,
-		LanguageSQL:        2 * time.Second,
-		LanguageCSharp:     12 * time.Second,
-		LanguageCPP:        12 * time.Second,
-		LanguageGo:         12 * time.Second,
-	} {
-		if got := runBudget(language, 2000); got != want {
-			t.Errorf("runBudget(%s, 2000) = %v, want %v", language, got, want)
-		}
+// Compiled once, whatever the number of cases, and every case gets the program.
+func TestEvaluate_CompilesOnce(t *testing.T) {
+	exec := &compilingExecutor{program: []byte("binary")}
+	res := evaluate(context.Background(), exec, "go", "code", "", okCases(5), 1000, 128)
+	if res.status != "accepted" || exec.compiled != 1 || exec.ran != 5 {
+		t.Errorf("status %s, compiled %d, ran %d", res.status, exec.compiled, exec.ran)
 	}
+}
+
+func TestEvaluate_CompileErrorRunsNothing(t *testing.T) {
+	exec := &compilingExecutor{err: ErrCompile}
+	res := evaluate(context.Background(), exec, "go", "code", "", okCases(5), 1000, 128)
+	if res.status != "compile_error" || res.stderr != "solution.go:1: boom" || exec.ran != 0 || res.total != 5 {
+		t.Errorf("res = %+v, ran %d", res, exec.ran)
+	}
+}
+
+type compilingExecutor struct {
+	program       []byte
+	err           error
+	compiled, ran int
+}
+
+func (e *compilingExecutor) Compile(context.Context, RunRequest) ([]byte, RunResult, error) {
+	e.compiled++
+	if e.err != nil {
+		return nil, RunResult{Stderr: "solution.go:1: boom"}, e.err
+	}
+	return e.program, RunResult{}, nil
+}
+
+func (e *compilingExecutor) Run(_ context.Context, req RunRequest) (RunResult, error) {
+	e.ran++
+	if string(req.Program) != string(e.program) {
+		return RunResult{}, ErrRuntimeError
+	}
+	return RunResult{Stdout: "ok"}, nil
 }

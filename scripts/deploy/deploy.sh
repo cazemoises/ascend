@@ -23,7 +23,7 @@ SANDBOX_TAG="${SANDBOX_TAG:-latest}"
 PORT="${ASCEND_PORT:-8088}"
 WAIT_S="${ASCEND_WAIT_S:-120}"
 BACKUP_DIR="${ASCEND_BACKUP_DIR:-$HOME/backups/$P}"
-SANDBOXES="sqlite cpp csharp"
+SANDBOXES="sqlite go cpp csharp"
 
 say() { printf '\n==> %s\n' "$*"; }
 fail() { echo "::error::$*"; exit 1; }
@@ -42,7 +42,7 @@ if [ "${ASCEND_PULL:-1}" = 1 ]; then
     docker tag "$ASCEND_REGISTRY/ascend-sandbox-$s:$ASCEND_VERSION" "ascend-$s:$SANDBOX_TAG"
   done
   # Pulled during a submission, these would count as the student's time.
-  for image in python:3.11-alpine node:20-alpine golang:1.26-alpine; do
+  for image in python:3.11-alpine node:20-alpine; do
     docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image"
   done
 fi

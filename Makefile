@@ -7,7 +7,7 @@ dev:
 	docker compose up -d --build
 
 sandboxes:
-	docker compose build sqlite cpp csharp
+	docker compose build sqlite go cpp csharp
 
 down:
 	docker compose down

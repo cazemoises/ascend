@@ -18,6 +18,7 @@ import (
 var (
 	ErrTimeLimitExceeded   = errors.New("time limit exceeded")
 	ErrRuntimeError        = errors.New("runtime error")
+	ErrCompile             = errors.New("compile error")
 	ErrOutputLimitExceeded = errors.New("output limit exceeded")
 )
 
@@ -37,6 +38,8 @@ type RunRequest struct {
 	SourceCode    string
 	Input         string
 	MemoryLimitMB int
+	// Program is what Compile returned; empty for languages that aren't compiled.
+	Program []byte
 }
 
 type RunResult struct {
@@ -46,6 +49,10 @@ type RunResult struct {
 }
 
 type DockerExecutor interface {
+	// Compile builds the submission once, for every test case to run. Languages
+	// that aren't compiled return nil. A source that doesn't build is ErrCompile,
+	// with the compiler's message in the result's Stderr.
+	Compile(ctx context.Context, req RunRequest) ([]byte, RunResult, error)
 	Run(ctx context.Context, req RunRequest) (RunResult, error)
 }
 
@@ -60,19 +67,61 @@ func NewDockerExecutor(binary string) DockerExecutor {
 	return &dockerCLIExecutor{binary: binary}
 }
 
-const maxRunOutput = 64 * 1024
+const (
+	maxRunOutput = 64 * 1024
+	// A Go binary is a couple of MB; the others, a few KB.
+	maxProgram = 32 * 1024 * 1024
+	// Compilers need more than most challenges allow the program.
+	compileMemoryMB = 768
+)
 
-func (e *dockerCLIExecutor) Run(ctx context.Context, req RunRequest) (result RunResult, runErr error) {
-	image, command, fileName, err := containerConfig(req.Language)
+func (e *dockerCLIExecutor) Compile(ctx context.Context, req RunRequest) ([]byte, RunResult, error) {
+	t, err := toolchainFor(req.Language)
 	if err != nil {
-		return RunResult{}, fmt.Errorf("container config: %w", err)
+		return nil, RunResult{}, err
 	}
+	if t.compile == "" {
+		return nil, RunResult{}, nil
+	}
+	payload, err := buildArchive(archiveFile{name: t.source, content: []byte(req.SourceCode)})
+	if err != nil {
+		return nil, RunResult{}, fmt.Errorf("build source archive: %w", err)
+	}
+	// The compiler talks on stderr; stdout is the program itself.
+	result, err := e.sandbox(ctx, t.image, t.compile+" >&2 && cat /tmp/"+t.program, payload, compileMemoryMB, maxProgram)
+	program := []byte(result.Stdout)
+	result.Stdout = ""
+	switch {
+	case err == nil && len(program) == 0:
+		return nil, result, fmt.Errorf("compiler left no program: %w", ErrRuntimeError)
+	case err != nil && result.ExitCode != 0:
+		// The compiler ran and refused: that's the student's to fix.
+		return nil, result, ErrCompile
+	case err != nil:
+		return nil, result, err
+	}
+	return program, result, nil
+}
 
-	payload, err := buildPayloadArchive(fileName, req.SourceCode, req.Input)
+func (e *dockerCLIExecutor) Run(ctx context.Context, req RunRequest) (RunResult, error) {
+	t, err := toolchainFor(req.Language)
+	if err != nil {
+		return RunResult{}, err
+	}
+	main := archiveFile{name: t.source, content: []byte(req.SourceCode)}
+	if t.compile != "" {
+		main = archiveFile{name: t.program, content: req.Program, executable: true}
+	}
+	payload, err := buildArchive(main, archiveFile{name: "input.txt", content: []byte(req.Input)})
 	if err != nil {
 		return RunResult{}, fmt.Errorf("build payload archive: %w", err)
 	}
+	return e.sandbox(ctx, t.image, t.run, payload, req.MemoryLimitMB, maxRunOutput)
+}
 
+// sandbox runs one shell command over the files of payload, extracted in
+// /tmp, with nothing else in reach.
+func (e *dockerCLIExecutor) sandbox(ctx context.Context, image, command string, payload []byte, memoryMB, maxOutput int) (result RunResult, runErr error) {
 	nameBytes := make([]byte, 16)
 	if _, err := rand.Read(nameBytes); err != nil {
 		return RunResult{}, fmt.Errorf("generate sandbox name: %w", err)
@@ -113,19 +162,17 @@ func (e *dockerCLIExecutor) Run(ctx context.Context, req RunRequest) (result Run
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"--pids-limit", "128",
-		// Toolchains need a writable HOME/cache as nobody; keep it in /tmp,
+		// Toolchains need a writable HOME as nobody; keep it in /tmp,
 		// which is the only world-writable path in the container.
 		"-e", "HOME=/tmp",
-		"-e", "GOCACHE=/tmp/.cache/go-build",
-		"-e", "GOPATH=/tmp/go",
-		"--memory", strconv.Itoa(req.MemoryLimitMB) + "m",
+		"--memory", strconv.Itoa(memoryMB) + "m",
 		"--cpus", "0.5",
 		image,
+		"sh", "-c", "tar -xf - -C /tmp && cd /tmp && " + command,
 	}
-	args = append(args, command...)
 
 	// Image/daemon diagnostics are bounded too, without canceling on pull progress.
-	createOutput := &boundedOutput{}
+	createOutput := &boundedOutput{limit: maxRunOutput}
 	create := exec.CommandContext(ctx, e.binary, args...)
 	create.Stdout = io.Discard
 	create.Stderr = outputStream{output: createOutput, stderr: true}
@@ -141,13 +188,13 @@ func (e *dockerCLIExecutor) Run(ctx context.Context, req RunRequest) (result Run
 	created = true
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	output := &boundedOutput{cancel: cancel}
+	output := &boundedOutput{limit: maxOutput, cancel: cancel}
 	cmd := exec.CommandContext(runCtx, e.binary, "start", "--attach", "--interactive", name)
 	cmd.Stdin = bytes.NewReader(payload)
 	cmd.Stdout = outputStream{output: output}
 	cmd.Stderr = outputStream{output: output, stderr: true}
 	cmd.WaitDelay = time.Second
-	err = cmd.Run()
+	err := cmd.Run()
 	result.Stdout, result.Stderr = output.stdout.String(), output.stderr.String()
 	if errors.Is(context.Cause(runCtx), ErrOutputLimitExceeded) {
 		result.Stderr = "Output limit exceeded (64 KiB combined stdout/stderr)."
@@ -171,7 +218,7 @@ func (e *dockerCLIExecutor) Run(ctx context.Context, req RunRequest) (result Run
 type boundedOutput struct {
 	mu             sync.Mutex
 	stdout, stderr bytes.Buffer
-	used           int
+	used, limit    int
 	cancel         context.CancelCauseFunc
 }
 type outputStream struct {
@@ -183,7 +230,7 @@ func (w outputStream) Write(p []byte) (int, error) {
 	o := w.output
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	n := min(len(p), maxRunOutput-o.used)
+	n := min(len(p), o.limit-o.used)
 	if w.stderr {
 		_, _ = o.stderr.Write(p[:n])
 	} else {
@@ -206,73 +253,70 @@ func ownImage(name string) string {
 	return "ascend-" + name + ":" + tag
 }
 
-func containerConfig(language Language) (image string, command []string, fileName string, err error) {
+// toolchain is how a language is judged. The commands run in /tmp, where the
+// source (or the compiled program) and input.txt are.
+type toolchain struct {
+	image  string
+	source string
+	// compile turns source into program; empty when there's nothing to build.
+	compile, program string
+	run              string
+}
+
+func toolchainFor(language Language) (toolchain, error) {
 	switch language {
 	case LanguagePython:
-		return "python:3.11-alpine", []string{"sh", "-c", "tar -xf - -C /tmp && python /tmp/solution.py < /tmp/input.txt"}, "solution.py", nil
+		return toolchain{image: "python:3.11-alpine", source: "solution.py", run: "python solution.py < input.txt"}, nil
 	case LanguageJavaScript:
-		return "node:20-alpine", []string{"sh", "-c", "tar -xf - -C /tmp && node /tmp/solution.js < /tmp/input.txt"}, "solution.js", nil
-	case LanguageGo:
-		return "golang:1.26-alpine", []string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && go run solution.go < input.txt"}, "solution.go", nil
+		return toolchain{image: "node:20-alpine", source: "solution.js", run: "node solution.js < input.txt"}, nil
 	case LanguageSQL:
 		// -list -separator '|' makes sqlite3's output deterministic: one row
 		// per line, columns pipe-separated — the same format test_case rows
 		// are stored in, so the judge can string-compare stdout directly.
 		// solution.sql is the schema + seed + student query already
-		// concatenated by the worker (see buildSQLScript); input.txt is
-		// written but unused for this language.
-		return ownImage("sqlite"),
-			[]string{"sh", "-c", "tar -xf - -C /tmp && sqlite3 -list -separator '|' :memory: < /tmp/solution.sql"},
-			"solution.sql", nil
+		// concatenated by the worker (see buildSQLScript).
+		return toolchain{image: ownImage("sqlite"), source: "solution.sql",
+			run: "sqlite3 -list -separator '|' :memory: < solution.sql"}, nil
+	case LanguageGo:
+		// docker/go.Dockerfile: the official image compiles the standard
+		// library again in every new container; ours has it ready.
+		return toolchain{image: ownImage("go"), source: "solution.go",
+			compile: "go build -o solution solution.go", program: "solution", run: "./solution < input.txt"}, nil
 	case LanguageCSharp:
 		// docker/csharp: the compiler and runtime without the rest of the SDK.
-		// csharp-run compiles straight with Roslyn (about 1.3s under this
-		// sandbox's half CPU, close to what javac took) and starts in the
-		// hidden harness when there is one. A failed compile exits non-zero
-		// with the compiler's message on stderr, so it takes the same
-		// ErrRuntimeError path as every other language.
-		return ownImage("csharp"),
-			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && csharp-run solution.cs < input.txt"},
-			"solution.cs", nil
+		return toolchain{image: ownImage("csharp"), source: "solution.cs",
+			compile: "csharp-run build solution.cs", program: "solution.dll", run: "csharp-run exec solution.dll < input.txt"}, nil
 	case LanguageCPP:
-		// docker/cpp.Dockerfile: no official minimal Alpine image ships g++
-		// pre-installed, same reasoning as ascend-sqlite next to it.
-		return ownImage("cpp"),
-			[]string{"sh", "-c", "tar -xf - -C /tmp && cd /tmp && g++ -O2 -std=c++17 -o solution solution.cpp && ./solution < input.txt"},
-			"solution.cpp", nil
+		return toolchain{image: ownImage("cpp"), source: "solution.cpp",
+			compile: "g++ -O2 -std=c++17 -o solution solution.cpp", program: "solution", run: "./solution < input.txt"}, nil
 	default:
-		return "", nil, "", fmt.Errorf("unsupported language: %s", language)
+		return toolchain{}, fmt.Errorf("unsupported language: %s", language)
 	}
 }
 
-func buildPayloadArchive(sourceFileName, sourceCode, input string) ([]byte, error) {
+type archiveFile struct {
+	name       string
+	content    []byte
+	executable bool
+}
+
+func buildArchive(files ...archiveFile) ([]byte, error) {
 	var buf bytes.Buffer
 	writer := tar.NewWriter(&buf)
-
-	if err := writeTarFile(writer, sourceFileName, []byte(sourceCode)); err != nil {
-		return nil, err
+	for _, f := range files {
+		head := &tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.content))}
+		if f.executable {
+			head.Mode = 0o755
+		}
+		if err := writer.WriteHeader(head); err != nil {
+			return nil, fmt.Errorf("write tar header for %s: %w", f.name, err)
+		}
+		if _, err := writer.Write(f.content); err != nil {
+			return nil, fmt.Errorf("write tar content for %s: %w", f.name, err)
+		}
 	}
-	if err := writeTarFile(writer, "input.txt", []byte(input)); err != nil {
-		return nil, err
-	}
-
 	if err := writer.Close(); err != nil {
 		return nil, fmt.Errorf("finalize tar archive: %w", err)
 	}
 	return buf.Bytes(), nil
-}
-
-func writeTarFile(writer *tar.Writer, name string, content []byte) error {
-	head := &tar.Header{
-		Name: name,
-		Mode: 0o644,
-		Size: int64(len(content)),
-	}
-	if err := writer.WriteHeader(head); err != nil {
-		return fmt.Errorf("write tar header for %s: %w", name, err)
-	}
-	if _, err := writer.Write(content); err != nil {
-		return fmt.Errorf("write tar content for %s: %w", name, err)
-	}
-	return nil
 }
