@@ -1,6 +1,7 @@
 import Editor from '@monaco-editor/react'
 import { useEffect, useRef } from 'react'
 
+import '../lib/monaco'
 import { registerAscendSnippets } from '../lib/monacoSnippets'
 import { defineAscendMonacoTheme } from '../lib/monacoTheme'
 
@@ -29,7 +30,7 @@ export function CodeEditor({ language, value, onChange, onSubmit, readOnly }: {
     options={{
       fontFamily: "'Atkinson Hyperlegible Mono Variable', Consolas, monospace", fontSize: 15, lineHeight: 24,
       minimap: { enabled: false }, automaticLayout: true, padding: { top: 12 }, readOnly,
-      scrollBeyondLastLine: false, scrollbar: { alwaysConsumeMouseWheel: false },
+      fixedOverflowWidgets: true, scrollBeyondLastLine: false, scrollbar: { alwaysConsumeMouseWheel: false },
       quickSuggestions: { other: true, comments: false, strings: false },
       wordBasedSuggestions: 'matchingDocuments', snippetSuggestions: 'inline',
     }} />

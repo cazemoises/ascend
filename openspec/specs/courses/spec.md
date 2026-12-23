@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change cursos-e-turmas. Update Purpose after archive.
+Recorded courses: catalogue, lessons, drafts and progress.
 
 ## Requirements
 

@@ -45,7 +45,7 @@ jobs:
     steps:
       - name: Only from main
         run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::run this from main"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Passed staging?
         if: ${{ !inputs.rollback }}
         env:

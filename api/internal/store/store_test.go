@@ -8,8 +8,8 @@ import (
 	"os"
 	"testing"
 
-	_ "github.com/lib/pq"
 	"github.com/caze/ascend/api/internal/store"
+	_ "github.com/lib/pq"
 )
 
 func openTestDB(t *testing.T) *sql.DB {

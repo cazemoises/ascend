@@ -1581,6 +1581,16 @@ label {
   background: var(--code-bg);
 }
 
+.editor__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.editor__bar .btn--quiet {
+  color: #c6cad8;
+}
+
 .editor__bar .btn {
   min-height: 44px;
   padding: 0 var(--s6);
@@ -1589,6 +1599,10 @@ label {
 .editor__host {
   height: clamp(300px, 48vh, 620px);
   color: var(--code-ink);
+}
+
+.editor__loading {
+  padding: var(--s5);
 }
 
 .workspace__result {

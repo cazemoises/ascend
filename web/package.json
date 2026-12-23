@@ -15,6 +15,7 @@
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@monaco-editor/react": "^4.7.0",
     "highlight.js": "^11.11.1",
+    "monaco-editor": "0.55.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-markdown": "^10.1.0",
@@ -34,5 +35,8 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12"
+  },
+  "overrides": {
+    "dompurify": "^3.4.19"
   }
 }

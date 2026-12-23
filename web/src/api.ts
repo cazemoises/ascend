@@ -439,6 +439,7 @@ export function listChallengeSubmissions(challengeId: string) {
 export interface LastSubmissionCode {
   language: SubmissionLanguage
   source_code: string
+  created_at: string
 }
 
 // 404s when the caller has never submitted to this challenge — callers

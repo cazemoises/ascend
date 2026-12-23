@@ -29,7 +29,7 @@ The schema SHALL include a `users` table with at minimum: `id` (UUID primary key
 - **THEN** the database returns a unique constraint violation error
 
 ### Requirement: challenges table stores problem definitions
-The schema SHALL include a `challenges` table with: `id` (UUID primary key), `slug` (unique, not null), `title` (not null), `description` (text), `difficulty` (enum: easy/medium/hard), `time_limit_ms` (integer, NOT NULL, default 2000), `memory_limit_mb` (integer, NOT NULL, default 256), `created_at`, `updated_at`. The `time_limit_ms` and `memory_limit_mb` columns SHALL be added via migration 000002 (separate from the initial schema), using `ALTER TABLE` with defaults so the migration is safe on a non-empty table.
+The schema SHALL include a `challenges` table with: `id` (UUID primary key), `slug` (unique, not null), `title` (not null), `description` (text), `difficulty` (enum: easy/medium/hard), `time_limit_ms` (integer, NOT NULL, default 2000), `memory_limit_mb` (integer, NOT NULL, default 256), `notes` (TEXT, nullable — stores optional instructional text shown to the user on the challenge page), `created_at`, `updated_at`. The `time_limit_ms` and `memory_limit_mb` columns SHALL be added via migration 000002. The `notes` column SHALL be added via migration 000004 using `ALTER TABLE challenges ADD COLUMN notes TEXT` so the migration is safe on a non-empty table.
 
 #### Scenario: Challenge row can be inserted
 - **WHEN** a row is inserted into `challenges` with a unique slug
@@ -42,6 +42,14 @@ The schema SHALL include a `challenges` table with: `id` (UUID primary key), `sl
 #### Scenario: Migration 000002 is safe on existing data
 - **WHEN** migration 000002 is applied to a database that already has challenge rows
 - **THEN** all existing rows gain the new columns with default values and no data is lost
+
+#### Scenario: notes column is nullable
+- **WHEN** a challenge row is inserted without specifying `notes`
+- **THEN** the row persists with `notes = NULL`
+
+#### Scenario: Migration 000004 is safe on existing data
+- **WHEN** migration 000004 is applied to a database that already has challenge rows
+- **THEN** all existing rows gain `notes = NULL` and no data is lost
 
 ### Requirement: submissions table stores code submissions
 The schema SHALL include a `submissions` table with: `id` (UUID primary key, default `gen_random_uuid()`), `challenge_id` (FK → challenges, not null), `language` (TEXT, not null), `source_code` (TEXT, not null), `status` (TEXT, NOT NULL, default `'pending'`), `created_at` (TIMESTAMPTZ, not null, default `now()`), `updated_at` (TIMESTAMPTZ, not null, default `now()`). This table SHALL be created by migration `000003_submissions`. The `status` column SHALL use `TEXT` (not a PostgreSQL enum) so the judge worker can write additional status values (`running`, `accepted`, `wrong_answer`, `time_limit_exceeded`, `runtime_error`, `compile_error`) without requiring a schema migration. There is no `user_id` column until authentication is implemented.

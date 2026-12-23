@@ -46,4 +46,4 @@
 - [x] 7.3 Smoke test (WSL curl): `POST /api/v1/challenges` com `"notes": "Leia dois inteiros e imprima a soma."` — verificar `notes` no response
 - [x] 7.4 Smoke test (WSL curl): `GET /api/v1/challenges/:id` — verificar que `notes` e `sample_test_cases` aparecem
 - [x] 7.5 Smoke test (WSL curl): `GET /api/v1/challenges/:id/submissions` — verificar array (mesmo vazio) retornado com 200
-- [ ] 7.6 Verificação manual no browser: navegar ao desafio, confirmar bloco de notes visível, confirmar template aplicado ao mudar linguagem com editor vazio, confirmar painel de histórico
+- [x] 7.6 Verificação manual no browser: navegar ao desafio, confirmar bloco de notes visível, confirmar template aplicado ao mudar linguagem com editor vazio, confirmar painel de histórico

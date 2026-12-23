@@ -1,5 +1,4 @@
-import { CodeEditor } from '../components/CodeEditor'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import rehypeHighlight from 'rehype-highlight'
@@ -19,111 +18,22 @@ import {
   type SubmissionSummary,
 } from '../api'
 import { useAuth } from '../auth/useAuth'
-import { languageLabel } from '../lib/languages'
 import { BackLink } from '../components/BackLink'
 import { SampleIO } from '../components/SampleIO'
 import { usePageTitle } from '../lib/usePageTitle'
 import { returnPath } from '../lib/courses'
+import { ChallengeInsights } from '../components/ChallengeInsights'
+import { ConfirmButton } from '../components/ConfirmButton'
+import { clearDraft, isNewer, readDraft, writeDraft } from '../lib/drafts'
+import { FILE_NAMES, LANGUAGES, templateFor } from '../lib/starter'
 import { AcceptedNext } from '../components/AcceptedNext'
 import { ErrorState } from '../components/ErrorState'
 import { Verdict } from '../components/Verdict'
 import { playAcceptedChime } from '../lib/sound'
-import { VerdictBadge } from '../components/VerdictBadge'
 
-// SQL challenges have no starter template or tab — the student writes the
-// whole query from scratch, so its entries here are unused placeholders that
-// exist only to satisfy Record<SubmissionLanguage, string>.
-const CODE_TEMPLATES: Record<SubmissionLanguage, string> = {
-  sql: '',
-  python: `import sys
-
-def main():
-    data = input().split()
-    # TODO
-    print()
-
-if __name__ == '__main__':
-    main()
-`,
-  go: `package main
-
-import (
-\t"bufio"
-\t"fmt"
-\t"os"
-)
-
-func main() {
-\treader := bufio.NewReader(os.Stdin)
-\tvar a, b int
-\tfmt.Fscan(reader, &a, &b)
-\t// TODO
-\tfmt.Println()
-}
-`,
-  javascript: `const lines = [];
-process.stdin.on('data', d => lines.push(...d.toString().split('\\n')));
-process.stdin.on('end', () => {
-  // TODO
-  console.log();
-});
-`,
-  // Plain and complete, without the [[ASCEND::RUNNER]] split: that belongs
-  // to a challenge's own starter code (see templateFor below).
-  csharp: `class Program
-{
-    static void Main()
-    {
-        int a = int.Parse(Console.ReadLine());
-        int b = int.Parse(Console.ReadLine());
-        // TODO
-        Console.WriteLine();
-    }
-}
-`,
-  cpp: `#include <iostream>
-
-int main() {
-    int a, b;
-    std::cin >> a >> b;
-    // TODO
-    std::cout << std::endl;
-    return 0;
-}
-`,
-}
-
-// Mirrors the judge worker's split-marker convention: in starter_code, the
-// stub above the marker line is what the student sees and edits; everything
-// below it is the hidden stdin/stdout harness the backend concatenates under
-// the submission at execution time. The student never sees the harness.
-const RUNNER_MARKER = '[[ASCEND::RUNNER]]'
-
-function visibleTemplate(starter: string): string {
-  const idx = starter.indexOf(RUNNER_MARKER)
-  if (idx === -1) {
-    return starter
-  }
-  // Cut back to the start of the marker line so its comment prefix
-  // (# / //) never leaks into the editor.
-  const head = starter.slice(0, idx)
-  const lineStart = head.lastIndexOf('\n')
-  const stub = (lineStart === -1 ? '' : head.slice(0, lineStart)).replace(/\s+$/, '')
-  return stub === '' ? '' : `${stub}\n`
-}
-
-// SQL is deliberately excluded: it has no tab of its own (see the editor
-// toolbar below), so it never needs a template swap or a tab label.
-const LANGUAGES: SubmissionLanguage[] = ['python', 'go', 'javascript', 'csharp', 'cpp']
-
-const FILE_NAMES: Record<SubmissionLanguage, string> = {
-  sql: 'query.sql',
-  python: 'solution.py',
-  go: 'main.go',
-  javascript: 'solution.js',
-  csharp: 'solution.cs',
-  cpp: 'solution.cpp',
-}
+// The editor is the heaviest part of the site. The statement shows without
+// waiting for it.
+const CodeEditor = lazy(() => import('../components/CodeEditor').then((m) => ({ default: m.CodeEditor })))
 
 // Keyed by challenge: the "Resolver X" link after passing goes from one
 // challenge to another, and each one starts with a clean workspace.
@@ -133,7 +43,7 @@ export function ChallengePage() {
 }
 
 function Workspace({ id }: { id: string }) {
-  const { isTeacher, user, role } = useAuth()
+  const { user, role } = useAuth()
   const [params] = useSearchParams()
   const lesson = returnPath(params)
   const back = lesson ? <BackLink to={lesson}>Voltar à aula</BackLink> : <BackLink to="/desafios">Desafios</BackLink>
@@ -141,13 +51,7 @@ function Workspace({ id }: { id: string }) {
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   usePageTitle(challenge?.title)
   const [language, setLanguage] = useState<SubmissionLanguage>('python')
-  // Keyed by language so each tab keeps its own edits independently — a
-  // single shared string here previously let an edit made under one tab
-  // leak into another tab's syntax highlighting when switching (the editor
-  // only swapped in the new tab's template while the old one was still
-  // untouched, so any edit anywhere else stuck around under the new
-  // language). Falls back to templateFor(language) below for tabs that
-  // haven't been touched yet.
+  // One entry per language, so changing language never mixes their edits.
   const [codeByLanguage, setCodeByLanguage] = useState<Partial<Record<SubmissionLanguage, string>>>({})
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
@@ -155,9 +59,6 @@ function Workspace({ id }: { id: string }) {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([])
   const [stats, setStats] = useState<ChallengeStats | null>(null)
-  // Métricas/Submissões live in a collapsible panel at the end of the page.
-  const [insightsOpen, setInsightsOpen] = useState<boolean>(false)
-  const [insightsTab, setInsightsTab] = useState<'metrics' | 'submissions'>('metrics')
 
   useEffect(() => {
     let active = true
@@ -169,33 +70,17 @@ function Workspace({ id }: { id: string }) {
         const data = await getChallenge(id)
         if (active) {
           setChallenge(data)
-          // Loading a challenge resets the workspace to the default
-          // language and clears every language's stored code — templateFor
-          // derives each one's starting content (the teacher's starter_code
-          // for Python, '' for SQL, built-in stubs otherwise) once
-          // `challenge` is set above. A pinned challenge (data.language set
-          // to anything) has no real choice, so it starts — and stays —
-          // on that one language; only a true multi-language challenge
-          // defaults to python.
-          setCodeByLanguage({})
           setLanguage(data.language ?? 'python')
         }
 
-        // Restore the student's own last attempt at this challenge, in
-        // whichever language they last used, instead of leaving them to
-        // re-type work "Voltar ao desafio" would otherwise have discarded.
-        // 404 (never submitted) is the common case, not an error — the
-        // starter_code default set above stays in place.
-        try {
-          const last = await getLastSubmission(id)
-          if (active) {
-            setLanguage(last.language)
-            setCodeByLanguage((prev) => ({ ...prev, [last.language]: last.source_code }))
-          }
-        } catch {
-          // No previous submission, or a transient fetch error — either
-          // way, keep the starter_code default.
-        }
+        // Pick up where the student stopped: the last thing sent, or what
+        // they typed after it. Never having sent anything is a 404.
+        const last = await getLastSubmission(id).catch(() => null)
+        if (!active) return
+        const draft = readDraft(user?.id, id)
+        const fresh = draft && isNewer(draft, last?.created_at) && (!data.language || data.language === draft.language) ? draft : null
+        setCodeByLanguage({ ...(last ? { [last.language]: last.source_code } : {}), ...fresh?.code })
+        if (fresh ?? last) setLanguage((fresh ?? last)!.language)
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : 'Falha ao carregar o desafio')
@@ -276,6 +161,7 @@ function Workspace({ id }: { id: string }) {
       setSubmitting(true)
       setSubmitError(null)
       const response = await createSubmission(id, { language, source_code: code })
+      clearDraft(user?.id, id)
       setResult(null)
       setRunId(response.submission_id)
     } catch (err) {
@@ -285,23 +171,21 @@ function Workspace({ id }: { id: string }) {
     }
   }
 
-  // Template shown on a given tab: starter_code_by_language[lang] owns the
-  // tab when the teacher authored a harness for that language; the legacy
-  // single-language starter_code owns the Python tab when there's no
-  // per-language map at all (a challenge from before that field existed);
-  // every other tab uses its built-in stub.
-  function templateFor(lang: SubmissionLanguage): string {
-    const byLanguage = challenge?.starter_code_by_language?.[lang]
-    if (byLanguage) {
-      return visibleTemplate(byLanguage)
-    }
-    if (lang === 'python' && !challenge?.starter_code_by_language && challenge?.starter_code) {
-      return visibleTemplate(challenge.starter_code)
-    }
-    return CODE_TEMPLATES[lang]
+  const starter = challenge ? templateFor(challenge, language) : ''
+  const sourceCode = codeByLanguage[language] ?? starter
+
+  function edit(value: string) {
+    const code = { ...codeByLanguage, [language]: value }
+    setCodeByLanguage(code)
+    writeDraft(user?.id, id, { language, code })
   }
 
-  const sourceCode = codeByLanguage[language] ?? templateFor(language)
+  function startOver() {
+    const code = { ...codeByLanguage }
+    delete code[language]
+    setCodeByLanguage(code)
+    writeDraft(user?.id, id, { language, code })
+  }
 
   const running = submitting || runId !== null
   const busy = loading || submitting
@@ -388,18 +272,25 @@ function Workspace({ id }: { id: string }) {
                     ))}
                   </select>
                 )}
-                <button type="submit" className="btn btn--primary" disabled={busy || running}>
-                  {running ? 'Rodando' : 'Enviar solução'}
-                </button>
+                <div className="editor__actions">
+                  {sourceCode !== starter && !running ? (
+                    <ConfirmButton key={language} confirm="Apagar meu código?" onConfirm={startOver}>Recomeçar</ConfirmButton>
+                  ) : null}
+                  <button type="submit" className="btn btn--primary" disabled={busy || running}>
+                    {running ? 'Rodando' : 'Enviar solução'}
+                  </button>
+                </div>
               </div>
               <div className="editor__host">
-                <CodeEditor
-                  language={language}
-                  value={sourceCode}
-                  onChange={(value) => setCodeByLanguage((prev) => ({ ...prev, [language]: value }))}
-                  onSubmit={(code) => void submit(code)}
-                  readOnly={busy}
-                />
+                <Suspense fallback={<p className="editor__loading" role="status">Carregando editor…</p>}>
+                  <CodeEditor
+                    language={language}
+                    value={sourceCode}
+                    onChange={edit}
+                    onSubmit={(code) => void submit(code)}
+                    readOnly={busy}
+                  />
+                </Suspense>
               </div>
             </form>
 
@@ -429,166 +320,7 @@ function Workspace({ id }: { id: string }) {
               ) : null}
             </div>
 
-            <div className="workspace__insights">
-          <button
-            type="button"
-            className="workspace__insights-toggle"
-            aria-expanded={insightsOpen}
-            onClick={() => setInsightsOpen((prev) => !prev)}
-          >
-            <span
-              className={insightsOpen ? 'audit-caret audit-caret--open' : 'audit-caret'}
-              aria-hidden="true"
-            >
-              ▸
-            </span>
-            Métricas e submissões recentes
-          </button>
-
-          {insightsOpen ? (
-            <div className="workspace__insights-body disclose">
-              <div className="studio__mode-tabs" role="tablist" aria-label="Painel de informações">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={insightsTab === 'metrics'}
-                  className={
-                    insightsTab === 'metrics'
-                      ? 'studio__mode-tab studio__mode-tab--active'
-                      : 'studio__mode-tab'
-                  }
-                  onClick={() => setInsightsTab('metrics')}
-                >
-                  Métricas
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={insightsTab === 'submissions'}
-                  className={
-                    insightsTab === 'submissions'
-                      ? 'studio__mode-tab studio__mode-tab--active'
-                      : 'studio__mode-tab'
-                  }
-                  onClick={() => setInsightsTab('submissions')}
-                >
-                  Submissões recentes
-                </button>
-              </div>
-
-              <div className="workspace__insights-panel">
-                {insightsTab === 'metrics' ? (
-                  stats !== null && stats.total_runs > 0 ? (
-                    <div className="panel metrics-panel">
-                      {stats.faster_than_pct !== null ? (
-                        <p className="metrics-highlight">
-                          Seu código foi mais rápido que{' '}
-                          <strong>{stats.faster_than_pct}%</strong> das submissões para este
-                          desafio!
-                        </p>
-                      ) : (
-                        <p className="metrics-highlight metrics-highlight--muted">
-                          Envie uma solução aceita para ver sua posição na distribuição.
-                        </p>
-                      )}
-                      {(() => {
-                        const maxCount = Math.max(...stats.buckets.map((b) => b.count), 1)
-                        const best = stats.user_best_ms
-                        const userBucketIdx =
-                          best !== null
-                            ? stats.buckets.findIndex((b) => best <= b.up_to_ms)
-                            : -1
-                        const lastBucket = stats.buckets[stats.buckets.length - 1]
-                        return (
-                          <>
-                            <div
-                              className="histogram"
-                              role="img"
-                              aria-label={`Distribuição do tempo de execução de ${stats.total_runs} submissões aceitas`}
-                            >
-                              {stats.buckets.map((b, i) => (
-                                <div
-                                  className="histogram__slot"
-                                  key={b.up_to_ms}
-                                  title={`≤ ${b.up_to_ms}ms — ${b.count} ${b.count === 1 ? 'submissão' : 'submissões'}`}
-                                >
-                                  <div
-                                    className={
-                                      i === userBucketIdx
-                                        ? 'histogram__bar histogram__bar--you'
-                                        : 'histogram__bar'
-                                    }
-                                    style={{
-                                      height: `${b.count > 0 ? Math.max((b.count / maxCount) * 100, 6) : 2}%`,
-                                    }}
-                                  />
-                                  {i === userBucketIdx ? (
-                                    <span className="histogram__you">você</span>
-                                  ) : null}
-                                </div>
-                              ))}
-                            </div>
-                            <div className="histogram__axis">
-                              <span>0ms</span>
-                              <span>{lastBucket ? `${lastBucket.up_to_ms}ms` : ''}</span>
-                            </div>
-                            <p className="histogram__caption">
-                              Tempo de execução de {stats.total_runs}{' '}
-                              {stats.total_runs === 1
-                                ? 'submissão aceita'
-                                : 'submissões aceitas'}{' '}
-                              na plataforma
-                            </p>
-                          </>
-                        )
-                      })()}
-                    </div>
-                  ) : (
-                    <p className="status-message">
-                      Ainda não há métricas para este desafio. Elas aparecem depois da primeira solução aceita.
-                    </p>
-                  )
-                ) : (
-                  <div className="datagrid">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Veredito</th>
-                          <th>Linguagem</th>
-                          <th>Data</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {submissions.length > 0 ? (
-                          submissions.map((sub) => (
-                            <tr key={sub.id}>
-                              <td>
-                                <VerdictBadge status={sub.status} />
-                                {isTeacher && sub.is_test_run ? (
-                                  <span className="verdict test-run-tag">Teste</span>
-                                ) : null}
-                              </td>
-                              <td>{languageLabel(sub.language)}</td>
-                              <td className="muted">
-                                {new Date(sub.created_at).toLocaleString('pt-BR')}
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={3} className="datagrid__empty">
-                              Nenhuma submissão ainda. Envie a primeira.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : null}
-        </div>
+            <ChallengeInsights stats={stats} submissions={submissions} />
           </div>
         </div>
       )}
