@@ -24,6 +24,7 @@ lesson() { jq -r --argjson n "$1" '.outline[$n].id' <<<"$outline"; }
 free=$(lesson 0) paid=$(lesson 1) draft=$(lesson 3)
 at=/courses/teste-assinatura/lessons
 
+check "only the portal may frame the site" "frame-ancestors 'self'" "$(curl -sSI -m 20 "${API%/ascend*}/" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip')"
 check "visitor opens the free lesson" 200 "$(code visitante "$at/$free")"
 check "visitor is kept out of a paid lesson" 403 "$(code visitante "$at/$paid")"
 check "subscriber opens a paid lesson" 200 "$(code assinante "$at/$paid")"

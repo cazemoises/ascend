@@ -67,6 +67,9 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 	// The proxy in front talks straight to the api, so nginx's gzip doesn't
 	// cover it; the challenge list alone is ~140KB of JSON.
 	r.Use(middleware.Compress(5, "application/json"))
+	// Ceiling for what no handler limits by itself; importing a whole track
+	// is the largest thing anyone sends.
+	r.Use(middleware.RequestSize(4 << 20))
 	r.Get("/healthz", handler.Health)
 	var pay *payments.Handler
 	if o.payments != nil {

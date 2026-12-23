@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
+import { usePageStart } from '../lib/usePageStart'
 import { useSharedTheme } from '../lib/sharedTheme'
 import { ErrorBoundary } from './ErrorBoundary'
 import { SoundToggle } from './SoundToggle'
@@ -19,6 +20,7 @@ import { VersionTag } from './VersionTag'
 export function AppLayout() {
   const { isRealTeacher, viewingAsStudent, setViewingAsStudent } = useAuth()
   const { pathname } = useLocation()
+  const page = usePageStart()
   useAscendShellNav()
   useSharedTheme()
 
@@ -26,11 +28,13 @@ export function AppLayout() {
     <div className="app-shell">
       <div className="app-main">
         <StagingBar />
-        <ErrorBoundary key={pathname}>
-          <Suspense fallback={<p className="status-message page-shell" role="status">Abrindo…</p>}>
-            <Outlet />
-          </Suspense>
-        </ErrorBoundary>
+        <div ref={page} tabIndex={-1} className="app-page">
+          <ErrorBoundary key={pathname}>
+            <Suspense fallback={<p className="status-message page-shell" role="status">Abrindo…</p>}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
       </div>
       <div className="app-toolbar">
         {isRealTeacher ? <VersionTag /> : null}

@@ -38,6 +38,12 @@
 }
 
 :80 {
+	# Only the portal, on this same address, may show the site in a frame.
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "frame-ancestors 'self'"
+	}
 	# Homologação lives under another path (scripts/hom); from here on it's the
 	# same as production.
 	uri strip_prefix /ascend-hom

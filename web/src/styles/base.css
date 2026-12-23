@@ -283,6 +283,10 @@ a.version-tag:hover {
 }
 
 /* ---------- Páginas ---------- */
+.app-page:focus {
+  outline: none;
+}
+
 
 .page-shell {
   width: 100%;
