@@ -1,0 +1,409 @@
+/* ---------- Botões ---------- */
+
+.btn,
+.challenge-submit,
+.btn-secondary,
+.btn-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-m);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.btn:hover,
+.btn-secondary:hover,
+.btn-add:hover {
+  border-color: var(--ink-3);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.btn--primary,
+.challenge-submit {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--primary:hover,
+.challenge-submit:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.btn:active,
+.challenge-submit:active,
+.btn-secondary:active {
+  transform: translateY(1px);
+}
+
+.btn--quiet,
+.btn-ghost {
+  border-color: transparent;
+  color: var(--ink-2);
+}
+
+.btn--quiet:hover,
+.btn-ghost:hover {
+  border-color: transparent;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.btn:disabled,
+.challenge-submit:disabled,
+.btn-secondary:disabled,
+.btn-add:disabled,
+.btn-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.challenge-submit:disabled:hover,
+.btn--primary:disabled:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-remove {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--fail);
+  font: inherit;
+  font-size: var(--t-s);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-remove:hover {
+  background: var(--fail-soft);
+}
+
+.icon-btn,
+.list-item__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.icon-btn:hover,
+.list-item__icon-btn:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.icon-btn:disabled,
+.list-item__icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.list-item__actions {
+  display: flex;
+  gap: var(--s1);
+}
+
+/* ---------- Campos ---------- */
+
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--sunken);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-m);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-3);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+select {
+  appearance: none;
+  padding-right: var(--s8);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-2) 50%),
+    linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 50%,
+    calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.input-code {
+  min-height: 120px;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-color: var(--code-line);
+}
+
+.input-code--tall {
+  min-height: 320px;
+}
+
+label {
+  color: var(--ink-2);
+  font-size: var(--t-s);
+  font-weight: 600;
+}
+
+/* ---------- Estados (veredito, dificuldade, limites) ---------- */
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--s2) 2px 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink-2);
+  font-size: var(--t-s);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.verdict::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.verdict--accepted {
+  background: var(--pass-soft);
+  color: var(--pass);
+}
+
+.verdict--wrong_answer,
+.verdict--runtime_error,
+.verdict--compile_error,
+.verdict--error {
+  background: var(--fail-soft);
+  color: var(--fail);
+}
+
+.verdict--time_limit_exceeded {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.verdict--pending,
+.verdict--running {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.test-run-tag {
+  margin-left: var(--s2);
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  padding: 1px var(--s2);
+}
+
+.test-run-tag::before {
+  display: none;
+}
+
+.difficulty {
+  color: var(--ink-2);
+  font-size: var(--t-s);
+}
+
+.telemetry-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  color: var(--ink-2);
+  font-size: var(--t-s);
+}
+
+.telemetry-chip__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.telemetry-chip__item svg {
+  opacity: 0.8;
+}
+
+/* ---------- Peças comuns ---------- */
+
+.link-btn {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration-thickness: 2px;
+}
+
+.tone--pass {
+  color: var(--pass);
+}
+
+.tone--fail {
+  color: var(--fail);
+}
+
+.tone--warn {
+  color: var(--warn);
+}
+
+.tone--wait {
+  color: var(--ink-2);
+}
+
+.empty {
+  display: grid;
+  gap: var(--s4);
+  justify-items: start;
+  color: var(--ink-2);
+}
+
+.error-state {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  max-width: 60ch;
+}
+
+.error-state h2 {
+  font-size: var(--t-xl);
+}
+
+.error-state p {
+  color: var(--ink-2);
+}
+
+.error-state .btn {
+  margin-top: var(--s3);
+}
+
+.sample-io,
+.compare {
+  display: grid;
+  border: 1px solid var(--code-line);
+  border-radius: var(--r);
+  background: var(--code-bg);
+  color: var(--code-ink);
+}
+
+.sample-io {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sample-io > div,
+.compare__cell {
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+}
+
+.sample-io > div + div {
+  border-left: 1px solid var(--code-line);
+}
+
+.sample-io span,
+.compare__cell span {
+  color: #a2a7ba;
+  font-size: var(--t-s);
+}
+
+.sample-io pre,
+.compare pre {
+  margin: var(--s1) 0 0;
+  overflow-x: auto;
+  font-size: var(--t-b);
+}
+
+.code-well {
+  margin: 0;
+  overflow: auto;
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--code-line);
+  border-radius: var(--r);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-size: var(--t-m);
+  line-height: 1.6;
+}
+
+.code-well--error {
+  max-height: 320px;
+  color: #f2b5ac;
+}

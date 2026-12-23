@@ -1,12 +1,6 @@
 /* Jornada de design. Usa os tokens de index.css: um destaque (índigo),
    verde e vermelho só como certo e errado. Espaços em múltiplos de 4. */
 
-.design-lead {
-  max-width: 64ch;
-  margin: 0 0 24px;
-  color: var(--ink-2);
-}
-
 .design-error {
   color: var(--fail);
   font-size: var(--t-m);

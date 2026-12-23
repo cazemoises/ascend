@@ -1,0 +1,125 @@
+/* ---------- Movimento ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Segmentos em sequência: saída do nó k, entrada no nó k+1, ... */
+  .step__rail {
+    animation: rail-draw 150ms linear backwards;
+    animation-delay: calc(var(--seg, 0) * 150ms);
+  }
+
+  .step--solved .step__node,
+  .step--next .step__node {
+    animation: node-in 280ms var(--ease-out) backwards;
+    animation-delay: calc(var(--seg, 0) * 150ms);
+  }
+
+  .next {
+    animation: disclose 320ms var(--ease-out) backwards;
+    animation-delay: calc(var(--seg, 0) * 150ms);
+  }
+
+  .track-tabs__bar {
+    transition:
+      left 320ms var(--ease-out),
+      width 320ms var(--ease-out);
+  }
+
+  .skeleton__rail::after {
+    animation: rail-light 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  .tests__cell--pass,
+  .tests__cell--fail {
+    animation: test-on 240ms var(--ease-out) backwards;
+  }
+
+  .running__bar {
+    animation: sweep 1.3s ease-in-out infinite;
+  }
+
+  .advance .tick {
+    stroke-dasharray: 1;
+  }
+
+  .advance__stop--now .tick {
+    animation: tick-draw 300ms ease-out 500ms backwards;
+  }
+
+  .advance__stop--now .advance__line {
+    transform-origin: left;
+    animation: walk 500ms cubic-bezier(0.65, 0, 0.35, 1) 750ms backwards;
+  }
+
+  .advance__stop--next .advance__node {
+    animation: arrive 300ms var(--ease-out) 1200ms backwards;
+  }
+
+  .disclose {
+    animation: disclose 220ms var(--ease-out);
+  }
+}
+
+@keyframes rail-draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes node-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes test-on {
+  from {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--ink-2);
+  }
+}
+
+@keyframes rail-light {
+  from {
+    top: -48px;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes walk {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    border-width: 2px;
+    border-color: var(--ink-3);
+  }
+}
+
+@keyframes disclose {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+@keyframes sweep {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}

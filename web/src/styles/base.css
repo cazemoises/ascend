@@ -1,0 +1,361 @@
+/* Ascend — sistema visual
+   Cores: as mesmas do Portal (o Ascend roda dentro dele), com um único
+   destaque (índigo) para ação e três cores de estado (passou, falhou,
+   atenção) que só aparecem em resultado. Tipo: Atkinson Hyperlegible
+   Next e Mono, feitas para não confundir 0/O e 1/l/I. Dois raios: 8px
+   para superfícies e controles, pílula só para estado. Espaços em
+   múltiplos de 4. Movimento só quando conta algo: o trilho que se
+   desenha até onde você está, os testes que acendem na ordem em que o
+   juiz rodou, o painel que abre. Tudo desliga com reduced motion. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #14151b;
+  --surface: #1c1e26;
+  --sunken: #101116;
+  --line: #2c2f3a;
+  --line-strong: #40444f;
+  --ink: #eceef3;
+  --ink-2: #a2a7ba;
+  --ink-3: #7c8194;
+
+  --accent: #4b4a99;
+  --accent-hover: #5a59ad;
+  --accent-ink: #b3b2f0;
+  --accent-soft: color-mix(in srgb, #4b4a99 22%, var(--surface));
+  --on-accent: #ffffff;
+
+  --pass: #7cc08f;
+  --pass-fill: #4b7a5b;
+  --pass-soft: color-mix(in srgb, #4b7a5b 24%, var(--surface));
+  --fail: #ec8b7d;
+  --fail-fill: #b4483a;
+  --fail-soft: color-mix(in srgb, #b4483a 22%, var(--surface));
+  --warn: #e0b660;
+  --warn-soft: color-mix(in srgb, #b98a2e 22%, var(--surface));
+
+  /* Código fica sempre num poço escuro, nos dois temas. */
+  --code-bg: #111218;
+  --code-line: #262935;
+  --code-ink: #e6e8ef;
+  --code-muted: #737890;
+  --code-keyword: #b3b0fb;
+  --code-type: #8ccad6;
+  --code-number: #e3b66b;
+  --code-string: #a9d08f;
+
+  --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+
+  --t-s: 0.8125rem;
+  --t-m: 0.9375rem;
+  --t-b: 1rem;
+  --t-l: 1.25rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 2.5rem;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+  --s16: 64px;
+
+  --r: 8px;
+  --r-pill: 999px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Nomes usados pelas folhas da jornada de design e das aulas. */
+  --muted: var(--ink-2);
+  --border: var(--line);
+  --text: var(--ink);
+  --title: var(--ink);
+  --panel: var(--surface);
+  --inset: var(--sunken);
+  --display: var(--font);
+  --sans: var(--font);
+  --mono: var(--font-mono);
+  --font-display: var(--font);
+  --radius: var(--r);
+  --radius-s: var(--r);
+  --accent-terracota: var(--accent);
+  --accent-green: var(--pass-fill);
+  --accent-red: var(--fail-fill);
+  --accent-amber: #b98a2e;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f6f7fa;
+  --surface: #ffffff;
+  --sunken: #eef0f5;
+  --line: #dfe3ea;
+  --line-strong: #c4c9d4;
+  --ink: #1a1c23;
+  --ink-2: #555a6c;
+  --ink-3: #737889;
+
+  --accent-hover: #3f3e86;
+  --accent-ink: #4b4a99;
+
+  --pass: #2f6b44;
+  --fail: #a33a2d;
+  --warn: #85601a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--t-b);
+  line-height: 1.55;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.2;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--t-2xl);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: var(--t-l);
+}
+
+h3 {
+  font-size: var(--t-b);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent-ink);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+/* ---------- Shell ---------- */
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-main {
+  min-height: 100vh;
+}
+
+.app-toolbar {
+  position: fixed;
+  top: var(--s3);
+  right: var(--s4);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.app-toolbar__view-as,
+.app-toolbar__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--t-s);
+  cursor: pointer;
+}
+
+.app-toolbar__icon-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.app-toolbar__view-as:hover,
+.app-toolbar__icon-btn:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.version-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s2);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  text-decoration: none;
+}
+
+a.version-tag:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.version-tag.is-outdated {
+  color: var(--warn);
+}
+
+/* ---------- Páginas ---------- */
+
+.page-shell {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--s12) var(--s8) var(--s16);
+}
+
+/* Pages of forms and text are narrower inside the same frame, so the left
+   edge stays put from one page to the next. */
+:where(.home, .course-edit, .course-lesson, .page-shell--submission) > * {
+  max-width: 860px;
+}
+
+.page-head {
+  display: grid;
+  gap: var(--s2);
+  margin-bottom: var(--s8);
+  max-width: 68ch;
+}
+
+.page-head__lead {
+  color: var(--ink-2);
+  font-size: var(--t-b);
+}
+
+.lost-rail {
+  display: block;
+  max-width: 100%;
+  margin: var(--s8) 0;
+}
+
+.page-head--bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4) var(--s8);
+  max-width: none;
+}
+
+.page-head.page-head--bar > input[type='search'] {
+  width: 280px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-bottom: var(--s5);
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: var(--ink);
+}
+
+.back-link svg {
+  transition: transform 160ms var(--ease-out);
+}
+
+.back-link:hover svg {
+  transform: translateX(-2px);
+}
+
+.status-message {
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  padding: var(--s3) 0;
+}
+
+.status-error {
+  color: var(--fail);
+}

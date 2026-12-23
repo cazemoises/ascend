@@ -1,0 +1,105 @@
+/* ---------- Turma ---------- */
+
+.attention {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--s5);
+  margin: 0 0 var(--s12);
+  padding: 0;
+  list-style: none;
+}
+
+.attention li {
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+  padding: var(--s6);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.attention h2 {
+  font-size: var(--t-xl);
+  overflow-wrap: anywhere;
+}
+
+.roster__title {
+  margin-bottom: var(--s2);
+  font-size: var(--t-xl);
+}
+
+.roster-scroll {
+  overflow-x: auto;
+}
+
+.roster {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+}
+
+.roster tr {
+  scroll-margin-top: var(--s6);
+}
+
+.roster th,
+.roster td {
+  padding: 14px var(--s4) 14px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.roster thead th {
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  font-weight: 600;
+}
+
+.weeks {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 28px;
+}
+
+.weeks span {
+  width: 12px;
+  border-radius: 2px;
+  background: var(--accent-ink);
+}
+
+.weeks .is-zero {
+  background: var(--ink-3);
+}
+
+.detail {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s1) 0 var(--s4) var(--s6);
+}
+
+.detail > p {
+  color: var(--ink-2);
+}
+
+.detail ul,
+.attempts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail .history__title {
+  font-size: var(--t-b);
+}
+
+.attempts {
+  padding: 0 0 var(--s4) var(--s6);
+}
+
+.attempts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  padding: 6px 0;
+}

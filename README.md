@@ -1,13 +1,20 @@
 # Ascend
 
-Plataforma da mentoria de programação: desafios com avaliação automatizada e as aulas gravadas da turma.
+Plataforma de ensino de programação: desafios corrigidos na hora, cursos gravados com exercícios dentro das aulas, casos de design de domínio e as gravações da mentoria.
 
 ## Como o sistema se organiza
 
-- [API em Go](api/) atende desafios, submissões, progresso dos alunos, a jornada de design de domínio e as aulas gravadas (Google Drive).
-- [Judge](judge/) executa avaliações de código.
-- [Interface web](web/) reúne a experiência dos participantes.
-- [Migrações](migrations/) versionam o schema PostgreSQL.
+| Pasta | O que faz |
+| --- | --- |
+| [api/](api/) | API em Go: desafios, envios, cursos, turmas, pagamentos (Asaas), design de domínio e aulas do Google Drive |
+| [judge/](judge/) | Corrige os envios: compila uma vez e roda cada teste num contêiner isolado e sem rede |
+| [web/](web/) | Interface em React. `src/pages` tem uma tela por arquivo, `src/lib` as regras que os testes cobrem, `src/styles` o visual |
+| [migrations/](migrations/) | Schema do PostgreSQL. Só acrescentam: a versão anterior precisa rodar no banco novo |
+| [openspec/](openspec/) | O que o sistema promete fazer, por assunto |
+
+## Do commit à produção
+
+Um push na `main` passa pelos testes e vai para a homologação, que confere sozinha o acesso aos cursos, o juiz em cada linguagem e uma compra de teste. Produção é o workflow "Publicar em produção", que só aceita o que passou lá. Detalhes: [docs/homologacao.md](docs/homologacao.md) e [docs/deploy.md](docs/deploy.md).
 
 ## Executar localmente
 
@@ -18,11 +25,11 @@ cp .env.example .env
 docker compose up --build
 ```
 
-`make dev` sobe tudo em `http://localhost:8088/ascend/`. Produção e deploy: [docs/deploy.md](docs/deploy.md). O [Makefile](Makefile) documenta os alvos para migrações e testes.
+`make dev` sobe tudo em `http://localhost:8088/ascend/`. O [Makefile](Makefile) documenta os alvos para migrações e testes.
 
 ## Para explorar
 
-- [Jornada de design de domínio](api/internal/design/): casos abertos de DDD/POO em quatro etapas (ler e classificar, modelar, provar as regras em código, revisar colegas). Os casos e seus desafios são semeados pela migration `000033`.
+- [Jornada de design de domínio](api/internal/design/): casos abertos de DDD/POO em quatro etapas (ler o caso, montar as classes, proteger as regras, escrever o código). Os casos e seus desafios são semeados pela migration `000033`.
 - [Testes de integração da API](api/internal/handler/)
 
 ## Referência técnica

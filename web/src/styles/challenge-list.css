@@ -1,0 +1,453 @@
+/* ---------- Lista de desafios ---------- */
+
+.filters {
+  display: flex;
+  flex: 1 1 420px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2) var(--s3);
+}
+
+.filters input {
+  flex: 1 1 160px;
+  width: auto;
+  max-width: 240px;
+}
+
+.filters select {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.teacher-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s6);
+}
+
+.track-tabs {
+  position: relative;
+  display: flex;
+  gap: 28px;
+  margin-bottom: var(--s8);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.track-tab {
+  flex: none;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.track-tab:hover,
+.track-tab[aria-selected='true'] {
+  color: var(--ink);
+}
+
+.track-tab:focus-visible {
+  outline-offset: -3px;
+}
+
+.track-tab__count {
+  margin-left: 2px;
+  color: var(--ink-2);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.track-tabs__bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent-ink);
+}
+
+.found {
+  margin-bottom: var(--s6);
+  color: var(--ink-2);
+}
+
+.found__track {
+  margin-bottom: var(--s10);
+}
+
+.found__track > h2 {
+  margin-bottom: var(--s4);
+}
+
+.levels,
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.levels {
+  display: grid;
+  gap: var(--s10);
+}
+
+.level {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--s2) var(--s10);
+}
+
+.level--bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.level__head {
+  padding-top: 10px;
+}
+
+.level__head h3 {
+  font-size: var(--t-l);
+}
+
+.level__head p {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.levels__bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--s2);
+}
+
+.levels__bar .link-btn {
+  min-height: 44px;
+}
+
+/* O nome do nível recolhe a lista. A seta fica na margem, para o nome
+   continuar alinhado ao título da página. */
+.level__toggle {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0 var(--s2);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.level__toggle svg {
+  position: absolute;
+  left: -22px;
+  top: 8px;
+  color: var(--ink-3);
+  transition: transform 160ms var(--ease-out);
+}
+
+.level__toggle:hover svg {
+  color: var(--ink);
+}
+
+.level__toggle:hover .level__name {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.level__name {
+  font-size: var(--t-l);
+  font-weight: 600;
+}
+
+.level__count {
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  font-weight: 400;
+}
+
+.is-collapsed .level__toggle svg {
+  transform: rotate(-90deg);
+}
+
+.level.is-collapsed + .level.is-collapsed {
+  margin-top: calc(var(--s6) * -1);
+}
+
+/* Recolhido, o nível vira uma fileira de pontos: um por desafio, cheio
+   quando resolvido. */
+.level__dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: start;
+  gap: 8px;
+  min-height: 48px;
+  padding-left: 4px;
+}
+
+.level__dots span {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+}
+
+.level__dots .is-solved {
+  border-color: var(--pass-fill);
+  background: var(--pass-fill);
+}
+
+@media (max-width: 860px) {
+  .level__toggle {
+    padding-left: 26px;
+  }
+
+  .level__toggle svg {
+    left: 2px;
+  }
+
+  .level__dots {
+    min-height: 24px;
+    padding-left: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level__toggle svg {
+    transition: none;
+  }
+}
+
+/* O trilho: uma linha vertical ligando os desafios do nível, verde até
+   onde o aluno chegou. O centro de cada nó fica a 24px do topo da linha. */
+.step {
+  position: relative;
+  padding-left: 44px;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+
+.step:first-child::before {
+  top: 24px;
+}
+
+.step:last-child::before {
+  bottom: auto;
+  height: 24px;
+}
+
+.step:only-child::before {
+  display: none;
+}
+
+.step__rail {
+  position: absolute;
+  left: 13px;
+  width: 2px;
+  background: var(--pass-fill);
+  transform-origin: top;
+}
+
+.step__rail--in {
+  top: 0;
+  height: 24px;
+}
+
+.step__rail--out {
+  top: 24px;
+  bottom: 0;
+}
+
+.step__node {
+  position: absolute;
+  z-index: 1;
+  left: 7px;
+  top: 17px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.step--solved .step__node {
+  left: 4px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: var(--pass-fill);
+  color: #fff;
+}
+
+.step--next .step__node {
+  left: 2px;
+  top: 12px;
+  width: 24px;
+  height: 24px;
+  border: 7px solid var(--accent-ink);
+}
+
+.step__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 48px;
+}
+
+.step__row a {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.step__row a:hover {
+  text-decoration: underline;
+}
+
+.step--solved .step__row a {
+  color: var(--ink-2);
+}
+
+.step__meta {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.next {
+  display: grid;
+  gap: var(--s4);
+  padding: 10px 0 var(--s10);
+}
+
+.next__title {
+  font-size: 1.75rem;
+}
+
+.next__text {
+  max-width: 56ch;
+  margin-top: var(--s2);
+}
+
+.next .sample-io {
+  max-width: 480px;
+}
+
+.next__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+}
+
+.next__go .btn {
+  min-height: 48px;
+  padding: 0 var(--s6);
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--s10);
+  padding-top: var(--s6);
+}
+
+.skeleton__level {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--s10);
+}
+
+.skeleton i {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.skeleton__head {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding-top: 14px;
+}
+
+.skeleton__head i:first-child {
+  width: 150px;
+  height: 18px;
+  background: var(--line);
+}
+
+.skeleton__head i:last-child {
+  width: 100px;
+}
+
+.skeleton__steps {
+  position: relative;
+}
+
+.skeleton__steps > div {
+  display: flex;
+  align-items: center;
+  gap: 23px;
+  height: 48px;
+}
+
+.skeleton__steps b {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.skeleton__steps > div i {
+  width: 190px;
+}
+
+.skeleton__steps > div:nth-child(odd) i {
+  width: 240px;
+}
+
+.skeleton__rail {
+  position: absolute;
+  left: 13px;
+  top: 24px;
+  bottom: 24px;
+  width: 2px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.skeleton__rail::after {
+  content: '';
+  position: absolute;
+  top: 40%;
+  width: 2px;
+  height: 48px;
+  background: var(--accent-ink);
+}
