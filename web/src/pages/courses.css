@@ -357,3 +357,38 @@ input.title-input:hover:not(:focus):not([type='checkbox']) {
     justify-content: flex-start;
   }
 }
+
+/* Compra */
+
+.offer__price {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.offer__form {
+  display: grid;
+  gap: var(--s3);
+}
+
+.offer__form label {
+  display: grid;
+  gap: 6px;
+}
+
+.offer__form input {
+  font-weight: 400;
+}
+
+.subscription {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  margin-top: var(--s3);
+  color: var(--ink-2);
+  font-size: var(--t-m);
+}
+
+.form-pair--price {
+  grid-template-columns: 160px 200px;
+}

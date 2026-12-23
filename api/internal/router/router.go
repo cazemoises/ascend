@@ -13,6 +13,7 @@ import (
 	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
 	appmw "github.com/caze/ascend/api/internal/middleware"
+	"github.com/caze/ascend/api/internal/payments"
 	"github.com/caze/ascend/api/internal/store"
 )
 
@@ -25,13 +26,27 @@ var allowedOrigins = map[string]struct{}{
 type Option func(*options)
 
 type options struct {
-	lessons *lessons.Service
-	courses *courses.Store
+	lessons      *lessons.Service
+	courses      *courses.Store
+	payments     *payments.Service
+	webhookToken string
+	testPeople   http.HandlerFunc
 }
 
 // WithCourses enables the recorded courses and the classes that open them.
 func WithCourses(s *courses.Store) Option {
 	return func(o *options) { o.courses = s }
+}
+
+// WithPayments lets students buy courses. An empty webhookToken leaves the
+// provider's notifications off.
+func WithPayments(svc *payments.Service, webhookToken string) Option {
+	return func(o *options) { o.payments, o.webhookToken = svc, webhookToken }
+}
+
+// WithTestPeople lists who a tester can be, in staging.
+func WithTestPeople(h http.HandlerFunc) Option {
+	return func(o *options) { o.testPeople = h }
 }
 
 // WithLessons enables the /lessons routes backed by the Drive folder. Without
@@ -53,6 +68,15 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 	// cover it; the challenge list alone is ~140KB of JSON.
 	r.Use(middleware.Compress(5, "application/json"))
 	r.Get("/healthz", handler.Health)
+	var pay *payments.Handler
+	if o.payments != nil {
+		pay = payments.NewHandler(o.payments, o.webhookToken, func(r *http.Request) (string, string) {
+			claims, _ := auth.FromContext(r.Context())
+			return claims.UserID, claims.Email
+		})
+		// Called by the provider, which isn't anyone's identity.
+		r.Post("/api/v1/payments/webhook", pay.Webhook)
+	}
 	r.Route("/api/v1", func(r chi.Router) {
 		// Resolves identity from Remote-Email for every route below; never
 		// rejects by itself. Routes that require a signed-in caller add
@@ -64,9 +88,13 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 		r.Use(appmw.ViewAs)
 
 		if o.courses != nil {
-			r.Get("/auth/me", handler.MeWith(o.courses.Sections))
+			r.Get("/auth/me", handler.MeWith(o.courses.Sections, pay != nil))
 		} else {
 			r.Get("/auth/me", handler.Me)
+		}
+
+		if o.testPeople != nil {
+			r.Get("/test-people", o.testPeople)
 		}
 
 		ch := handler.NewChallengesHandler(s)
@@ -154,6 +182,9 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireAuthenticated)
 				csh.Routes(r, teacherOnly)
+				if pay != nil {
+					pay.Routes(r, teacherOnly)
+				}
 			})
 		}
 		r.Route("/lessons", func(r chi.Router) {

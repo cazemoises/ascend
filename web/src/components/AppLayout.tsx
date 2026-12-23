@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { useSharedTheme } from '../lib/sharedTheme'
 import { SoundToggle } from './SoundToggle'
+import { StagingBar } from './StagingBar'
 import { useAscendShellNav } from './useAscendShellNav'
 import { VersionTag } from './VersionTag'
 
@@ -21,6 +22,7 @@ export function AppLayout() {
   return (
     <div className="app-shell">
       <div className="app-main">
+        <StagingBar />
         <Outlet />
       </div>
       <div className="app-toolbar">

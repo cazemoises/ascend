@@ -15,6 +15,7 @@ export interface AuthUser {
   // Which optional sections this person has; absent from an older API.
   sees_recordings?: boolean
   has_courses?: boolean
+  can_buy?: boolean
 }
 
 export class ApiError extends Error {
@@ -617,6 +618,25 @@ export function getApiVersion() {
 
 // ---------- Cursos e turmas ----------
 
+export type Billing = 'monthly' | 'once'
+
+export interface Purchase {
+  // pending: never paid; canceled: no more charges, but paid_until still holds.
+  status: 'pending' | 'active' | 'canceled'
+  billing: Billing
+  price_cents: number
+  paid: boolean
+  paid_until: string | null
+  // The oldest unpaid charge; empty when there is none.
+  invoice_url: string
+  invoice_due: string | null
+}
+export interface Sale extends Purchase {
+  course_title: string
+  email: string
+  created_at: string
+}
+
 export interface CourseSummary {
   slug: string
   title: string
@@ -646,6 +666,9 @@ export interface CourseLessonSummary {
 export interface CourseDetail extends CourseSummary {
   description: string
   offer: string
+  // null: not sold through the site.
+  price_cents: number | null
+  billing: Billing
   requested: boolean
   outline: CourseLessonSummary[]
 }
@@ -678,6 +701,8 @@ export interface CourseInput {
   tagline: string
   description: string
   offer: string
+  price_cents: number | null
+  billing: Billing
   published: boolean
 }
 export interface CourseLessonInput {
@@ -719,6 +744,15 @@ const courseLessonPath = (slug: string, id: string) => `${coursePath(slug)}/less
 export const listCourses = () => requestJSON<CourseSummary[]>('/api/v1/courses')
 export const getCourse = (slug: string) => requestJSON<CourseDetail>(coursePath(slug))
 export const requestCourse = (slug: string) => send<void>('POST', `${coursePath(slug)}/request`)
+export const getPurchase = (slug: string) => requestJSON<Purchase | null>(`${coursePath(slug)}/purchase`)
+export const buyCourse = (slug: string, payer: { name: string; cpf: string }) =>
+  send<Purchase>('POST', `${coursePath(slug)}/purchase`, payer)
+export const cancelPurchase = (slug: string) => send<void>('DELETE', `${coursePath(slug)}/purchase`)
+export const listSales = () => requestJSON<Sale[]>('/api/v1/sales')
+
+// Only answered in staging: who a tester can be.
+export const listTestPeople = () => requestJSON<{ email: string; role: UserRole }[]>('/api/v1/test-people')
+
 export const getCourseLesson = (slug: string, id: string) => requestJSON<CourseLesson>(courseLessonPath(slug, id))
 export const playCourseLesson = (slug: string, id: string) =>
   send<CoursePlayback>('POST', `${courseLessonPath(slug, id)}/play`)

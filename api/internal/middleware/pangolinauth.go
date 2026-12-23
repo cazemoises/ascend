@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 
 	chimw "github.com/go-chi/chi/v5/middleware"
@@ -25,6 +26,17 @@ const remoteEmailHeader = "Remote-Email"
 type PangolinAuth struct {
 	store        *store.Store
 	devFakeEmail string
+	testPeople   bool
+}
+
+// TestPersonCookie says who a tester in staging wants to be.
+const TestPersonCookie = "ascend_as"
+
+// WithTestPeople accepts the identity in TestPersonCookie. For staging only:
+// it lets whoever reaches the site be anyone.
+func (m *PangolinAuth) WithTestPeople() *PangolinAuth {
+	m.testPeople = true
+	return m
 }
 
 // NewPangolinAuth wires the middleware to the user store. devFakeEmail
@@ -38,6 +50,13 @@ func NewPangolinAuth(s *store.Store, devFakeEmail string) *PangolinAuth {
 func (m *PangolinAuth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		email := normalizeEmail(r.Header.Get(remoteEmailHeader))
+		if email == "" && m.testPeople {
+			if c, err := r.Cookie(TestPersonCookie); err == nil {
+				if as, err := url.QueryUnescape(c.Value); err == nil && strings.Contains(as, "@") {
+					email = normalizeEmail(as)
+				}
+			}
+		}
 		if email == "" {
 			email = m.devFakeEmail
 		}

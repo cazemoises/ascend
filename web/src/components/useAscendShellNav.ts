@@ -69,10 +69,19 @@ function activeIdForPath(pathname: string, items: NavItemDef[]): string | null {
   return match?.id ?? null
 }
 
-export function useAscendShellNav(): void {
+function useSections() {
   const { isAuthenticated, isTeacher, user } = useAuth()
-  const courses = user?.has_courses ?? false
-  const recordings = user?.sees_recordings ?? true
+  return { isAuthenticated, isTeacher, courses: user?.has_courses ?? false, recordings: user?.sees_recordings ?? true }
+}
+
+// The same items, for staging, where there's no portal to draw the sidebar.
+export function useNavItems(): NavItemDef[] {
+  const { isAuthenticated, isTeacher, courses, recordings } = useSections()
+  return buildNavItems(isAuthenticated, isTeacher, { courses, recordings })
+}
+
+export function useAscendShellNav(): void {
+  const { isAuthenticated, isTeacher, courses, recordings } = useSections()
   const location = useLocation()
   const navigate = useNavigate()
 

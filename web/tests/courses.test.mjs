@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { brDay, exercisesLine, itemPath, move, nextLesson, parseEmails, progressLine, returnPath, slugify } from '../src/lib/courses.ts'
+import { brDay, exercisesLine, itemPath, move, nextLesson, parseEmails, parsePrice, priceLabel, progressLine, returnPath, slugify } from '../src/lib/courses.ts'
 
 test('course address comes from the title', () => {
   assert.equal(slugify('Modelagem e POO na prática'), 'modelagem-e-poo-na-pratica')
@@ -44,4 +44,14 @@ test('exercises of a lesson: solved count only once it is open', () => {
   assert.equal(exercisesLine({ open: false, exercises: 1, exercises_solved: 0 }), '1 exercício')
   assert.equal(exercisesLine({ open: true, exercises: 2, exercises_solved: 1 }), '1 de 2 exercícios')
   assert.equal(exercisesLine({ open: true, exercises: 0, exercises_solved: 0 }), '')
+})
+
+test('price as typed and as shown', () => {
+  assert.equal(parsePrice('60'), 6000)
+  assert.equal(parsePrice('R$ 59,90'), 5990)
+  assert.equal(parsePrice('1.200,00'), 120000)
+  assert.equal(parsePrice('59,999'), null)
+  assert.equal(parsePrice('grátis'), null)
+  assert.equal(priceLabel(5990, 'monthly'), 'R$ 59,90 por mês')
+  assert.equal(priceLabel(120000, 'once'), 'R$ 1.200,00')
 })

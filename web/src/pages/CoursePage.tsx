@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { getCourse, requestCourse, type CourseDetail, type CourseLessonSummary } from '../api'
+import { getCourse, type CourseDetail, type CourseLessonSummary } from '../api'
 import { useAuth } from '../auth/useAuth'
 import { BackLink } from '../components/BackLink'
+import { CourseOffer, SubscriptionNote } from '../components/CourseOffer'
 import { ErrorState } from '../components/ErrorState'
 import { IconCheck, IconLock } from '../components/icons'
 import { Markdown } from '../components/Markdown'
@@ -26,6 +27,10 @@ export function CoursePage() {
     return () => {
       active = false
     }
+  }, [slug])
+
+  const reload = useCallback(() => {
+    getCourse(slug).then(setCourse).catch(() => {})
   }, [slug])
 
   if (error || !course) {
@@ -63,6 +68,7 @@ export function CoursePage() {
             </Link>
           ) : null}
         </div>
+        {course.open && course.price_cents !== null && !isTeacher ? <SubscriptionNote slug={slug} /> : null}
       </header>
 
       <div className={course.open ? undefined : 'course-sell'}>
@@ -76,7 +82,7 @@ export function CoursePage() {
             ))}
           </ol>
         </div>
-        {!course.open ? <Offer course={course} onRequested={() => setCourse({ ...course, requested: true })} /> : null}
+        {!course.open ? <CourseOffer course={course} onChange={reload} /> : null}
       </div>
     </main>
   )
@@ -110,40 +116,5 @@ function LessonStep({ slug, lesson, isNext }: { slug: string; lesson: CourseLess
         </span>
       </div>
     </li>
-  )
-}
-
-function Offer({ course, onRequested }: { course: CourseDetail; onRequested: () => void }) {
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function ask() {
-    setSending(true)
-    setError(null)
-    try {
-      await requestCourse(course.slug)
-      onRequested()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não consegui enviar o pedido.')
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <aside className="offer">
-      <h2>Como entrar</h2>
-      {course.offer ? <Markdown>{course.offer}</Markdown> : <p>Peça acesso e o professor libera para você.</p>}
-      {course.requested ? (
-        <p role="status">
-          <strong className="tone--pass">Pedido enviado.</strong> O curso abre aqui assim que o professor confirmar.
-        </p>
-      ) : (
-        <button type="button" className="btn btn--primary" disabled={sending} onClick={() => void ask()}>
-          {sending ? 'Enviando…' : 'Pedir acesso'}
-        </button>
-      )}
-      {error ? <p className="status-error" role="alert">{error}</p> : null}
-    </aside>
   )
 }

@@ -24,6 +24,7 @@ import (
 	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
 	appmw "github.com/caze/ascend/api/internal/middleware"
+	"github.com/caze/ascend/api/internal/payments"
 	"github.com/caze/ascend/api/internal/router"
 	"github.com/caze/ascend/api/internal/store"
 )
@@ -196,6 +197,11 @@ func main() {
 		slog.Warn("DEV_FAKE_EMAIL ativo — NÃO usar em produção", "email", devFakeEmail)
 	}
 	pa := appmw.NewPangolinAuth(s, devFakeEmail)
+	staging := os.Getenv("ASCEND_ENV") == "staging"
+	if staging {
+		slog.Warn("staging: anyone who reaches this can be anyone")
+		pa = pa.WithTestPeople()
+	}
 
 	rl := appmw.NewRateLimiter(rdb,
 		envInt("SUBMIT_RATE_LIMIT", 10),
@@ -218,6 +224,27 @@ func main() {
 		slog.Info("lessons enabled")
 	} else {
 		slog.Info("lessons disabled: GDRIVE_SA_JSON / GDRIVE_FOLDER_ID not set")
+	}
+
+	if staging {
+		routerOpts = append(routerOpts, router.WithTestPeople(handler.TestPeople(s)))
+	}
+	if key := os.Getenv("ASAAS_API_KEY"); key != "" {
+		// Follows the environment, not the key: a key pasted in the wrong
+		// place is refused by the provider instead of charging someone.
+		base := payments.AsaasProduction
+		if staging {
+			base = payments.AsaasSandbox
+		}
+		if v := os.Getenv("ASAAS_URL"); v != "" {
+			base = v
+		}
+		svc := payments.NewService(db, payments.NewAsaas(base, key))
+		routerOpts = append(routerOpts, router.WithPayments(svc, os.Getenv("ASAAS_WEBHOOK_TOKEN")))
+		go svc.Run(context.Background(), 5*time.Minute)
+		slog.Info("payments enabled", "provider", base)
+	} else {
+		slog.Info("payments disabled: ASAAS_API_KEY not set")
 	}
 
 	r := router.New(s, pa, rl, routerOpts...)

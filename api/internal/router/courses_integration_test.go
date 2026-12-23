@@ -76,7 +76,7 @@ func TestCoursesAndClasses(t *testing.T) {
 	const (
 		teacher = "c-prof@example.com"
 		buyer   = "c-comprador@example.com"
-		mentee  = "c-mentoria@example.com" // in no class
+		mentee  = "c-mentoria@example.com" // in a class that sees recordings
 		visitor = "c-visitante@example.com"
 	)
 	ids := map[string]string{}
@@ -263,8 +263,15 @@ func TestCoursesAndClasses(t *testing.T) {
 	}
 	call(buyer, "POST", "/lessons/"+meetVideo+"/play", nil, 404, nil)
 	call(mentee, "GET", "/lessons", nil, 200, &rec)
+	if len(rec) != 0 {
+		t.Error("someone in no class sees the recordings")
+	}
+	var mentoring struct{ ID string }
+	call(teacher, "POST", "/classes", m{"name": "c-mentoria", "sees_recordings": true, "courses": []string{}}, 200, &mentoring)
+	call(teacher, "POST", "/classes/"+mentoring.ID+"/members", m{"emails": []string{mentee}}, 204, nil)
+	call(mentee, "GET", "/lessons", nil, 200, &rec)
 	if len(rec) != 1 {
-		t.Error("mentoring student lost the recordings")
+		t.Error("mentoring student does not see the recordings")
 	}
 	call(mentee, "POST", "/lessons/"+meetVideo+"/play", nil, 200, nil)
 	var me struct {

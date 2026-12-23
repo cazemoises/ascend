@@ -8,16 +8,18 @@ import {
   listClasses,
   listCourseRequests,
   listCourses,
+  listSales,
   removeClassMember,
   saveClass,
   type ClassMember,
   type CourseRequest,
   type CourseSummary,
+  type Sale,
   type StudentClass,
 } from '../api'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { ErrorState } from '../components/ErrorState'
-import { parseEmails } from '../lib/courses'
+import { brDay, parseEmails, priceLabel } from '../lib/courses'
 import { usePageTitle } from '../lib/usePageTitle'
 import './courses.css'
 
@@ -25,11 +27,18 @@ interface Data {
   classes: StudentClass[]
   courses: CourseSummary[]
   requests: CourseRequest[]
+  sales: Sale[]
 }
 
 async function fetchData(): Promise<Data> {
-  const [classes, courses, requests] = await Promise.all([listClasses(), listCourses(), listCourseRequests()])
-  return { classes, courses, requests }
+  const [classes, courses, requests, sales] = await Promise.all([
+    listClasses(),
+    listCourses(),
+    listCourseRequests(),
+    // 404 where payment isn't configured.
+    listSales().catch(() => []),
+  ])
+  return { classes, courses, requests, sales }
 }
 
 // Runs a change and reloads; resolves to whether it worked.
@@ -91,8 +100,8 @@ export function ClassesPage() {
       <header className="page-head">
         <h1>Acessos</h1>
         <p className="page-head__lead">
-          Cada turma abre os cursos marcados para os alunos dela. Quem não está em nenhuma turma continua vendo as gravações da mentoria; por
-          isso, coloque quem comprou um curso numa turma antes de mandar o convite.
+          Cada turma abre os cursos marcados para os alunos dela. Aluno novo da mentoria precisa entrar numa turma que veja as gravações.
+          Quem compra um curso pelo site entra sozinho na turma de compradores.
         </p>
       </header>
       {error ? <p className="status-error" role="alert">{error}</p> : null}
@@ -103,6 +112,25 @@ export function ClassesPage() {
           <ul className="edit-rows">
             {data.requests.map((r) => (
               <RequestRow key={`${r.course_slug}-${r.user_id}`} request={r} classes={data.classes} run={run} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {data.sales.length > 0 ? (
+        <section>
+          <h2 className="course-h2">Vendas</h2>
+          <ul className="edit-rows">
+            {data.sales.map((s) => (
+              <li key={`${s.email}-${s.created_at}`}>
+                <span className="edit-rows__title">
+                  {s.email}
+                  <span className="field-hint">
+                    {s.course_title}, {priceLabel(s.price_cents, s.billing)}
+                  </span>
+                </span>
+                <SaleState sale={s} />
+              </li>
             ))}
           </ul>
         </section>
@@ -121,6 +149,14 @@ export function ClassesPage() {
       </form>
     </main>
   )
+}
+
+function SaleState({ sale }: { sale: Sale }) {
+  const until = sale.paid_until ? `até ${brDay(sale.paid_until)}` : ''
+  if (sale.status === 'pending') return <span className="tone--warn">Esperando o pagamento</span>
+  if (!sale.paid) return <span className="tone--fail">Estornado</span>
+  if (sale.status === 'canceled') return <span className="edit-rows__meta">Cancelou, acesso {until}</span>
+  return <span className="tone--pass">Pago {until}</span>
 }
 
 function RequestRow({ request, classes, run }: { request: CourseRequest; classes: StudentClass[]; run: Run }) {

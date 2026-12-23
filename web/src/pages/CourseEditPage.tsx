@@ -7,17 +7,19 @@ import {
   getCourse,
   orderCourseLessons,
   updateCourse,
+  type Billing,
   type CourseInput,
   type CourseLessonSummary,
 } from '../api'
+import { useAuth } from '../auth/useAuth'
 import { BackLink } from '../components/BackLink'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { ErrorState } from '../components/ErrorState'
-import { lessonPath, move, slugify } from '../lib/courses'
+import { lessonPath, move, parsePrice, slugify } from '../lib/courses'
 import { usePageTitle } from '../lib/usePageTitle'
 import './courses.css'
 
-const EMPTY: CourseInput = { slug: '', title: '', tagline: '', description: '', offer: '', published: false }
+const EMPTY: CourseInput = { slug: '', title: '', tagline: '', description: '', offer: '', price_cents: null, billing: 'monthly', published: false }
 
 export function CourseEditPage() {
   const { slug } = useParams()
@@ -27,6 +29,8 @@ export function CourseEditPage() {
 function Editor({ slug }: { slug?: string }) {
   usePageTitle(slug ? 'Editar curso' : 'Criar curso')
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const [price, setPrice] = useState('')
   const [form, setForm] = useState<CourseInput | null>(slug ? null : EMPTY)
   const [lessons, setLessons] = useState<CourseLessonSummary[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -38,9 +42,10 @@ function Editor({ slug }: { slug?: string }) {
     if (!slug) return
     let active = true
     getCourse(slug)
-      .then(({ title, tagline, description, offer, published, outline }) => {
+      .then(({ title, tagline, description, offer, price_cents, billing, published, outline }) => {
         if (!active) return
-        setForm({ slug, title, tagline, description, offer, published })
+        setForm({ slug, title, tagline, description, offer, price_cents, billing, published })
+        setPrice(price_cents === null ? '' : (price_cents / 100).toFixed(2).replace('.', ','))
         setLessons(outline)
       })
       .catch((err) => active && setLoadError(err instanceof Error ? err.message : 'Falha ao carregar o curso'))
@@ -67,12 +72,17 @@ function Editor({ slug }: { slug?: string }) {
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!form) return
+    const cents = price.trim() === '' ? null : parsePrice(price)
+    if (price.trim() !== '' && cents === null) {
+      setError('Escreva o preço como 59,90, ou deixe em branco.')
+      return
+    }
     setSaving(true)
     setError(null)
     try {
       // A new course takes its address from the title; after that the
       // address stays, so links already sent keep working.
-      const input = slug ? form : { ...form, slug: slugify(form.title) }
+      const input = { ...form, price_cents: cents, slug: slug ?? slugify(form.title) }
       if (slug) {
         await updateCourse(slug, input)
         setSaved(true)
@@ -156,10 +166,28 @@ function Editor({ slug }: { slug?: string }) {
           O que a pessoa vai aprender e o que precisa saber antes (Markdown)
           <textarea rows={8} value={form.description} onChange={(e) => change({ description: e.target.value })} />
         </label>
+        <div className="form-pair form-pair--price">
+          <label>
+            Preço em reais
+            <input inputMode="decimal" placeholder="59,90" value={price} onChange={(e) => { setSaved(false); setPrice(e.target.value) }} />
+          </label>
+          <label>
+            Cobrança
+            <select value={form.billing} onChange={(e) => change({ billing: e.target.value as Billing })}>
+              <option value="monthly">Todo mês</option>
+              <option value="once">Uma vez só</option>
+            </select>
+          </label>
+        </div>
+        <p className="field-hint">
+          {user?.can_buy
+            ? 'Com preço, a pessoa paga pelo Asaas e o acesso abre sozinho. Em branco, ela pede acesso e você libera. Quem já assina continua pagando o preço antigo.'
+            : 'O pagamento ainda não está ligado neste ambiente: por enquanto a pessoa pede acesso e você libera.'}
+        </p>
         <label>
-          Como entrar: preço e forma de pagamento (Markdown)
+          Texto ao lado do preço (Markdown)
           <textarea rows={4} value={form.offer} onChange={(e) => change({ offer: e.target.value })} />
-          <span className="field-hint">Aparece ao lado do botão "Pedir acesso", só para quem ainda não tem o curso.</span>
+          <span className="field-hint">O que está incluído, por exemplo. Só aparece para quem ainda não tem o curso.</span>
         </label>
         <label className="check">
           <input type="checkbox" checked={form.published} onChange={(e) => change({ published: e.target.checked })} />

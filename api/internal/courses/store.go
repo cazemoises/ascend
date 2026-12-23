@@ -40,10 +40,13 @@ type Course struct {
 
 type CourseDetail struct {
 	Course
-	Description string          `json:"description"`
-	Offer       string          `json:"offer"`
-	Requested   bool            `json:"requested"`
-	Outline     []LessonSummary `json:"outline"`
+	Description string `json:"description"`
+	Offer       string `json:"offer"`
+	// PriceCents is nil for a course that isn't sold through the site.
+	PriceCents *int            `json:"price_cents"`
+	Billing    string          `json:"billing"`
+	Requested  bool            `json:"requested"`
+	Outline    []LessonSummary `json:"outline"`
 }
 
 // LessonSummary is what everyone who sees the course may know about a lesson.
@@ -89,6 +92,8 @@ type CourseInput struct {
 	Tagline     string `json:"tagline"`
 	Description string `json:"description"`
 	Offer       string `json:"offer"`
+	PriceCents  *int   `json:"price_cents"`
+	Billing     string `json:"billing"`
 	Published   bool   `json:"published"`
 }
 
@@ -156,8 +161,8 @@ func (s *Store) List(ctx context.Context, v Viewer) ([]Course, error) {
 
 func (s *Store) Get(ctx context.Context, v Viewer, slug string) (CourseDetail, error) {
 	var d CourseDetail
-	dest := append(courseDest(&d.Course), &d.Description, &d.Offer, &d.Requested)
-	err := s.db.QueryRowContext(ctx, `SELECT `+courseColumns+`, c.description, c.offer,
+	dest := append(courseDest(&d.Course), &d.Description, &d.Offer, &d.PriceCents, &d.Billing, &d.Requested)
+	err := s.db.QueryRowContext(ctx, `SELECT `+courseColumns+`, c.description, c.offer, c.price_cents, c.billing,
 		EXISTS (SELECT 1 FROM course_requests r WHERE r.course_id = c.id AND r.user_id = NULLIF($1, '')::uuid)
 		FROM courses c WHERE c.slug = $4 AND ($3 OR c.published)`,
 		v.UserID, v.Email, v.Teacher, slug).Scan(dest...)
@@ -260,15 +265,17 @@ func (s *Store) SetDone(ctx context.Context, userID, lessonID string, done bool)
 
 func (s *Store) CreateCourse(ctx context.Context, in CourseInput) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO courses (slug, title, tagline, description, offer, published) VALUES ($1, $2, $3, $4, $5, $6)`,
-		in.Slug, in.Title, in.Tagline, in.Description, in.Offer, in.Published)
+		INSERT INTO courses (slug, title, tagline, description, offer, published, price_cents, billing)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		in.Slug, in.Title, in.Tagline, in.Description, in.Offer, in.Published, in.PriceCents, in.Billing)
 	return wrap("create course", err)
 }
 
 func (s *Store) UpdateCourse(ctx context.Context, slug string, in CourseInput) error {
 	return s.one(ctx, "update course", `
-		UPDATE courses SET slug = $2, title = $3, tagline = $4, description = $5, offer = $6, published = $7, updated_at = now()
-		 WHERE slug = $1`, slug, in.Slug, in.Title, in.Tagline, in.Description, in.Offer, in.Published)
+		UPDATE courses SET slug = $2, title = $3, tagline = $4, description = $5, offer = $6, published = $7,
+		       price_cents = $8, billing = $9, updated_at = now()
+		 WHERE slug = $1`, slug, in.Slug, in.Title, in.Tagline, in.Description, in.Offer, in.Published, in.PriceCents, in.Billing)
 }
 
 func (s *Store) DeleteCourse(ctx context.Context, slug string) error {

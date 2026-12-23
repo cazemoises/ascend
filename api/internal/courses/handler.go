@@ -170,6 +170,15 @@ func (in *CourseInput) validate() error {
 	if !slugFormat.MatchString(in.Slug) {
 		return errors.New("o endereço do curso só pode ter letras minúsculas sem acento, números e hífens")
 	}
+	if in.PriceCents != nil && *in.PriceCents < 500 {
+		return errors.New("o preço mínimo é R$ 5,00")
+	}
+	if in.Billing == "" {
+		in.Billing = "monthly"
+	}
+	if in.Billing != "monthly" && in.Billing != "once" {
+		return errors.New("a cobrança é mensal ou única")
+	}
 	return nil
 }
 

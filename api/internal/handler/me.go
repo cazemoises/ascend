@@ -21,13 +21,15 @@ type MeResponse struct {
 	// once there is one to show.
 	SeesRecordings bool `json:"sees_recordings"`
 	HasCourses     bool `json:"has_courses"`
+	// Whether courses with a price can be paid for here.
+	CanBuy bool `json:"can_buy"`
 }
 
 // Sections says which optional parts of the site a student gets.
 type Sections func(ctx context.Context, email string) (recordings, courses bool, err error)
 
 // MeWith is Me plus the sections the caller has; teachers have all of them.
-func MeWith(sections Sections) http.HandlerFunc {
+func MeWith(sections Sections, canBuy bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		claims, ok := auth.FromContext(r.Context())
 		if !ok {
@@ -44,7 +46,7 @@ func MeWith(sections Sections) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, MeResponse{
 			ID: claims.UserID, Email: claims.Email, RealRole: claims.RealRole, EffectiveRole: claims.Role,
-			SeesRecordings: recordings, HasCourses: courses,
+			SeesRecordings: recordings, HasCourses: courses, CanBuy: canBuy,
 		})
 	}
 }

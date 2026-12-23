@@ -1,4 +1,4 @@
-import type { CourseItem, CourseLessonSummary, CourseSummary } from '../api'
+import type { Billing, CourseItem, CourseLessonSummary, CourseSummary } from '../api'
 
 // "Modelagem e POO na prática" → "modelagem-e-poo-na-pratica"
 export function slugify(title: string): string {
@@ -13,6 +13,19 @@ export function slugify(title: string): string {
 // "2027-01-22" → "22/01/2027", without going through a Date (and its time zone).
 export function brDay(day: string): string {
   return day.split('-').reverse().join('/')
+}
+
+export function priceLabel(cents: number, billing: Billing): string {
+  const value = (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ')
+  return billing === 'monthly' ? `${value} por mês` : value
+}
+
+// What the teacher typed ("60", "59,90", "1.200,00") in cents; null when it
+// isn't a price.
+export function parsePrice(text: string): number | null {
+  const clean = text.replace(/[R$\s.]/g, '').replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null
+  return Math.round(Number(clean) * 100)
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
