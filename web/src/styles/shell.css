@@ -177,6 +177,22 @@
   white-space: nowrap;
 }
 
+/* Só em homologação (TestPerson). */
+.sidebar__person {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  color: var(--warn);
+  font-size: var(--t-s);
+  font-weight: 400;
+}
+
+.sidebar__person :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--t-m);
+}
+
 /* Recolhido: só os ícones, e o nome aparece ao passar o mouse. */
 .sidebar.is-collapsed {
   width: 64px;
@@ -187,7 +203,7 @@
   padding: var(--s4) 0 var(--s2);
 }
 
-.is-collapsed :is(.brand__name, .brand__env, .sidebar__title, .sidebar__user, .version-tag),
+.is-collapsed :is(.brand__name, .brand__env, .sidebar__title, .sidebar__user, .sidebar__person, .version-tag),
 .is-collapsed :is(.sidebar__nav a, .sidebar__view) > span {
   position: absolute;
   width: 1px;

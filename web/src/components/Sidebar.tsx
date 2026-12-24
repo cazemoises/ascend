@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
-import { IS_HOM } from '../lib/base'
+import { CAN_SWITCH, IS_HOM } from '../lib/base'
 import { useNavigation } from '../lib/navigation'
 import { useTheme } from '../lib/theme'
 import { IconClose, IconEye, IconMenu, IconMoon, IconSidebar, IconSun } from './navIcons'
 import { SoundToggle } from './SoundToggle'
+import { TestPerson } from './TestPerson'
 import { VersionTag } from './VersionTag'
 
 const KEY = 'ascend.menu'
@@ -125,7 +126,9 @@ function Menu({ children }: { children: ReactNode }) {
           <SoundToggle />
           {isRealTeacher ? <VersionTag /> : null}
         </div>
-        {user ? (
+        {CAN_SWITCH ? (
+          <TestPerson />
+        ) : user ? (
           <p className="sidebar__user" title={user.email}>
             {user.email}
           </p>

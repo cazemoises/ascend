@@ -7,3 +7,6 @@ const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[nam
 export const BASE = baseAt(meta('ascend-base') ?? '/ascend/', location.pathname)
 
 export const IS_HOM = meta('ascend-env') === 'hom'
+
+// Production never even asks the API who it could be.
+export const CAN_SWITCH = IS_HOM || import.meta.env.DEV

@@ -37,8 +37,8 @@ Crie no Drive uma pasta só para testes, compartilhe com a service account como 
 
 ## Abrir
 
-https://moises-server.learnops.duckdns.org/ascend-hom/, com o seu login de sempre. A barra amarela no topo diz que é
-homologação e troca quem você é.
+https://moises-server.learnops.duckdns.org/ascend-hom/, com o seu login de sempre. A etiqueta "hom" ao lado do nome diz que é
+homologação. Embaixo do menu, "Testando como" troca quem você é.
 
 Se o portal estiver fora do ar, **no seu computador**: `ssh -N -L 8089:127.0.0.1:8089 vm` e abra
 http://localhost:8089/ascend-hom/.
