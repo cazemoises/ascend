@@ -210,7 +210,7 @@ function Workspace({ id }: { id: string }) {
 
   return (
     <main className="page-shell page-shell--workspace">
-      {loading || !challenge || challenge.id !== id ? (
+      {loading || !challenge || challenge.slug !== id ? (
         <>
           {back}
           <p className="status-message" role="status">Carregando desafio…</p>
