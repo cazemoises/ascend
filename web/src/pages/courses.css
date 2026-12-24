@@ -128,6 +128,124 @@
   color: var(--pass);
 }
 
+/* Exercício da aula */
+
+.quiz__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--s4);
+  max-width: 760px;
+}
+
+.quiz__head p {
+  color: var(--ink-2);
+}
+
+.quiz__head p.tone--pass {
+  color: var(--pass);
+}
+
+.quiz,
+.quiz__order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz__question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--s4);
+  max-width: 760px;
+  padding: var(--s5) 0 var(--s8);
+  border-top: 1px solid var(--line);
+}
+
+.quiz__question h3 {
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+
+.quiz__order,
+.quiz__options {
+  display: grid;
+  gap: var(--s2);
+  width: 100%;
+}
+
+.quiz__order li,
+.quiz__options button {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.quiz__order li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 52px;
+  padding: var(--s1) var(--s2) var(--s1) var(--s4);
+}
+
+.quiz__order li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.quiz__n {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz__order .order-buttons button {
+  width: 44px;
+  height: 44px;
+}
+
+.quiz__options button {
+  display: grid;
+  gap: var(--s1);
+  padding: 14px var(--s4);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quiz__options button:hover:not(:disabled) {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.quiz__options button:disabled {
+  cursor: default;
+}
+
+.quiz__order.is-right li,
+.quiz__options button.is-right {
+  border-color: var(--pass);
+}
+
+.quiz__options button.is-wrong {
+  border-color: var(--fail);
+}
+
+.quiz__why {
+  display: flex;
+  gap: var(--s2);
+  max-width: 64ch;
+}
+
+.quiz__why svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--pass);
+}
+
 /* Edição */
 
 .course-edit__bar {

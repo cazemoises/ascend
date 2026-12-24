@@ -70,10 +70,13 @@ type Lesson struct {
 	CourseTitle string `json:"course_title"`
 	Notes       string `json:"notes"`
 	Items       []Item `json:"items"`
+	// Quiz are the lesson's own questions; together they count as one exercise.
+	Quiz []QuizState `json:"quiz"`
 	// VideoLink is only sent to teachers.
 	VideoLink string `json:"video_link,omitempty"`
 
 	videoKind, videoRef string
+	questions           []Question
 }
 
 // Item is one exercise of a lesson.
@@ -121,6 +124,10 @@ const itemSolved = `(CASE WHEN i.challenge_id IS NOT NULL THEN
 	        >= jsonb_array_length(d.exercise->'pieces') + jsonb_array_length(d.exercise->'decisions')
 	  FROM design_cases d WHERE d.id = i.design_case_id), false) END)`
 
+// quizSolved: did user $1 get every question of lesson l right?
+const quizSolved = `l.quiz <> '[]' AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(l.quiz) q WHERE NOT EXISTS (
+	SELECT 1 FROM course_quiz_answers a WHERE a.lesson_id = l.id AND a.question = q->>'key' AND a.user_id = NULLIF($1, '')::uuid AND a.solved))`
+
 // courseColumns needs c = courses, $1 = user id, $2 = email, $3 = teacher.
 // Students only count what is published.
 const courseColumns = `c.slug, c.title, c.tagline, c.published,
@@ -131,9 +138,11 @@ const courseColumns = `c.slug, c.title, c.tagline, c.published,
 	(SELECT count(*) FROM course_lessons l WHERE l.course_id = c.id AND ($3 OR l.published)),
 	(SELECT count(*) FROM course_lessons l JOIN course_lessons_done x ON x.lesson_id = l.id AND x.user_id = NULLIF($1, '')::uuid
 	  WHERE l.course_id = c.id AND ($3 OR l.published)),
-	(SELECT count(*) FROM course_lessons l JOIN course_lesson_items i ON i.lesson_id = l.id WHERE l.course_id = c.id AND ($3 OR l.published)),
+	(SELECT count(*) FROM course_lessons l JOIN course_lesson_items i ON i.lesson_id = l.id WHERE l.course_id = c.id AND ($3 OR l.published))
+	  + (SELECT count(*) FROM course_lessons l WHERE l.course_id = c.id AND ($3 OR l.published) AND l.quiz <> '[]'),
 	(SELECT count(*) FROM course_lessons l JOIN course_lesson_items i ON i.lesson_id = l.id
-	  WHERE l.course_id = c.id AND ($3 OR l.published) AND ` + itemSolved + `),
+	  WHERE l.course_id = c.id AND ($3 OR l.published) AND ` + itemSolved + `)
+	  + (SELECT count(*) FROM course_lessons l WHERE l.course_id = c.id AND ($3 OR l.published) AND ` + quizSolved + `),
 	c.price_cents, c.billing`
 
 func courseDest(c *Course) []any {
@@ -197,8 +206,8 @@ func (s *Store) Get(ctx context.Context, v Viewer, slug string) (CourseDetail, e
 const lessonColumns = `l.id, l.title, l.summary, l.minutes, l.published, l.preview,
 	($3::boolean OR l.preview OR has_course_access($2, c.id)), l.video_ref IS NOT NULL,
 	EXISTS (SELECT 1 FROM course_lessons_done x WHERE x.lesson_id = l.id AND x.user_id = NULLIF($1, '')::uuid),
-	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id),
-	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id AND ` + itemSolved + `)`
+	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id) + (l.quiz <> '[]')::int,
+	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id AND ` + itemSolved + `) + (` + quizSolved + `)::int`
 
 func lessonDest(l *LessonSummary) []any {
 	return []any{&l.ID, &l.Title, &l.Summary, &l.Minutes, &l.Published, &l.Preview, &l.Open, &l.HasVideo, &l.Done,
@@ -209,9 +218,10 @@ func lessonDest(l *LessonSummary) []any {
 // know it exists but not open it.
 func (s *Store) GetLesson(ctx context.Context, v Viewer, slug, id string) (Lesson, error) {
 	var l Lesson
-	dest := append(lessonDest(&l.LessonSummary), &l.CourseSlug, &l.CourseTitle, &l.Notes, &l.videoKind, &l.videoRef)
+	var quiz []byte
+	dest := append(lessonDest(&l.LessonSummary), &l.CourseSlug, &l.CourseTitle, &l.Notes, &l.videoKind, &l.videoRef, &quiz)
 	err := s.db.QueryRowContext(ctx, `SELECT `+lessonColumns+`, c.slug, c.title, l.notes,
-		COALESCE(l.video_kind, ''), COALESCE(l.video_ref, '')
+		COALESCE(l.video_kind, ''), COALESCE(l.video_ref, ''), l.quiz
 		FROM course_lessons l JOIN courses c ON c.id = l.course_id
 		WHERE c.slug = $4 AND l.id::text = $5 AND ($3 OR (c.published AND l.published))`,
 		v.UserID, v.Email, v.Teacher, slug, id).Scan(dest...)
@@ -223,6 +233,12 @@ func (s *Store) GetLesson(ctx context.Context, v Viewer, slug, id string) (Lesso
 	}
 	if !l.Open {
 		return Lesson{}, ErrNoAccess
+	}
+	if l.questions, err = parseQuiz(quiz); err != nil {
+		return Lesson{}, err
+	}
+	if err := s.quizStates(ctx, v.UserID, &l); err != nil {
+		return Lesson{}, err
 	}
 	if v.Teacher {
 		l.VideoLink = VideoLink(l.videoKind, l.videoRef)

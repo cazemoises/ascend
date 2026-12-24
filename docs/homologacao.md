@@ -62,6 +62,7 @@ http://localhost:8089/ascend-hom/.
 | Teste: curso de compra única | R$ 199,00 |
 | Teste: curso sem preço | pedir acesso e aprovar |
 | Teste: curso em rascunho | nenhum aluno pode ver |
+| Programação do zero | aulas com exercício na própria página; a primeira é grátis |
 
 Os desafios e os seus cursos vêm de produção. Aluno, envio e turma, nunca.
 

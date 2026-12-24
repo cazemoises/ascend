@@ -184,6 +184,40 @@ func TestCoursesAndClasses(t *testing.T) {
 	call(buyer, "PUT", at(paid)+"/done", m{"done": true}, 403, nil)
 	call(buyer, "GET", at(hidden), nil, 404, nil)
 	call(buyer, "GET", at(sample), nil, 200, nil)
+
+	// Quiz: counts as one exercise, hides its key, a right answer stays right.
+	const quiz = `[{"key":"a","type":"choice","prompt":"?","pieces":[{"key":"x","text":"X"},{"key":"y","text":"Y","why":"não"}],"answer":["x"],"why":"CHAVE"},
+		{"key":"b","type":"order","prompt":"?","pieces":[{"key":"2","text":"2"},{"key":"1","text":"1"}],"answer":["1","2"],"why":"CHAVE"}]`
+	exec(`UPDATE course_lessons SET quiz = $2 WHERE id = $1`, sample, quiz)
+	exec(`UPDATE course_lessons SET quiz = $2 WHERE id = $1`, paid, quiz)
+	var withQuiz courses.Lesson
+	solvedNow := func(want int) {
+		t.Helper()
+		call(buyer, "GET", at(sample), nil, 200, &withQuiz)
+		if withQuiz.Exercises != 1 || withQuiz.ExercisesSolved != want {
+			t.Fatalf("quiz lesson = %d of %d exercises, want %d of 1", withQuiz.ExercisesSolved, withQuiz.Exercises, want)
+		}
+	}
+	solvedNow(0)
+	if len(withQuiz.Quiz) != 2 || withQuiz.Quiz[0].Answer != nil || withQuiz.Quiz[0].Why != "" {
+		t.Fatalf("quiz before answering = %+v", withQuiz.Quiz)
+	}
+	call(buyer, "POST", at(paid)+"/quiz/a", m{"answer": []string{"x"}}, 403, nil)
+	call(buyer, "POST", at(sample)+"/quiz/nada", m{"answer": []string{"x"}}, 404, nil)
+	call(buyer, "POST", at(sample)+"/quiz/a", m{"answer": []string{"z"}}, 422, nil)
+	var verdict courses.Verdict
+	call(buyer, "POST", at(sample)+"/quiz/a", m{"answer": []string{"x"}}, 200, &verdict)
+	if !verdict.Correct || verdict.Text != "CHAVE" {
+		t.Errorf("right answer = %+v", verdict)
+	}
+	call(buyer, "POST", at(sample)+"/quiz/a", m{"answer": []string{"y"}}, 200, &verdict)
+	solvedNow(0)
+	if !withQuiz.Quiz[0].Solved || withQuiz.Quiz[1].Solved {
+		t.Errorf("quiz halfway = %+v", withQuiz.Quiz)
+	}
+	call(buyer, "POST", at(sample)+"/quiz/b", m{"answer": []string{"1", "2"}}, 200, nil)
+	solvedNow(1)
+	exec(`UPDATE course_lessons SET quiz = '[]' WHERE id IN ($1, $2)`, sample, paid)
 	var play courses.Playback
 	call(buyer, "POST", at(sample)+"/play", nil, 200, &play)
 	if !strings.Contains(play.EmbedURL, "youtube-nocookie.com/embed/dQw4w9WgXcQ") {

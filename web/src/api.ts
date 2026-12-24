@@ -675,11 +675,22 @@ export interface CourseItem {
   solved: boolean
   course_only: boolean
 }
+// answer and why only come once the student got it right.
+export interface QuizQuestion {
+  key: string
+  type: 'choice' | 'order'
+  prompt: string
+  pieces: { key: string; text: string }[]
+  answer: string[] | null
+  why: string
+  solved: boolean
+}
 export interface CourseLesson extends CourseLessonSummary {
   course_slug: string
   course_title: string
   notes: string
   items: CourseItem[]
+  quiz: QuizQuestion[]
   // Only for the teacher.
   video_link?: string
 }
@@ -752,6 +763,9 @@ export const playCourseLesson = (slug: string, id: string) =>
   send<CoursePlayback>('POST', `${courseLessonPath(slug, id)}/play`)
 export const setCourseLessonDone = (slug: string, id: string, done: boolean) =>
   send<void>('PUT', `${courseLessonPath(slug, id)}/done`, { done })
+
+export const answerQuiz = (slug: string, id: string, question: string, answer: string[]) =>
+  send<{ correct: boolean; text: string }>('POST', `${courseLessonPath(slug, id)}/quiz/${encodeURIComponent(question)}`, { answer })
 
 export const createCourse = (input: CourseInput) => send<{ slug: string }>('POST', '/api/v1/courses', input)
 export const updateCourse = (slug: string, input: CourseInput) => send<{ slug: string }>('PUT', coursePath(slug), input)

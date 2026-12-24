@@ -50,6 +50,23 @@ Each exercise is a challenge or a design case, and shows whether the student has
 - **WHEN** a teacher saves a lesson with a link that is neither Google Drive nor YouTube
 - **THEN** the system responds with 422 and saves nothing
 
+### Requirement: Lesson quiz
+A lesson MAY have its own questions, of two types: pick one, or put in order. The system SHALL check each try, answer a
+wrong one with a reason or a hint, and SHALL NOT send the answer key before the student gets the question right. All the
+questions of a lesson together count as one exercise.
+
+#### Scenario: Wrong order
+- **WHEN** a student sends a sequence whose first two pieces are right and the third is not
+- **THEN** the reply says how many are right, and the question stays open
+
+#### Scenario: Answer key
+- **WHEN** a student opens a lesson with a question they have not solved
+- **THEN** the response has no answer and no explanation for it
+
+#### Scenario: Locked lesson
+- **WHEN** a student without access answers a question
+- **THEN** the system responds with 403
+
 ### Requirement: Progress
 The system SHALL let a student mark a lesson as done and undo it, and SHALL report lessons done and exercises
 solved per course.

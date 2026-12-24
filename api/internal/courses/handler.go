@@ -43,6 +43,7 @@ func (h *Handler) Routes(r chi.Router, teacherOnly func(http.Handler) http.Handl
 	r.Get("/courses/{slug}/lessons/{id}", h.lesson)
 	r.Post("/courses/{slug}/lessons/{id}/play", h.play)
 	r.Put("/courses/{slug}/lessons/{id}/done", h.setDone)
+	r.Post("/courses/{slug}/lessons/{id}/quiz/{question}", h.answerQuiz)
 
 	r.Group(func(r chi.Router) {
 		r.Use(teacherOnly)
@@ -156,6 +157,21 @@ func (h *Handler) setDone(w http.ResponseWriter, r *http.Request) {
 		err = h.store.SetDone(r.Context(), h.viewer(r).UserID, l.ID, body.Done)
 	}
 	reply(w, r, nil, err)
+}
+
+func (h *Handler) answerQuiz(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Answer []string `json:"answer"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	l, err := h.open(r)
+	var out Verdict
+	if err == nil {
+		out, err = h.store.AnswerQuiz(r.Context(), h.viewer(r).UserID, l, chi.URLParam(r, "question"), body.Answer)
+	}
+	reply(w, r, out, err)
 }
 
 // --- teacher: courses ------------------------------------------------------
@@ -357,7 +373,7 @@ func reply(w http.ResponseWriter, r *http.Request, body any, err error) {
 		writeErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, ErrConflict):
 		writeErr(w, http.StatusConflict, "já existe um curso com esse endereço")
-	case errors.Is(err, ErrInvalid), errors.Is(err, ErrUnknownVideo):
+	case errors.Is(err, ErrInvalid), errors.Is(err, ErrUnknownVideo), errors.Is(err, ErrUnknownAnswer):
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
 	default:
 		slog.ErrorContext(r.Context(), "courses", "path", r.URL.Path, "err", err)

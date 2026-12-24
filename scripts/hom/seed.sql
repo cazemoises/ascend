@@ -61,6 +61,10 @@ SELECT l.id, v.n, ch.id
   JOIN course_lessons l ON l.ordinal = 1
   JOIN courses c ON c.id = l.course_id AND c.slug = 'teste-assinatura';
 
+-- The from-scratch course comes from production as a draft; here it is open.
+UPDATE courses SET published = true WHERE slug = 'programacao-do-zero';
+UPDATE course_lessons SET published = true WHERE course_id = (SELECT id FROM courses WHERE slug = 'programacao-do-zero');
+
 -- --- classes ----------------------------------------------------------------
 -- Production's schema comes without its rows, so "Mentoria" is made here.
 INSERT INTO classes (name, sees_recordings, buyers_of) VALUES

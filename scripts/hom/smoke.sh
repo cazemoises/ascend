@@ -37,6 +37,11 @@ check "mentee sees the recordings" true "$(as mentorado GET /auth/me | jq .sees_
 check "visitor doesn't" false "$(as visitante GET /auth/me | jq .sees_recordings)"
 check "students are kept out of the classes" 403 "$(code assinante /classes)"
 
+zero=/courses/programacao-do-zero/lessons/$(as professor GET /courses/programacao-do-zero | jq -r '.outline[0].id')
+check "a quiz doesn't give its answer away" null "$(as professor GET "$zero" | jq -c '.quiz[1].answer')"
+check "a quiz refuses a wrong answer" false "$(as professor POST "$zero/quiz/resultado" '{"answer":["24"]}' | jq .correct)"
+check "a quiz accepts the right order" true "$(as professor POST "$zero/quiz/sabao" '{"answer":["preco","total","troco","mostre"]}' | jq .correct)"
+
 challenge=$(as professor GET "$at/$paid" | jq -r '.items[] | select(.title | test("soma")) | .ref')
 exclusive=$(as professor GET "$at/$paid" | jq -r '.items[] | select(.course_only) | .ref')
 check "course-only challenge is hidden" 404 "$(code visitante "/challenges/$exclusive")"

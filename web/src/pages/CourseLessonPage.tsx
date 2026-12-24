@@ -17,6 +17,7 @@ import { BackLink } from '../components/BackLink'
 import { ErrorState } from '../components/ErrorState'
 import { IconCheck, IconPlay } from '../components/icons'
 import { Markdown } from '../components/Markdown'
+import { LessonQuiz } from '../components/LessonQuiz'
 import { itemPath, lessonPath } from '../lib/courses'
 import { usePageTitle } from '../lib/usePageTitle'
 import './LessonsPage.css'
@@ -98,9 +99,13 @@ function LessonView({ slug, id }: { slug: string; id: string }) {
 
       {lesson.has_video ? <Video slug={slug} lesson={lesson} /> : isTeacher ? <p className="empty">Sem vídeo ainda. Cole o link em Editar aula.</p> : null}
 
+      {lesson.quiz.length > 0 ? (
+        <LessonQuiz slug={slug} lessonId={id} quiz={lesson.quiz} onChange={(quiz) => setLesson((l) => l && { ...l, quiz })} />
+      ) : null}
+
       {lesson.items.length > 0 ? (
         <section>
-          <h2 className="course-h2">Pratique</h2>
+          <h2 className="course-h2">{lesson.quiz.length > 0 ? 'Agora em código' : 'Pratique'}</h2>
           <ol className="steps">
             {lesson.items.map((item) => (
               <li key={`${item.kind}-${item.ref}`} className={`step ${item.solved ? 'step--solved' : ''}`}>
