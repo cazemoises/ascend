@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { brDay, exercisesLine, itemPath, move, nextLesson, parseEmails, parsePrice, priceLabel, progressLine, returnPath, slugify } from '../src/lib/courses.ts'
+import { brDay, dropIndex, exercisesLine, itemPath, move, moveTo, nextLesson, parseEmails, parsePrice, priceLabel, progressLine, returnPath, slugify } from '../src/lib/courses.ts'
 
 test('course address comes from the title', () => {
   assert.equal(slugify('Modelagem e POO na prática'), 'modelagem-e-poo-na-pratica')
@@ -39,6 +39,19 @@ test('pasted e-mails are cleaned and not repeated', () => {
 test('moving stops at the ends', () => {
   assert.deepEqual(move(['a', 'b', 'c'], 0, 1), ['b', 'a', 'c'])
   assert.deepEqual(move(['a', 'b'], 0, -1), ['a', 'b'])
+})
+
+test('a dragged row lands where its leading edge says', () => {
+  // The second row is taller: long text wraps on a phone.
+  const rows = [{ top: 0, height: 50 }, { top: 58, height: 80 }, { top: 146, height: 50 }, { top: 204, height: 50 }]
+  assert.equal(dropIndex(rows, 0, 0), 0)
+  assert.equal(dropIndex(rows, 0, 40), 0)
+  assert.equal(dropIndex(rows, 0, 60), 1)
+  assert.equal(dropIndex(rows, 0, 1000), 3)
+  assert.equal(dropIndex(rows, 3, -40), 2)
+  assert.equal(dropIndex(rows, 3, -1000), 0)
+  assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd'])
+  assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c'])
 })
 
 test('exercises of a lesson: solved count only once it is open', () => {

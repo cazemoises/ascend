@@ -74,6 +74,24 @@ export function parseEmails(text: string): string[] {
   return [...new Set(parts)]
 }
 
+// Puts the item at `from` where `to` is.
+export function moveTo<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list]
+  next.splice(to, 0, ...next.splice(from, 1))
+  return next
+}
+
+// Where a row dragged by `dy` would land: it takes the place of a neighbour
+// once its leading edge passes the neighbour's middle.
+export function dropIndex(rows: { top: number; height: number }[], from: number, dy: number): number {
+  const top = rows[from].top + dy
+  const bottom = top + rows[from].height
+  let to = from
+  while (to < rows.length - 1 && bottom > rows[to + 1].top + rows[to + 1].height / 2) to++
+  while (to > 0 && top < rows[to - 1].top + rows[to - 1].height / 2) to--
+  return to
+}
+
 export function move<T>(list: T[], from: number, step: -1 | 1): T[] {
   const to = from + step
   if (to < 0 || to >= list.length) return list

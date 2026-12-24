@@ -55,6 +55,10 @@ A lesson MAY have its own questions, of two types: pick one, or put in order. Th
 wrong one with a reason or a hint, and SHALL NOT send the answer key before the student gets the question right. All the
 questions of a lesson together count as one exercise.
 
+#### Scenario: Marking is not answering
+- **WHEN** a student marks an option or moves a piece
+- **THEN** nothing is sent until they confirm
+
 #### Scenario: Wrong order
 - **WHEN** a student sends a sequence whose first two pieces are right and the third is not
 - **THEN** the reply says how many are right, and the question stays open
