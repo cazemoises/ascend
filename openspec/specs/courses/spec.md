@@ -109,3 +109,19 @@ see it. A lesson keeps its address when its title changes.
 #### Scenario: Address from before names
 - **WHEN** someone opens an old address, with an id
 - **THEN** the page opens and the address becomes the one with the name
+
+### Requirement: Page open to everyone
+A published course's page SHALL open without signing in, with its price (when it can be bought there), its lessons'
+titles and the way to the free one. Nothing else of the course SHALL be readable before signing in.
+
+#### Scenario: Someone receives the link
+- **WHEN** a person without an account opens a course's address
+- **THEN** they see the course, and buying or opening the free lesson takes them to sign in and back
+
+### Requirement: Sign-in without Pangolin
+At its own address the system SHALL identify people only by a session opened with their verified Google e-mail, and
+SHALL ignore any identity sent in a header. A new account is always a student's.
+
+#### Scenario: Forged header
+- **WHEN** a request to the public address carries `Remote-Email`
+- **THEN** it is treated as coming from nobody

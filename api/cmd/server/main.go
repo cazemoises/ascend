@@ -24,6 +24,7 @@ import (
 	"github.com/caze/ascend/api/internal/courses"
 	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
+	"github.com/caze/ascend/api/internal/login"
 	appmw "github.com/caze/ascend/api/internal/middleware"
 	"github.com/caze/ascend/api/internal/payments"
 	"github.com/caze/ascend/api/internal/router"
@@ -225,6 +226,24 @@ func main() {
 		slog.Info("lessons enabled")
 	} else {
 		slog.Info("lessons disabled: GDRIVE_SA_JSON / GDRIVE_FOLDER_ID not set")
+	}
+
+	if id := os.Getenv("GOOGLE_CLIENT_ID"); id != "" {
+		svc, err := login.New(db, login.Config{
+			ClientID: id, ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"), PublicURL: os.Getenv("PUBLIC_URL"),
+		}, func(ctx context.Context, email string) (string, error) {
+			u, err := pa.FindOrCreateUser(ctx, email)
+			return u.ID, err
+		})
+		if err != nil {
+			slog.Error("own login disabled", "err", err)
+		} else {
+			pa = pa.WithSessions(svc.Host(), svc.Email)
+			routerOpts = append(routerOpts, router.WithLogin(svc))
+			slog.Info("own login enabled", "host", svc.Host())
+		}
+	} else {
+		slog.Info("own login disabled: GOOGLE_CLIENT_ID not set")
 	}
 
 	if hom {

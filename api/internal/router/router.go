@@ -12,6 +12,7 @@ import (
 	"github.com/caze/ascend/api/internal/courses"
 	"github.com/caze/ascend/api/internal/handler"
 	"github.com/caze/ascend/api/internal/lessons"
+	"github.com/caze/ascend/api/internal/login"
 	appmw "github.com/caze/ascend/api/internal/middleware"
 	"github.com/caze/ascend/api/internal/payments"
 	"github.com/caze/ascend/api/internal/store"
@@ -30,6 +31,7 @@ type options struct {
 	courses      *courses.Store
 	payments     *payments.Service
 	webhookToken string
+	login        *login.Service
 	testPeople   http.HandlerFunc
 }
 
@@ -42,6 +44,11 @@ func WithCourses(s *courses.Store) Option {
 // provider's notifications off.
 func WithPayments(svc *payments.Service, webhookToken string) Option {
 	return func(o *options) { o.payments, o.webhookToken = svc, webhookToken }
+}
+
+// WithLogin lets people sign in on Ascend itself, without Pangolin.
+func WithLogin(l *login.Service) Option {
+	return func(o *options) { o.login = l }
 }
 
 // WithTestPeople lists who a tester can be, in staging.
@@ -80,6 +87,16 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 		// Called by the provider, which isn't anyone's identity.
 		r.Post("/api/v1/payments/webhook", pay.Webhook)
 	}
+	// Signing in comes before having an identity, so it's outside of what
+	// follows. The site asks first whether there is a login to offer.
+	loginHost := ""
+	if o.login != nil {
+		loginHost = o.login.Host()
+	}
+	r.Get("/api/v1/auth/options", handler.LoginOptions(loginHost))
+	if o.login != nil {
+		r.Route("/api/v1/login", o.login.Routes)
+	}
 	r.Route("/api/v1", func(r chi.Router) {
 		// Resolves identity from Remote-Email for every route below; never
 		// rejects by itself. Routes that require a signed-in caller add
@@ -106,7 +123,7 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 			// Addresses use the slug; everything below works with the id.
 			r.Use(ch.ResolveSlug)
 			ch.Routes(r)
-			r.Get("/", ch.List)
+			r.With(auth.RequireAuthenticated).Get("/", ch.List)
 			r.With(auth.RequireAuthenticated, ch.RequireVisible).Get("/{id}/stats", ch.Stats)
 			r.With(auth.RequireAuthenticated).Get("/{id}/submissions/last", ch.GetLastSubmission)
 			r.With(auth.RequireAuthenticated, ch.RequireVisible, rl.Handler).Post("/{id}/submissions", ch.CreateSubmission)
@@ -184,6 +201,9 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 				claims, _ := auth.FromContext(r.Context())
 				return courses.Viewer{UserID: claims.UserID, Email: claims.Email, Teacher: claims.Role == "teacher"}
 			})
+			csh.Sells = pay != nil
+			// The shop window: what is published, without its lessons.
+			csh.PublicRoutes(r)
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireAuthenticated)
 				csh.Routes(r, teacherOnly)

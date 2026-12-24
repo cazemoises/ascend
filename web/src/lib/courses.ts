@@ -54,6 +54,8 @@ export function itemPath(item: Pick<CourseItem, 'kind' | 'slug'>, slug: string, 
   return item.kind === 'design' ? `/design/${item.slug}?${back}` : `/desafios/${item.slug}?${back}`
 }
 
+export const coursePath = (slug: string) => `/cursos/${encodeURIComponent(slug)}`
+
 // `lesson` is its slug; an id still opens it.
 export function lessonPath(slug: string, lesson: string): string {
   return `/cursos/${encodeURIComponent(slug)}/aulas/${encodeURIComponent(lesson)}`

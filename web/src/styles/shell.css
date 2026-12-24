@@ -290,3 +290,25 @@
     min-height: 46px;
   }
 }
+
+/* Antes de entrar: sem menu, só uma barra no topo. */
+.public {
+  min-height: 100vh;
+}
+
+.public__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) clamp(var(--s4), 4vw, var(--s8));
+  border-bottom: 1px solid var(--line);
+}
+
+.public__bar .brand {
+  margin-right: auto;
+}
+
+.public__foot {
+  max-width: 280px;
+  padding: var(--s8) clamp(var(--s4), 4vw, var(--s8));
+}

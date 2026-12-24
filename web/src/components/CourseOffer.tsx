@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 import { buyCourse, cancelPurchase, getPurchase, requestCourse, type CourseDetail, type Purchase } from '../api'
 import { useAuth } from '../auth/useAuth'
-import { brDay, priceLabel } from '../lib/courses'
+import { brDay, coursePath, priceLabel } from '../lib/courses'
+import { entryPath } from '../lib/entry'
 import { ConfirmButton } from './ConfirmButton'
 import { Markdown } from './Markdown'
 
@@ -14,12 +16,16 @@ interface OfferProps {
 // What someone without the course sees: buy it, or ask the teacher for it.
 export function CourseOffer({ course, onChange }: OfferProps) {
   const { user } = useAuth()
-  const price = user?.can_buy ? course.price_cents : null
+  const price = course.price_cents
   return (
     <aside className="offer">
       {price !== null ? <p className="offer__price">{priceLabel(price, course.billing)}</p> : <h2>Como entrar</h2>}
       {course.offer ? <Markdown>{course.offer}</Markdown> : price === null ? <p>Peça acesso e o professor libera para você.</p> : null}
-      {price !== null ? <Buy course={course} onPaid={onChange} /> : <Ask course={course} onRequested={onChange} />}
+      {!user ? (
+        <Link className="btn btn--primary" to={entryPath(coursePath(course.slug))}>
+          {price !== null ? 'Entrar e comprar' : 'Entrar e pedir acesso'}
+        </Link>
+      ) : price !== null ? <Buy course={course} onPaid={onChange} /> : <Ask course={course} onRequested={onChange} />}
     </aside>
   )
 }

@@ -369,6 +369,10 @@ export function replaceTestCases(challengeId: string, testCases: CreateTestCaseI
 // Pangolin proxy sets on every request — there is no login form or token.
 // Rejects with a 401 ApiError when Pangolin (or DEV_FAKE_EMAIL locally)
 // didn't identify a caller.
+// Whether this address signs people in by itself.
+export const getLoginOptions = () => requestJSON<{ google: boolean }>('/api/v1/auth/options')
+export const signOut = () => send<void>('POST', '/api/v1/login/sair')
+
 export function fetchMe() {
   return requestJSON<AuthUser>('/api/v1/auth/me')
 }
@@ -653,6 +657,8 @@ export interface CourseLessonSummary {
   minutes: number
   published: boolean
   preview: boolean
+  // A picture of the site, relative to its address; empty when there's none.
+  cover: string
   open: boolean
   has_video: boolean
   done: boolean

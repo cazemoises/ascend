@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, type Params, Route, Routes, useLocation, usePa
 
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth, RequireTeacher } from './auth/RequireAuth'
+import { useAuth } from './auth/useAuth'
 import { BASE } from './lib/base'
 import { AppLayout } from './components/AppLayout'
 import { ChallengeList } from './pages/ChallengeList'
@@ -21,6 +22,7 @@ const CoursesPage = lazy(() => import('./pages/CoursesPage').then((m) => ({ defa
 const ChallengePage = lazy(() => import('./pages/ChallengePage').then((m) => ({ default: m.ChallengePage })))
 const DesignCasePage = lazy(() => import('./pages/DesignCasePage').then((m) => ({ default: m.DesignCasePage })))
 const DesignListPage = lazy(() => import('./pages/DesignListPage').then((m) => ({ default: m.DesignListPage })))
+const EntryPage = lazy(() => import('./pages/EntryPage').then((m) => ({ default: m.EntryPage })))
 const LessonsPage = lazy(() => import('./pages/LessonsPage').then((m) => ({ default: m.LessonsPage })))
 const StudentsOverviewPage = lazy(() => import('./pages/StudentsOverviewPage').then((m) => ({ default: m.StudentsOverviewPage })))
 const SubmissionHistoryPage = lazy(() => import('./pages/SubmissionHistoryPage').then((m) => ({ default: m.SubmissionHistoryPage })))
@@ -32,21 +34,28 @@ function Moved({ to }: { to: (params: Readonly<Params>) => string }) {
   return <Navigate to={to(params) + search} replace />
 }
 
+// Whoever isn't signed in starts at the shop window.
+function Start() {
+  const { isAuthenticated } = useAuth()
+  return isAuthenticated ? <HomePage /> : <Navigate to="/cursos" replace />
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter basename={BASE}>
         <Routes>
           <Route element={<AppLayout />}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/desafios" element={<ChallengeList />} />
+            <Route path="/" element={<Start />} />
+            <Route path="/desafios" element={<RequireAuth><ChallengeList /></RequireAuth>} />
             <Route path="/desafios/novo" element={<RequireTeacher><ChallengeEditPage /></RequireTeacher>} />
             <Route path="/desafios/:id/editar" element={<RequireTeacher><ChallengeEditPage /></RequireTeacher>} />
             <Route path="/design" element={<RequireAuth><DesignListPage /></RequireAuth>} />
             <Route path="/design/:slug" element={<RequireAuth><DesignCasePage /></RequireAuth>} />
-            <Route path="/cursos" element={<RequireAuth><CoursesPage /></RequireAuth>} />
+            <Route path="/entrar" element={<EntryPage />} />
+            <Route path="/cursos" element={<CoursesPage />} />
             <Route path="/cursos/novo" element={<RequireTeacher><CourseEditPage /></RequireTeacher>} />
-            <Route path="/cursos/:slug" element={<RequireAuth><CoursePage /></RequireAuth>} />
+            <Route path="/cursos/:slug" element={<CoursePage />} />
             <Route path="/cursos/:slug/editar" element={<RequireTeacher><CourseEditPage /></RequireTeacher>} />
             <Route path="/cursos/:slug/aulas/nova" element={<RequireTeacher><CourseLessonEditPage /></RequireTeacher>} />
             <Route path="/cursos/:slug/aulas/:id" element={<RequireAuth><CourseLessonPage /></RequireAuth>} />

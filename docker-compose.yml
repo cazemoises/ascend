@@ -35,6 +35,11 @@ x-api: &api
     # Venda de cursos (docs/homologacao.md). Sem a chave, o aluno pede acesso.
     ASAAS_API_KEY: ${ASAAS_API_KEY:-}
     ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
+    # Login próprio, no endereço PUBLIC_URL (docs/venda.md). Sem eles, só
+    # entra quem vem pelo Pangolin.
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    PUBLIC_URL: ${PUBLIC_URL:-}
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }

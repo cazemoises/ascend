@@ -19,6 +19,7 @@ import { IconCheck, IconPlay } from '../components/icons'
 import { Markdown } from '../components/Markdown'
 import { LessonQuiz } from '../components/LessonQuiz'
 import { itemPath, lessonPath } from '../lib/courses'
+import { asset } from '../lib/base'
 import { usePageTitle } from '../lib/usePageTitle'
 import './LessonsPage.css'
 import './courses.css'
@@ -199,7 +200,8 @@ function Video({ slug, lesson }: { slug: string; lesson: CourseLesson }) {
         {playback ? (
           <iframe title={lesson.title} src={playback.embed_url} allow="autoplay; fullscreen; encrypted-media" allowFullScreen />
         ) : (
-          <button type="button" className="featured__play" aria-label={`Assistir: ${lesson.title}`} disabled={opening} onClick={() => void play()}>
+          <button type="button" className={`featured__play ${lesson.cover ? 'featured__play--cover' : ''}`} aria-label={`Assistir: ${lesson.title}`} disabled={opening} onClick={() => void play()}>
+            {lesson.cover ? <img src={asset(lesson.cover)} alt="" /> : null}
             <span className="featured__icon">
               <IconPlay />
             </span>

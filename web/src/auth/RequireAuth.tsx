@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 
+import { entryPath } from '../lib/entry'
 import { usePageTitle } from '../lib/usePageTitle'
 import { useAuth } from './useAuth'
 
@@ -17,17 +18,16 @@ function Closed({ title, text }: { title: string; text: string }) {
   )
 }
 
-// Route guard: identity comes from Pangolin (or DEV_FAKE_EMAIL locally),
-// never from a login form, so there is nowhere to redirect an unidentified
-// visitor to — show an inline message instead.
+// Route guard: whoever isn't signed in goes to the door and comes back.
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading } = useAuth()
+  const { pathname, search } = useLocation()
 
   if (loading) {
     return null
   }
   if (!isAuthenticated) {
-    return <Closed title="Não sei quem é você" text="Seu login não chegou até aqui. Recarregue a página e, se continuar, saia e entre de novo." />
+    return <Navigate to={entryPath(pathname + search)} replace />
   }
   return <>{children}</>
 }
@@ -35,12 +35,17 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 // Teacher-only guard for administrative surfaces. UI gating only — the API
 // must still enforce authorization server-side.
 export function RequireTeacher({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isTeacher, loading } = useAuth()
+  return (
+    <RequireAuth>
+      <TeacherOnly>{children}</TeacherOnly>
+    </RequireAuth>
+  )
+}
 
-  if (loading) {
-    return null
-  }
-  if (!isAuthenticated || !isTeacher) {
+function TeacherOnly({ children }: { children: ReactNode }) {
+  const { isTeacher } = useAuth()
+
+  if (!isTeacher) {
     return <Closed title="Só para professores" text="Esta tela é de quem dá aula. Seus desafios e cursos estão no painel." />
   }
   return <>{children}</>

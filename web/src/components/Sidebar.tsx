@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
+import { getLoginOptions, signOut } from '../api'
 import { useAuth } from '../auth/useAuth'
 import { CAN_SWITCH, IS_HOM } from '../lib/base'
 import { useNavigation } from '../lib/navigation'
 import { useTheme } from '../lib/theme'
-import { IconClose, IconEye, IconMenu, IconMoon, IconSidebar, IconSun } from './navIcons'
+import { IconClose, IconEye, IconLeave, IconMenu, IconMoon, IconSidebar, IconSun } from './navIcons'
 import { SoundToggle } from './SoundToggle'
 import { TestPerson } from './TestPerson'
 import { VersionTag } from './VersionTag'
@@ -69,7 +70,7 @@ export function Sidebar() {
   )
 }
 
-function Brand() {
+export function Brand() {
   return (
     <Link to="/" className="brand" title="Painel">
       <span className="brand__mark" aria-hidden="true">
@@ -87,7 +88,19 @@ function Menu({ children }: { children: ReactNode }) {
   const groups = useNavigation()
   const { user, isRealTeacher, viewingAsStudent, setViewingAsStudent } = useAuth()
   const [theme, toggleTheme] = useTheme()
+  const [canLeave, setCanLeave] = useState(false)
   const view = viewingAsStudent ? 'Voltar a ser professor' : 'Ver como aluno'
+
+  // Whoever came through Pangolin leaves through it.
+  useEffect(() => {
+    let active = true
+    getLoginOptions()
+      .then((o) => active && setCanLeave(o.google))
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
     <>
@@ -126,6 +139,12 @@ function Menu({ children }: { children: ReactNode }) {
           <SoundToggle />
           {isRealTeacher ? <VersionTag /> : null}
         </div>
+        {canLeave ? (
+          <button type="button" className="sidebar__view" title="Sair" onClick={() => void signOut().then(() => location.reload())}>
+            <IconLeave />
+            <span>Sair</span>
+          </button>
+        ) : null}
         {CAN_SWITCH ? (
           <TestPerson />
         ) : user ? (

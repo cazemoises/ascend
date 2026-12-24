@@ -27,6 +27,11 @@ at=/courses/teste-assinatura/lessons
 check "only the portal may frame the site" "frame-ancestors 'self'" "$(curl -sSI -m 20 "${API%/ascend*}/" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip')"
 page=$(curl -sS -m 20 "${API%/ascend/api/v1}/ascend/cursos/programacao-do-zero/aulas/o-que-um-computador-faz")
 check "a copied address opens the site, as staging" 1 "$(grep -c 'ascend-env" content="hom"' <<<"$page")"
+nobody() { curl -sS -m 20 -o /dev/null -w '%{http_code}' -b ascend_as=ninguem "$API$1"; }
+check "without signing in, the course page opens" 200 "$(nobody /courses/teste-assinatura)"
+check "a draft course doesn't" 404 "$(nobody /courses/teste-rascunho)"
+check "nor does its free lesson" 401 "$(nobody "$at/$free")"
+check "nor the challenges" 401 "$(nobody /challenges)"
 check "visitor opens the free lesson" 200 "$(code visitante "$at/$free")"
 check "visitor is kept out of a paid lesson" 403 "$(code visitante "$at/$paid")"
 check "subscriber opens a paid lesson" 200 "$(code assinante "$at/$paid")"

@@ -58,9 +58,71 @@
 
 .course-sell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: var(--s10);
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 0 var(--s10);
   align-items: start;
+}
+
+.course-sell__body {
+  grid-column: 1;
+}
+
+.course-sell .offer {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+/* A aula grátis: a capa inteira é o link. */
+.free-lesson {
+  position: relative;
+  display: block;
+  margin-top: var(--s5);
+  border-radius: var(--r);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.free-lesson img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r);
+}
+
+.free-lesson__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 24px 0 20px;
+  border-radius: 26px;
+  background: #fff;
+  color: #1a1c23;
+}
+
+.free-lesson__play svg {
+  color: #4b4a99;
+}
+
+.free-lesson--cover .free-lesson__play {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+}
+
+.free-lesson:hover .free-lesson__play {
+  background: #e6e7f5;
+}
+
+@media (max-width: 600px) {
+  .free-lesson--cover .free-lesson__play {
+    bottom: 12px;
+    left: 12px;
+    min-height: 44px;
+    padding: 0 18px 0 14px;
+    font-size: var(--t-m);
+  }
 }
 
 .offer {
@@ -638,6 +700,11 @@ input.title-input:hover:not(:focus):not([type='checkbox']) {
   .course-sell {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s6);
+  }
+
+  .course-sell .offer {
+    grid-row: auto;
+    grid-column: 1;
   }
 
   .offer {

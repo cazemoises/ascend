@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/caze/ascend/api/internal/auth"
 )
@@ -68,4 +69,12 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		// Without courses configured, everyone sees the recordings.
 		SeesRecordings: true,
 	})
+}
+
+// LoginOptions tells the site whether it can offer to sign someone in: only
+// at host, the address without Pangolin in front.
+func LoginOptions(host string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]bool{"google": host != "" && strings.EqualFold(r.Host, host)})
+	}
 }

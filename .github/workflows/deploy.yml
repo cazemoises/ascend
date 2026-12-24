@@ -80,6 +80,9 @@ jobs:
       # credentials would let it take back real students' access.
       GDRIVE_SA_JSON: ${{ secrets.GDRIVE_FOLDER_ID_HOM && secrets.GDRIVE_SA_JSON || '' }}
       GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID_HOM }}
+      GOOGLE_CLIENT_ID: ${{ vars.PUBLIC_URL_HOM && vars.GOOGLE_CLIENT_ID || '' }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL_HOM }}
       LESSONS_WEEKDAY: all
     steps:
       - uses: actions/checkout@v5

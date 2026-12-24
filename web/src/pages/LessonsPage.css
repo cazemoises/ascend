@@ -214,3 +214,58 @@
     display: none;
   }
 }
+
+/* Com capa, o convite fica no canto para não tapar o desenho. */
+.featured__play--cover {
+  place-items: end start;
+}
+
+.featured__play--cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.featured__play--cover :is(.featured__icon, .featured__resume, .featured__size) {
+  position: absolute;
+  bottom: 20px;
+  height: 52px;
+  background: #fff;
+  color: #1a1c23;
+  line-height: 52px;
+}
+
+.featured__play--cover .featured__icon {
+  left: 20px;
+  width: 52px;
+  border-radius: 26px 0 0 26px;
+}
+
+.featured__play--cover .featured__icon svg {
+  width: 20px;
+  height: 20px;
+  color: #4b4a99;
+}
+
+.featured__play--cover .featured__resume {
+  left: 72px;
+  padding-right: 24px;
+  border-radius: 0 26px 26px 0;
+}
+
+.featured__play--cover .featured__size {
+  right: 20px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: rgb(20 21 27 / 82%);
+  color: #fff;
+  font-size: var(--t-m);
+  line-height: 32px;
+}
+
+.featured__play--cover:hover :is(.featured__icon, .featured__resume) {
+  background: #e6e7f5;
+}

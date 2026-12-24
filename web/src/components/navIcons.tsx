@@ -108,3 +108,9 @@ export const IconEye = () => (
     <circle cx="12" cy="12" r="3" />
   </Icon>
 )
+
+export const IconLeave = () => (
+  <Icon>
+    <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H10" />
+  </Icon>
+)

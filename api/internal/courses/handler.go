@@ -29,16 +29,23 @@ type Handler struct {
 	drive Drive
 	// viewer resolves who is asking; routes below require a signed-in user.
 	viewer func(r *http.Request) Viewer
+	// Sells is whether courses can be paid for here. Without it only teachers
+	// see prices.
+	Sells bool
 }
 
 func NewHandler(store *Store, drive Drive, viewer func(r *http.Request) Viewer) *Handler {
 	return &Handler{store: store, drive: drive, viewer: viewer}
 }
 
-// Routes registers everything under /courses, /classes and /course-requests.
-func (h *Handler) Routes(r chi.Router, teacherOnly func(http.Handler) http.Handler) {
+// PublicRoutes are what someone sees before signing in.
+func (h *Handler) PublicRoutes(r chi.Router) {
 	r.Get("/courses", h.list)
 	r.Get("/courses/{slug}", h.get)
+}
+
+// Routes registers everything under /courses, /classes and /course-requests.
+func (h *Handler) Routes(r chi.Router, teacherOnly func(http.Handler) http.Handler) {
 	r.Post("/courses/{slug}/request", h.request)
 	r.Get("/courses/{slug}/lessons/{id}", h.lesson)
 	r.Post("/courses/{slug}/lessons/{id}/play", h.play)
@@ -71,13 +78,25 @@ func (h *Handler) Routes(r chi.Router, teacherOnly func(http.Handler) http.Handl
 // --- students --------------------------------------------------------------
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	out, err := h.store.List(r.Context(), h.viewer(r))
+	v := h.viewer(r)
+	out, err := h.store.List(r.Context(), v)
+	for i := range out {
+		h.hidePrice(v, &out[i])
+	}
 	reply(w, r, out, err)
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	out, err := h.store.Get(r.Context(), h.viewer(r), chi.URLParam(r, "slug"))
+	v := h.viewer(r)
+	out, err := h.store.Get(r.Context(), v, chi.URLParam(r, "slug"))
+	h.hidePrice(v, &out.Course)
 	reply(w, r, out, err)
+}
+
+func (h *Handler) hidePrice(v Viewer, c *Course) {
+	if !h.Sells && !v.Teacher {
+		c.PriceCents = nil
+	}
 }
 
 func (h *Handler) request(w http.ResponseWriter, r *http.Request) {

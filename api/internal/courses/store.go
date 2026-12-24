@@ -53,12 +53,14 @@ type CourseDetail struct {
 type LessonSummary struct {
 	ID string `json:"id"`
 	// Slug names the lesson in its address, within the course.
-	Slug            string `json:"slug"`
-	Title           string `json:"title"`
-	Summary         string `json:"summary"`
-	Minutes         int    `json:"minutes"`
-	Published       bool   `json:"published"`
-	Preview         bool   `json:"preview"`
+	Slug      string `json:"slug"`
+	Title     string `json:"title"`
+	Summary   string `json:"summary"`
+	Minutes   int    `json:"minutes"`
+	Published bool   `json:"published"`
+	Preview   bool   `json:"preview"`
+	// Cover is a picture of the site, relative to its address; may be empty.
+	Cover           string `json:"cover"`
 	Open            bool   `json:"open"`
 	HasVideo        bool   `json:"has_video"`
 	Done            bool   `json:"done"`
@@ -86,7 +88,7 @@ type Item struct {
 	Kind string `json:"kind"` // challenge | design
 	// Slug names it in the address.
 	Slug       string `json:"slug"`
-	Ref        string `json:"ref"`  // challenge id or design case slug
+	Ref        string `json:"ref"` // challenge id or design case slug
 	Title      string `json:"title"`
 	Difficulty string `json:"difficulty,omitempty"`
 	Solved     bool   `json:"solved"`
@@ -207,14 +209,14 @@ func (s *Store) Get(ctx context.Context, v Viewer, slug string) (CourseDetail, e
 }
 
 // lessonColumns needs l = course_lessons, c = courses and the same $1-$3.
-const lessonColumns = `l.id, l.slug, l.title, l.summary, l.minutes, l.published, l.preview,
+const lessonColumns = `l.id, l.slug, l.title, l.summary, l.minutes, l.published, l.preview, l.cover,
 	($3::boolean OR l.preview OR has_course_access($2, c.id)), l.video_ref IS NOT NULL,
 	EXISTS (SELECT 1 FROM course_lessons_done x WHERE x.lesson_id = l.id AND x.user_id = NULLIF($1, '')::uuid),
 	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id) + (l.quiz <> '[]')::int,
 	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id AND ` + itemSolved + `) + (` + quizSolved + `)::int`
 
 func lessonDest(l *LessonSummary) []any {
-	return []any{&l.ID, &l.Slug, &l.Title, &l.Summary, &l.Minutes, &l.Published, &l.Preview, &l.Open, &l.HasVideo, &l.Done,
+	return []any{&l.ID, &l.Slug, &l.Title, &l.Summary, &l.Minutes, &l.Published, &l.Preview, &l.Cover, &l.Open, &l.HasVideo, &l.Done,
 		&l.Exercises, &l.ExercisesSolved}
 }
 

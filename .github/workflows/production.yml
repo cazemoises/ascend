@@ -42,6 +42,9 @@ jobs:
       GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
       ASAAS_API_KEY: ${{ secrets.ASAAS_API_KEY }}
       ASAAS_WEBHOOK_TOKEN: ${{ secrets.ASAAS_WEBHOOK_TOKEN }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
     steps:
       - name: Only from main
         run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::run this from main"; exit 1; }

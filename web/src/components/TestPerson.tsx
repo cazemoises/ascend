@@ -6,6 +6,8 @@ import { BASE, IS_HOM } from '../lib/base'
 
 const COOKIE = 'ascend_as'
 const OTHER = 'outra'
+// Someone who hasn't signed in; the API knows this word.
+const NOBODY = 'ninguem'
 
 type Person = { email: string; role: string }
 
@@ -50,8 +52,8 @@ export function TestPerson() {
   return (
     <label className="sidebar__person">
       Testando como
-      <select value={user?.email ?? ''} onChange={(e) => (e.target.value === OTHER ? setTyping(true) : become(e.target.value))}>
-        {!user ? <option value="">Escolha uma pessoa</option> : null}
+      <select value={user?.email ?? NOBODY} onChange={(e) => (e.target.value === OTHER ? setTyping(true) : become(e.target.value))}>
+        <option value={NOBODY}>Ninguém, sem entrar</option>
         {user && !people.some((p) => p.email === user.email) ? <option value={user.email}>{user.email}</option> : null}
         {people.map((p) => (
           <option key={p.email} value={p.email}>

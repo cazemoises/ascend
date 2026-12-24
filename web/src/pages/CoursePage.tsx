@@ -6,9 +6,10 @@ import { useAuth } from '../auth/useAuth'
 import { BackLink } from '../components/BackLink'
 import { CourseOffer, SubscriptionNote } from '../components/CourseOffer'
 import { ErrorState } from '../components/ErrorState'
-import { IconCheck, IconLock } from '../components/icons'
+import { IconCheck, IconLock, IconPlay } from '../components/icons'
 import { Markdown } from '../components/Markdown'
 import { brDay, exercisesLine, lessonPath, nextLesson, progressLine } from '../lib/courses'
+import { asset } from '../lib/base'
 import { usePageTitle } from '../lib/usePageTitle'
 import './courses.css'
 
@@ -42,6 +43,8 @@ export function CoursePage() {
     )
   }
 
+  if (!course.open) return <CourseWindow course={course} onChange={reload} />
+
   const next = nextLesson(course.outline)
   const started = course.outline.some((l) => l.done)
 
@@ -57,7 +60,7 @@ export function CoursePage() {
           {course.expires_on ? <span>Acesso até {brDay(course.expires_on)}</span> : null}
         </p>
         <div className="course-actions">
-          {course.open && next ? (
+          {next ? (
             <Link className="btn btn--primary" to={lessonPath(slug, next.slug)}>
               {started ? `Continuar: ${next.title}` : 'Começar'}
             </Link>
@@ -68,28 +71,63 @@ export function CoursePage() {
             </Link>
           ) : null}
         </div>
-        {course.open && course.price_cents !== null && !isTeacher ? <SubscriptionNote slug={slug} /> : null}
+        {course.price_cents !== null && !isTeacher ? <SubscriptionNote slug={slug} /> : null}
       </header>
 
-      <div className={course.open ? undefined : 'course-sell'}>
-        <div>
+      {course.description ? <Markdown>{course.description}</Markdown> : null}
+      <Outline slug={slug} outline={course.outline} next={next} />
+    </main>
+  )
+}
+
+// What someone without the course sees, signed in or not.
+function CourseWindow({ course, onChange }: { course: CourseDetail; onChange: () => void }) {
+  const { isAuthenticated } = useAuth()
+  const free = course.outline.find((l) => l.preview && l.open)
+  return (
+    <main className="page-shell">
+      {isAuthenticated ? <BackLink to="/cursos">Cursos</BackLink> : null}
+      <div className="course-sell">
+        <header className="page-head course-sell__head">
+          <h1>{course.title}</h1>
+          {course.tagline ? <p className="page-head__lead">{course.tagline}</p> : null}
+          {free ? (
+            <Link className={`free-lesson ${free.cover ? 'free-lesson--cover' : ''}`} to={lessonPath(course.slug, free.slug)}>
+              {free.cover ? <img src={asset(free.cover)} alt="" width="1280" height="720" /> : null}
+              <span className="free-lesson__play">
+                <IconPlay />
+                Primeira aula grátis
+              </span>
+            </Link>
+          ) : null}
+        </header>
+        <CourseOffer course={course} onChange={onChange} />
+        <div className="course-sell__body">
           {course.description ? <Markdown>{course.description}</Markdown> : null}
-          <h2 className="course-h2">Aulas</h2>
-          {course.outline.length === 0 ? <p className="muted">As aulas aparecem aqui quando forem publicadas.</p> : null}
-          <ol className="steps">
-            {course.outline.map((lesson) => (
-              <LessonStep key={lesson.id} slug={slug} lesson={lesson} isNext={course.open && lesson.id === next?.id} />
-            ))}
-          </ol>
+          <Outline slug={course.slug} outline={course.outline} next={null} />
         </div>
-        {!course.open ? <CourseOffer course={course} onChange={reload} /> : null}
       </div>
     </main>
   )
 }
 
+function Outline({ slug, outline, next }: { slug: string; outline: CourseLessonSummary[]; next: CourseLessonSummary | null }) {
+  return (
+    <>
+      <h2 className="course-h2">Aulas</h2>
+      {outline.length === 0 ? <p className="muted">As aulas aparecem aqui quando forem publicadas.</p> : null}
+      <ol className="steps">
+        {outline.map((lesson) => (
+          <LessonStep key={lesson.id} slug={slug} lesson={lesson} isNext={lesson.id === next?.id} />
+        ))}
+      </ol>
+    </>
+  )
+}
+
 function LessonStep({ slug, lesson, isNext }: { slug: string; lesson: CourseLessonSummary; isNext: boolean }) {
-  const meta = [lesson.minutes ? `${lesson.minutes} min` : '', exercisesLine(lesson)]
+  const { isAuthenticated } = useAuth()
+  const meta = [lesson.minutes ? `${lesson.minutes} min` : '', exercisesLine({ ...lesson, open: lesson.open && isAuthenticated })]
     .filter(Boolean)
     .join(', ')
   return (

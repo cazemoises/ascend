@@ -27,7 +27,7 @@ func NewChallengesHandler(s *store.Store) *ChallengesHandler {
 // teacher-only management, and the authenticated submission route are wired
 // by the router with the appropriate middleware.
 func (h *ChallengesHandler) Routes(r chi.Router) {
-	r.With(h.RequireVisible).Get("/{id}", h.get)
+	r.With(auth.RequireAuthenticated, h.RequireVisible).Get("/{id}", h.get)
 	r.With(auth.RequireAuthenticated, h.RequireVisible).Get("/{id}/submissions", h.listSubmissions)
 }
 
