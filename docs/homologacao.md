@@ -3,7 +3,7 @@
 Homologação é uma cópia do Ascend na mesma VM, com banco, fila e juiz próprios. O dinheiro é de mentira e as pessoas são
 inventadas.
 
-**Endereço: https://moises-server.learnops.duckdns.org/#ascend-hom**
+**Endereço: https://moises-server.learnops.duckdns.org/ascend-hom/**
 
 Só entra quem é professor em produção. Os alunos usam o mesmo login do portal e recebem um 403.
 
@@ -37,7 +37,7 @@ Crie no Drive uma pasta só para testes, compartilhe com a service account como 
 
 ## Abrir
 
-https://moises-server.learnops.duckdns.org/#ascend-hom, com o seu login de sempre. A barra amarela no topo diz que é
+https://moises-server.learnops.duckdns.org/ascend-hom/, com o seu login de sempre. A barra amarela no topo diz que é
 homologação e troca quem você é.
 
 Se o portal estiver fora do ar, **no seu computador**: `ssh -N -L 8089:127.0.0.1:8089 vm` e abra

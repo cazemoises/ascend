@@ -646,6 +646,8 @@ export interface CourseSummary {
 }
 export interface CourseLessonSummary {
   id: string
+  // Names the lesson in its address.
+  slug: string
   title: string
   summary: string
   minutes: number
@@ -670,6 +672,8 @@ export interface CourseItem {
   kind: 'challenge' | 'design'
   // Challenge id, or design case slug.
   ref: string
+  // Names it in the address.
+  slug: string
   title: string
   difficulty?: ChallengeDifficulty
   solved: boolean

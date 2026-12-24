@@ -28,7 +28,7 @@ export function SoundToggle() {
   return (
     <button
       type="button"
-      className="app-toolbar__icon-btn"
+      className="icon-button"
       onClick={() =>
         setMuted((prev) => {
           const next = !prev

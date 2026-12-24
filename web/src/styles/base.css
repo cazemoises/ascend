@@ -1,7 +1,6 @@
 /* Ascend — sistema visual
-   Cores: as mesmas do Portal (o Ascend roda dentro dele), com um único
-   destaque (índigo) para ação e três cores de estado (passou, falhou,
-   atenção) que só aparecem em resultado. Tipo: Atkinson Hyperlegible
+   Cores: as mesmas do Portal, com um único destaque (índigo) para ação e
+   três de estado (passou, falhou, atenção), só em resultado. Tipo: Atkinson Hyperlegible
    Next e Mono, feitas para não confundir 0/O e 1/l/I. Dois raios: 8px
    para superfícies e controles, pílula só para estado. Espaços em
    múltiplos de 4. Movimento só quando conta algo: o trilho que se
@@ -211,54 +210,7 @@ kbd {
   color: var(--ink-2);
 }
 
-/* ---------- Shell ---------- */
-
-.app-shell {
-  min-height: 100vh;
-}
-
-.app-main {
-  min-height: 100vh;
-}
-
-.app-toolbar {
-  position: absolute;
-  top: var(--s3);
-  right: var(--s4);
-  z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--s2);
-}
-
-.app-toolbar__view-as,
-.app-toolbar__icon-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  min-height: 32px;
-  padding: 0 var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--t-s);
-  cursor: pointer;
-}
-
-.app-toolbar__icon-btn {
-  width: 32px;
-  padding: 0;
-  justify-content: center;
-}
-
-.app-toolbar__view-as:hover,
-.app-toolbar__icon-btn:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
-}
+/* ---------- Shell: see shell.css ---------- */
 
 .version-tag {
   display: inline-flex;

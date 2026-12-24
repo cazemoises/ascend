@@ -4,7 +4,7 @@
 #   . scripts/hom/env.sh
 #
 # Same files and same scripts as production, with another project name: its own
-# containers, database and queue. Opened at /#ascend-hom in the portal.
+# containers, database and queue. Opened at /ascend-hom/.
 export COMPOSE_PROJECT_NAME=ascend-hom
 export COMPOSE_FILE=docker-compose.yml:docker-compose.hom.yml
 export ASCEND_PORT=8089

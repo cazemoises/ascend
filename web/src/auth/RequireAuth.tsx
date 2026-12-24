@@ -27,7 +27,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return null
   }
   if (!isAuthenticated) {
-    return <Closed title="Não sei quem é você" text="Entre pelo portal. Se já entrou, saia e entre de novo." />
+    return <Closed title="Não sei quem é você" text="Seu login não chegou até aqui. Recarregue a página e, se continuar, saia e entre de novo." />
   }
   return <>{children}</>
 }

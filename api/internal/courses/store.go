@@ -51,7 +51,9 @@ type CourseDetail struct {
 
 // LessonSummary is what everyone who sees the course may know about a lesson.
 type LessonSummary struct {
-	ID              string `json:"id"`
+	ID string `json:"id"`
+	// Slug names the lesson in its address, within the course.
+	Slug            string `json:"slug"`
 	Title           string `json:"title"`
 	Summary         string `json:"summary"`
 	Minutes         int    `json:"minutes"`
@@ -81,7 +83,9 @@ type Lesson struct {
 
 // Item is one exercise of a lesson.
 type Item struct {
-	Kind       string `json:"kind"` // challenge | design
+	Kind string `json:"kind"` // challenge | design
+	// Slug names it in the address.
+	Slug       string `json:"slug"`
 	Ref        string `json:"ref"`  // challenge id or design case slug
 	Title      string `json:"title"`
 	Difficulty string `json:"difficulty,omitempty"`
@@ -203,14 +207,14 @@ func (s *Store) Get(ctx context.Context, v Viewer, slug string) (CourseDetail, e
 }
 
 // lessonColumns needs l = course_lessons, c = courses and the same $1-$3.
-const lessonColumns = `l.id, l.title, l.summary, l.minutes, l.published, l.preview,
+const lessonColumns = `l.id, l.slug, l.title, l.summary, l.minutes, l.published, l.preview,
 	($3::boolean OR l.preview OR has_course_access($2, c.id)), l.video_ref IS NOT NULL,
 	EXISTS (SELECT 1 FROM course_lessons_done x WHERE x.lesson_id = l.id AND x.user_id = NULLIF($1, '')::uuid),
 	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id) + (l.quiz <> '[]')::int,
 	(SELECT count(*) FROM course_lesson_items i WHERE i.lesson_id = l.id AND ` + itemSolved + `) + (` + quizSolved + `)::int`
 
 func lessonDest(l *LessonSummary) []any {
-	return []any{&l.ID, &l.Title, &l.Summary, &l.Minutes, &l.Published, &l.Preview, &l.Open, &l.HasVideo, &l.Done,
+	return []any{&l.ID, &l.Slug, &l.Title, &l.Summary, &l.Minutes, &l.Published, &l.Preview, &l.Open, &l.HasVideo, &l.Done,
 		&l.Exercises, &l.ExercisesSolved}
 }
 
@@ -223,7 +227,7 @@ func (s *Store) GetLesson(ctx context.Context, v Viewer, slug, id string) (Lesso
 	err := s.db.QueryRowContext(ctx, `SELECT `+lessonColumns+`, c.slug, c.title, l.notes,
 		COALESCE(l.video_kind, ''), COALESCE(l.video_ref, ''), l.quiz
 		FROM course_lessons l JOIN courses c ON c.id = l.course_id
-		WHERE c.slug = $4 AND l.id::text = $5 AND ($3 OR (c.published AND l.published))`,
+		WHERE c.slug = $4 AND $5 IN (l.id::text, l.slug) AND ($3 OR (c.published AND l.published))`,
 		v.UserID, v.Email, v.Teacher, slug, id).Scan(dest...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Lesson{}, ErrNotFound
@@ -246,7 +250,7 @@ func (s *Store) GetLesson(ctx context.Context, v Viewer, slug, id string) (Lesso
 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT CASE WHEN i.challenge_id IS NULL THEN 'design' ELSE 'challenge' END,
-		       COALESCE(ch.id::text, d.slug), COALESCE(ch.title, d.title), COALESCE(ch.difficulty::text, ''),
+		       COALESCE(ch.id::text, d.slug), COALESCE(ch.slug, d.slug), COALESCE(ch.title, d.title), COALESCE(ch.difficulty::text, ''),
 		       `+itemSolved+`, COALESCE(ch.course_only, false)
 		  FROM course_lesson_items i
 		  LEFT JOIN challenges ch ON ch.id = i.challenge_id
@@ -259,7 +263,7 @@ func (s *Store) GetLesson(ctx context.Context, v Viewer, slug, id string) (Lesso
 	l.Items = []Item{}
 	for rows.Next() {
 		var it Item
-		if err := rows.Scan(&it.Kind, &it.Ref, &it.Title, &it.Difficulty, &it.Solved, &it.CourseOnly); err != nil {
+		if err := rows.Scan(&it.Kind, &it.Ref, &it.Slug, &it.Title, &it.Difficulty, &it.Solved, &it.CourseOnly); err != nil {
 			return Lesson{}, fmt.Errorf("scan lesson item: %w", err)
 		}
 		l.Items = append(l.Items, it)
@@ -327,7 +331,7 @@ func (s *Store) SaveLesson(ctx context.Context, slug, id string, in LessonInput)
 			   SET title = $2, summary = $3, notes = $4, minutes = $5, published = $6, preview = $7,
 			       video_kind = NULLIF($8, ''), video_ref = NULLIF($9, ''), updated_at = now()
 			  FROM courses c
-			 WHERE c.id = l.course_id AND c.slug = $1 AND l.id::text = $10 RETURNING l.id`, append(args, id)...).Scan(&id)
+			 WHERE c.id = l.course_id AND c.slug = $1 AND $10 IN (l.id::text, l.slug) RETURNING l.id`, append(args, id)...).Scan(&id)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
@@ -366,7 +370,7 @@ func (s *Store) SaveLesson(ctx context.Context, slug, id string, in LessonInput)
 
 func (s *Store) DeleteLesson(ctx context.Context, slug, id string) error {
 	if err := s.one(ctx, "delete lesson", `
-		DELETE FROM course_lessons l USING courses c WHERE c.id = l.course_id AND c.slug = $1 AND l.id::text = $2`, slug, id); err != nil {
+		DELETE FROM course_lessons l USING courses c WHERE c.id = l.course_id AND c.slug = $1 AND $2 IN (l.id::text, l.slug)`, slug, id); err != nil {
 		return err
 	}
 	return releaseChallenges(ctx, s.db)

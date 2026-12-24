@@ -140,7 +140,7 @@ function Editor({ slug }: { slug?: string }) {
           <ol className="edit-rows">
             {lessons.map((lesson, i) => (
               <li key={lesson.id}>
-                <Link to={`${lessonPath(slug, lesson.id)}/editar`}>{lesson.title}</Link>
+                <Link to={`${lessonPath(slug, lesson.slug)}/editar`}>{lesson.title}</Link>
                 <span className="edit-rows__meta">
                   {!lesson.has_video ? 'Sem vídeo' : lesson.preview ? 'Aula grátis' : ''}
                   {!lesson.published ? <span className="tone--warn"> Rascunho</span> : null}

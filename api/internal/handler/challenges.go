@@ -1,9 +1,12 @@
 package handler
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -43,6 +46,35 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
+
+// ResolveSlug lets /challenges/{slug}/... mean the same as /challenges/{id}/...
+func (h *ChallengesHandler) ResolveSlug(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rctx := chi.RouteContext(r.Context())
+		name, rest, _ := strings.Cut(strings.TrimPrefix(rctx.RoutePath, "/"), "/")
+		if name == "" || name == "import" || uuidFormat.MatchString(name) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		id, err := h.store.ChallengeIDBySlug(r.Context(), name)
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "challenge not found")
+			return
+		}
+		if err != nil {
+			slog.ErrorContext(r.Context(), "resolve challenge slug", "slug", name, "err", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+		rctx.RoutePath = "/" + id
+		if rest != "" {
+			rctx.RoutePath += "/" + rest
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+var uuidFormat = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
 // List serves every challenge, newest first, annotated with whether the
 // requesting viewer has already solved it. Identity (if any) comes from

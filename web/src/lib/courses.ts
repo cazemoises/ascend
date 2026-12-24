@@ -49,13 +49,14 @@ export function nextLesson(outline: CourseLessonSummary[]): CourseLessonSummary 
 }
 
 // The exercise's page, knowing which lesson to come back to.
-export function itemPath(item: Pick<CourseItem, 'kind' | 'ref'>, slug: string, lessonId: string): string {
-  const back = `curso=${encodeURIComponent(slug)}&aula=${encodeURIComponent(lessonId)}`
-  return item.kind === 'design' ? `/design/${item.ref}?${back}` : `/desafios/${item.ref}?${back}`
+export function itemPath(item: Pick<CourseItem, 'kind' | 'slug'>, slug: string, lesson: string): string {
+  const back = `curso=${encodeURIComponent(slug)}&aula=${encodeURIComponent(lesson)}`
+  return item.kind === 'design' ? `/design/${item.slug}?${back}` : `/desafios/${item.slug}?${back}`
 }
 
-export function lessonPath(slug: string, lessonId: string): string {
-  return `/cursos/${encodeURIComponent(slug)}/aulas/${encodeURIComponent(lessonId)}`
+// `lesson` is its slug; an id still opens it.
+export function lessonPath(slug: string, lesson: string): string {
+  return `/cursos/${encodeURIComponent(slug)}/aulas/${encodeURIComponent(lesson)}`
 }
 
 // The lesson in the address of an exercise opened from a course, if any.

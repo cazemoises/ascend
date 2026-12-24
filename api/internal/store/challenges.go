@@ -311,6 +311,13 @@ func (s *Store) CanSeeChallenge(ctx context.Context, email, id string) (bool, er
 	return ok, nil
 }
 
+// ChallengeIDBySlug returns sql.ErrNoRows when no challenge has this slug.
+func (s *Store) ChallengeIDBySlug(ctx context.Context, slug string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM challenges WHERE slug = $1`, slug).Scan(&id)
+	return id, err
+}
+
 func (s *Store) GetChallenge(ctx context.Context, id string) (Challenge, error) {
 	row := s.db.QueryRowContext(ctx,
 		`SELECT `+challengeColumns+` FROM challenges WHERE id = $1`, id)

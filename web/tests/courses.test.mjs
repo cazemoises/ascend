@@ -26,7 +26,7 @@ test('the next lesson skips the ones done and the locked ones', () => {
 })
 
 test('an exercise opened from a lesson knows the way back', () => {
-  const path = itemPath({ kind: 'challenge', ref: 'x1' }, 'poo', 'l1')
+  const path = itemPath({ kind: 'challenge', slug: 'x1' }, 'poo', 'l1')
   assert.equal(path, '/desafios/x1?curso=poo&aula=l1')
   assert.equal(returnPath(new URLSearchParams(path.split('?')[1])), '/cursos/poo/aulas/l1')
   assert.equal(returnPath(new URLSearchParams('curso=poo')), null)

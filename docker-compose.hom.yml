@@ -16,7 +16,8 @@ x-hom-web: &web
   cpus: 0.25
   mem_limit: 128m
   environment:
-    ASCEND_BASE: /ascend-hom
+    ASCEND_BASE: ${ASCEND_BASE:-/ascend-hom}
+    ASCEND_ENV: hom
 
 services:
   postgres: *limits

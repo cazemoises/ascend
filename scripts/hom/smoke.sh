@@ -25,6 +25,8 @@ free=$(lesson 0) paid=$(lesson 1) draft=$(lesson 3)
 at=/courses/teste-assinatura/lessons
 
 check "only the portal may frame the site" "frame-ancestors 'self'" "$(curl -sSI -m 20 "${API%/ascend*}/" | tr -d '\r' | sed -n 's/^content-security-policy: //Ip')"
+page=$(curl -sS -m 20 "${API%/ascend/api/v1}/ascend/cursos/programacao-do-zero/aulas/o-que-um-computador-faz")
+check "a copied address opens the site, as staging" 1 "$(grep -c 'ascend-env" content="hom"' <<<"$page")"
 check "visitor opens the free lesson" 200 "$(code visitante "$at/$free")"
 check "visitor is kept out of a paid lesson" 403 "$(code visitante "$at/$paid")"
 check "subscriber opens a paid lesson" 200 "$(code assinante "$at/$paid")"
@@ -37,7 +39,7 @@ check "mentee sees the recordings" true "$(as mentorado GET /auth/me | jq .sees_
 check "visitor doesn't" false "$(as visitante GET /auth/me | jq .sees_recordings)"
 check "students are kept out of the classes" 403 "$(code assinante /classes)"
 
-zero=/courses/programacao-do-zero/lessons/$(as professor GET /courses/programacao-do-zero | jq -r '.outline[0].id')
+zero=/courses/programacao-do-zero/lessons/o-que-um-computador-faz
 check "a quiz doesn't give its answer away" null "$(as professor GET "$zero" | jq -c '.quiz[1].answer')"
 check "a quiz refuses a wrong answer" false "$(as professor POST "$zero/quiz/resultado" '{"answer":["24"]}' | jq .correct)"
 check "a quiz accepts the right order" true "$(as professor POST "$zero/quiz/sabao" '{"answer":["preco","total","troco","mostre"]}' | jq .correct)"

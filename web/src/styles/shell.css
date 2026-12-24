@@ -1,0 +1,276 @@
+/* Menu lateral, barra do celular e o espaço da página. */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 248px;
+  height: 100vh;
+  height: 100dvh;
+  border-right: 1px solid var(--line);
+  background: var(--sunken);
+}
+
+.sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s4) var(--s3) var(--s3) var(--s4);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.brand__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.brand__env {
+  padding: 1px var(--s2);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-pill);
+  color: var(--warn);
+  font-size: var(--t-s);
+  font-weight: 400;
+}
+
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.icon-button:hover,
+.sidebar__view:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+
+.sidebar__nav {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s2) var(--s3);
+  overflow-y: auto;
+}
+
+.sidebar__nav ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar__title {
+  padding: var(--s5) var(--s3) var(--s2);
+  color: var(--ink-2);
+  font-size: var(--t-s);
+}
+
+.sidebar__nav a,
+.sidebar__view {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 40px;
+  padding: 0 var(--s3);
+  border-radius: var(--r);
+  color: var(--ink-2);
+  font-size: var(--t-m);
+  text-decoration: none;
+}
+
+.sidebar__nav a:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.sidebar__nav a.active {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sidebar__nav a.active svg {
+  color: var(--accent-ink);
+}
+
+.sidebar svg {
+  flex: none;
+}
+
+.sidebar__foot {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.sidebar__view {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--t-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar__view[aria-pressed='true'] {
+  color: var(--warn);
+}
+
+.sidebar__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding-left: 2px;
+}
+
+.sidebar__tools .version-tag {
+  margin-left: auto;
+  background: transparent;
+}
+
+.sidebar__user {
+  overflow: hidden;
+  padding: var(--s1) var(--s3);
+  color: var(--ink-2);
+  font-size: var(--t-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Recolhido: só os ícones, e o nome aparece ao passar o mouse. */
+.sidebar.is-collapsed {
+  width: 64px;
+}
+
+.is-collapsed .sidebar__head {
+  flex-direction: column;
+  padding: var(--s4) 0 var(--s2);
+}
+
+.is-collapsed :is(.brand__name, .brand__env, .sidebar__title, .sidebar__user, .version-tag),
+.is-collapsed :is(.sidebar__nav a, .sidebar__view) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.is-collapsed :is(.sidebar__nav a, .sidebar__view) {
+  justify-content: center;
+  padding: 0;
+}
+
+.is-collapsed .sidebar__nav > div + div {
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.is-collapsed .sidebar__tools {
+  flex-direction: column;
+  padding: 0;
+}
+
+.topbar,
+.drawer {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .app-shell > .sidebar {
+    display: none;
+  }
+
+  .topbar {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--line);
+    background: var(--sunken);
+  }
+
+  .topbar .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .topbar .brand__mark {
+    width: 28px;
+    height: 28px;
+  }
+
+  .drawer[open] {
+    display: block;
+    width: min(300px, 86vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--sunken);
+    color: var(--ink);
+  }
+
+  .drawer::backdrop {
+    background: rgb(0 0 0 / 55%);
+  }
+
+  .drawer .sidebar {
+    width: 100%;
+  }
+
+  .drawer :is(.sidebar__nav a, .sidebar__view) {
+    min-height: 46px;
+  }
+}

@@ -54,8 +54,6 @@ x-web: &web
   logging: *logging
   volumes:
     - web_assets:/srv/assets
-    # Built by the yamabiko project, served from here.
-    - yamabiko_web_dist:/usr/share/nginx/html/yamabiko:ro
 
 services:
   postgres:
@@ -162,10 +160,6 @@ services:
 volumes:
   postgres_data:
   web_assets:
-  # Created once (`docker volume create yamabiko_web_dist`) and shared with
-  # the yamabiko-platform project.
-  yamabiko_web_dist:
-    external: true
 
 networks:
   # The VM's network for the portal's Caddy to reach each project. Only the

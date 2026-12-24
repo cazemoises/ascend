@@ -103,6 +103,8 @@ func New(s *store.Store, pa *appmw.PangolinAuth, rl *appmw.RateLimiter, opts ...
 		ch := handler.NewChallengesHandler(s)
 		teacherOnly := auth.RequireRole("teacher")
 		r.Route("/challenges", func(r chi.Router) {
+			// Addresses use the slug; everything below works with the id.
+			r.Use(ch.ResolveSlug)
 			ch.Routes(r)
 			r.Get("/", ch.List)
 			r.With(auth.RequireAuthenticated, ch.RequireVisible).Get("/{id}/stats", ch.Stats)

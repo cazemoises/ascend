@@ -116,5 +116,5 @@ jobs:
           curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/${{ github.repository }}/statuses/$GITHUB_SHA" \
             -d '{"state":"success","context":"homologacao","description":"Passou em homologação"}' >/dev/null
-          echo "Teste em https://moises-server.learnops.duckdns.org/#ascend-hom" >>"$GITHUB_STEP_SUMMARY"
+          echo "Teste em https://moises-server.learnops.duckdns.org/ascend-hom/" >>"$GITHUB_STEP_SUMMARY"
           echo "Pronto para produção: Actions → Publicar em produção → Run workflow" >>"$GITHUB_STEP_SUMMARY"

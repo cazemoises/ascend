@@ -26,8 +26,8 @@ export function CourseOffer({ course, onChange }: OfferProps) {
 
 const POLL_MS = 5000
 
-// The invoice opens in another tab, because Ascend lives in the portal's
-// frame; meanwhile this one watches for the payment.
+// The invoice opens in another tab; meanwhile this one watches for the
+// payment.
 function Buy({ course, onPaid }: { course: CourseDetail; onPaid: () => void }) {
   const [purchase, setPurchase] = useState<Purchase | null | undefined>(undefined)
   const [name, setName] = useState('')

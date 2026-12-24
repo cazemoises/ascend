@@ -1,6 +1,7 @@
 /* The order is the cascade: small screens and motion override what comes
    before. A page's own file (home.css, courses.css) is imported by the page. */
 @import './styles/base.css';
+@import './styles/shell.css';
 @import './styles/controls.css';
 @import './styles/challenge-list.css';
 @import './styles/challenge-edit.css';

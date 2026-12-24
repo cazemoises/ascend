@@ -162,7 +162,8 @@
   max-width: 760px;
   padding: var(--s5) 0 var(--s8);
   border-top: 1px solid var(--line);
-  scroll-margin-top: var(--s4);
+  /* Below the bar at the top of a phone. */
+  scroll-margin-top: 72px;
 }
 
 .quiz__question:focus {

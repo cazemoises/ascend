@@ -4,40 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- docker/web/30-base-path.sh writes these two for each environment. -->
     <meta name="ascend-base" content="/ascend/" />
+    <meta name="ascend-env" content="production" />
     <title>Ascend</title>
     <meta name="description" content="Trilhas de programação com correção na hora, aulas gravadas e casos de design." />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#14151b" />
     <script>
-      // O Ascend só existe dentro do Portal (iframe em /#ascend), que desenha a
-      // sidebar. Aberto direto, manda para lá e guarda o caminho pedido, que o
-      // iframe retoma ao carregar. Em desenvolvimento local não há Portal.
-      (function () {
-        // "/ascend/", ou "/ascend-hom/" em homologação.
-        var base = document.querySelector('meta[name="ascend-base"]').content;
-        var key = 'ascend.destino' + base;
-        var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-        try {
-          if (window.top === window.self) {
-            if (local) return;
-            sessionStorage.setItem(key, location.pathname + location.search);
-          } else {
-            var wanted = sessionStorage.getItem(key);
-            sessionStorage.removeItem(key);
-            if (wanted && wanted.indexOf(base) === 0) history.replaceState(null, '', wanted);
-          }
-        } catch (e) {}
-        if (window.top === window.self && !local) {
-          document.documentElement.style.display = 'none';
-          location.replace('/#' + base.replace(/\//g, ''));
-        }
-      })();
+      // O Ascend já morou num iframe do portal, em /#ascend. Quem ainda chega
+      // por lá vai para o endereço de verdade.
+      if (window.top !== window.self) {
+        try { window.top.location.replace(location.href) } catch (e) {}
+      }
     </script>
     <script>
       (function () {
         try {
-          // Sem escolha ainda, segue o sistema, como o Portal.
+          // Sem escolha ainda, segue o sistema.
           var theme = localStorage.getItem('theme');
           if (theme === 'light' || (!theme && matchMedia('(prefers-color-scheme: light)').matches)) {
             document.documentElement.setAttribute('data-theme', 'light');

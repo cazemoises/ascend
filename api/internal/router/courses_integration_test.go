@@ -224,6 +224,32 @@ func TestCoursesAndClasses(t *testing.T) {
 		t.Errorf("sample player = %+v", play)
 	}
 
+	// The lesson's name is its address, and stays when the title changes.
+	var byName courses.Lesson
+	call(buyer, "GET", "/courses/c-curso/lessons/gratis", nil, 200, &byName)
+	if byName.ID != sample || byName.Slug != "gratis" {
+		t.Errorf("lesson by name = %+v", byName.LessonSummary)
+	}
+	call(buyer, "GET", "/courses/c-curso/lessons/paga", nil, 403, nil)
+	call(teacher, "PUT", "/courses/c-curso/lessons/gratis", m{"title": "Outro título", "published": true, "preview": true, "video_link": "https://youtu.be/dQw4w9WgXcQ"}, 200, nil)
+	call(buyer, "GET", "/courses/c-curso/lessons/gratis", nil, 200, &byName)
+	if byName.Title != "Outro título" {
+		t.Errorf("renamed lesson = %+v", byName.LessonSummary)
+	}
+	for _, title := range []string{"Nova", "Grátis"} {
+		twin := lesson(title, nil)
+		call(teacher, "GET", at(twin), nil, 200, &byName)
+		if want := map[string]string{"Nova": "nova-2", "Grátis": "gratis-2"}[title]; byName.Slug != want {
+			t.Errorf("slug of a second %q = %q, want %q", title, byName.Slug, want)
+		}
+		call(teacher, "DELETE", at(twin), nil, 204, nil)
+	}
+	// A challenge's too, with the same rules as its id.
+	call(buyer, "GET", "/challenges/c-comum", nil, 200, nil)
+	call(buyer, "GET", "/challenges/c-exclusivo", nil, 404, nil)
+	call(buyer, "GET", "/challenges/nao-existe", nil, 404, nil)
+	call(buyer, "GET", "/challenges/c-comum/stats", nil, 200, nil)
+
 	// Course-only challenge.
 	lists := func(email, id string) bool {
 		t.Helper()

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import rehypeHighlight from 'rehype-highlight'
 
 import {
@@ -50,6 +50,13 @@ function Workspace({ id }: { id: string }) {
 
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   usePageTitle(challenge?.title)
+
+  // Opened by id: an old link, or a list that only knows the id.
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  useEffect(() => {
+    if (challenge && challenge.slug !== id) navigate(`/desafios/${challenge.slug}${search}`, { replace: true })
+  }, [challenge, id, search, navigate])
   const [language, setLanguage] = useState<SubmissionLanguage>('python')
   // One entry per language, so changing language never mixes their edits.
   const [codeByLanguage, setCodeByLanguage] = useState<Partial<Record<SubmissionLanguage, string>>>({})
@@ -77,7 +84,7 @@ function Workspace({ id }: { id: string }) {
         // they typed after it. Never having sent anything is a 404.
         const last = await getLastSubmission(id).catch(() => null)
         if (!active) return
-        const draft = readDraft(user?.id, id)
+        const draft = readDraft(user?.id, data.id)
         const fresh = draft && isNewer(draft, last?.created_at) && (!data.language || data.language === draft.language) ? draft : null
         setCodeByLanguage({ ...(last ? { [last.language]: last.source_code } : {}), ...fresh?.code })
         if (fresh ?? last) setLanguage((fresh ?? last)!.language)
@@ -156,12 +163,12 @@ function Workspace({ id }: { id: string }) {
   }, [result])
 
   async function submit(code: string) {
-    if (loading || submitting || runId) return
+    if (!challenge || loading || submitting || runId) return
     try {
       setSubmitting(true)
       setSubmitError(null)
       const response = await createSubmission(id, { language, source_code: code })
-      clearDraft(user?.id, id)
+      clearDraft(user?.id, challenge.id)
       setResult(null)
       setRunId(response.submission_id)
     } catch (err) {
@@ -175,16 +182,18 @@ function Workspace({ id }: { id: string }) {
   const sourceCode = codeByLanguage[language] ?? starter
 
   function edit(value: string) {
+    if (!challenge) return
     const code = { ...codeByLanguage, [language]: value }
     setCodeByLanguage(code)
-    writeDraft(user?.id, id, { language, code })
+    writeDraft(user?.id, challenge.id, { language, code })
   }
 
   function startOver() {
+    if (!challenge) return
     const code = { ...codeByLanguage }
     delete code[language]
     setCodeByLanguage(code)
-    writeDraft(user?.id, id, { language, code })
+    writeDraft(user?.id, challenge.id, { language, code })
   }
 
   const running = submitting || runId !== null

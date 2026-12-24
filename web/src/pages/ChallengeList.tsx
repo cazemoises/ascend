@@ -100,7 +100,7 @@ function NextChallenge({ challenge }: { challenge: Challenge }) {
       </div>
       {short ? <SampleIO input={sample.input} output={sample.expected_output} sql={challenge.language === 'sql'} /> : null}
       <div className="next__go">
-        <Link className="btn btn--primary" to={`/desafios/${challenge.id}`}>
+        <Link className="btn btn--primary" to={`/desafios/${challenge.slug}`}>
           Resolver
         </Link>
         <span className="muted">
@@ -179,13 +179,13 @@ function LevelSteps({
                 <NextChallenge challenge={challenge} />
               ) : (
                 <div className="step__row">
-                  <Link to={`/desafios/${challenge.id}`}>
+                  <Link to={`/desafios/${challenge.slug}`}>
                     {challenge.title}
                     {challenge.solved ? <span className="sr-only"> (resolvido)</span> : null}
                   </Link>
                   <span className="step__meta">{DIFFICULTY_LABELS[challenge.difficulty]}</span>
                   {editable ? (
-                    <Link className="icon-btn" to={`/desafios/${challenge.id}/editar`} title="Editar desafio" aria-label={`Editar ${challenge.title}`}>
+                    <Link className="icon-btn" to={`/desafios/${challenge.slug}/editar`} title="Editar desafio" aria-label={`Editar ${challenge.title}`}>
                       <IconEdit />
                     </Link>
                   ) : null}

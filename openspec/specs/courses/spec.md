@@ -97,3 +97,15 @@ minutes of losing the course.
 #### Scenario: Access given by hand
 - **WHEN** the teacher shared the file with someone directly in Drive
 - **THEN** the system never removes that permission
+
+### Requirement: Shareable addresses
+Every course, lesson and challenge SHALL have an address made of names, which opens that page directly for whoever may
+see it. A lesson keeps its address when its title changes.
+
+#### Scenario: Link sent to a classmate
+- **WHEN** someone opens a lesson's address copied from another person's browser
+- **THEN** that lesson opens, under the same access rules as always
+
+#### Scenario: Address from before names
+- **WHEN** someone opens an old address, with an id
+- **THEN** the page opens and the address becomes the one with the name

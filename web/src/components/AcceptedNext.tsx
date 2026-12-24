@@ -32,7 +32,7 @@ export function AcceptedNext({ challengeId, title }: { challengeId: string; titl
     <>
       <TrailAdvance prev={around.prev} current={title} next={around.next} />
       <div className="verdict-panel__next">
-        <Link className="btn btn--primary" to={`/desafios/${around.next.id}`}>
+        <Link className="btn btn--primary" to={`/desafios/${around.next.slug}`}>
           Resolver {around.next.title}
         </Link>
       </div>

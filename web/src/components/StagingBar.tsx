@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react'
-import { NavLink } from 'react-router-dom'
 
 import { listTestPeople } from '../api'
 import { useAuth } from '../auth/useAuth'
 import { BASE, IS_HOM } from '../lib/base'
-import { useNavItems } from './useAscendShellNav'
 
 const COOKIE = 'ascend_as'
 const OTHER = 'outra'
 
 // Production never even asks the API who it could be.
 const enabled = IS_HOM || import.meta.env.DEV
-// Inside the portal, its sidebar already has the navigation.
-const embedded = window.parent !== window
 
 function become(email: string) {
   document.cookie = `${COOKIE}=${encodeURIComponent(email)}; path=${IS_HOM ? BASE : '/'}; max-age=2592000; samesite=strict`
@@ -22,7 +18,6 @@ function become(email: string) {
 // Shows this isn't the real site and switches who is using it.
 export function StagingBar() {
   const { user } = useAuth()
-  const items = useNavItems()
   const [people, setPeople] = useState<{ email: string; role: string }[] | null>(null)
   const [typing, setTyping] = useState(false)
 
@@ -69,13 +64,6 @@ export function StagingBar() {
           </select>
         </label>
       )}
-      {embedded ? null : <nav aria-label="Seções">
-        {items.map((item) => (
-          <NavLink key={item.id} to={item.path} end={item.path === '/'}>
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>}
     </div>
   )
 }

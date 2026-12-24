@@ -39,7 +39,7 @@ async function resumeCourse(courses: CourseSummary[]): Promise<Resume | null> {
     key: 'curso',
     where: course.title,
     title: next.title,
-    to: lessonPath(course.slug, next.id),
+    to: lessonPath(course.slug, next.slug),
     action: course.lessons_done > 0 ? 'Continuar' : 'Começar',
     done: course.lessons_done,
     total: course.lessons,

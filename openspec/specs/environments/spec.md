@@ -22,6 +22,14 @@ people who are teachers in production.
 - **WHEN** the same cookie is sent to production
 - **THEN** it is ignored
 
+### Requirement: Own address
+Each environment SHALL work at whatever address it is given, a path or a domain of its own, with the same build, and
+SHALL say on every page when it is staging.
+
+#### Scenario: Staging moves to its own domain
+- **WHEN** staging is started with the address `/`
+- **THEN** every link, file and API call works from the root of that domain
+
 ### Requirement: Test data
 Staging SHALL be resettable to a known set of invented people and courses, plus the challenges from production.
 

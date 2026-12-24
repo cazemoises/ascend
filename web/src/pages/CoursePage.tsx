@@ -58,7 +58,7 @@ export function CoursePage() {
         </p>
         <div className="course-actions">
           {course.open && next ? (
-            <Link className="btn btn--primary" to={lessonPath(slug, next.id)}>
+            <Link className="btn btn--primary" to={lessonPath(slug, next.slug)}>
               {started ? `Continuar: ${next.title}` : 'Começar'}
             </Link>
           ) : null}
@@ -100,7 +100,7 @@ function LessonStep({ slug, lesson, isNext }: { slug: string; lesson: CourseLess
       <div className="lesson-step">
         <div>
           {lesson.open ? (
-            <Link to={lessonPath(slug, lesson.id)}>{lesson.title}</Link>
+            <Link to={lessonPath(slug, lesson.slug)}>{lesson.title}</Link>
           ) : (
             <span className="lesson-step__locked">
               <IconLock />

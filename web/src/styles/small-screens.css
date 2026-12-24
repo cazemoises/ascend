@@ -16,21 +16,6 @@
   }
 }
 
-@media (max-width: 760px) {
-  /* No room to float beside the page: a line of its own, above it. */
-  .app-shell {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .app-toolbar {
-    position: static;
-    order: -1;
-    align-items: center;
-    padding: var(--s2) var(--s4) 0;
-  }
-}
-
 @media (max-width: 720px) {
   /* Sending stays beside the file name; starting over goes below. */
   .editor__bar {

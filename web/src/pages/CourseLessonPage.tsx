@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import {
   ApiError,
@@ -36,6 +36,12 @@ function LessonView({ slug, id }: { slug: string; id: string }) {
   const [error, setError] = useState<{ message: string; locked: boolean } | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   usePageTitle(lesson?.title ?? 'Aula')
+  const navigate = useNavigate()
+
+  // Opened by an address from before lessons had names.
+  useEffect(() => {
+    if (lesson && lesson.slug !== id) navigate(lessonPath(slug, lesson.slug), { replace: true })
+  }, [lesson, slug, id, navigate])
 
   useEffect(() => {
     let active = true
@@ -76,7 +82,7 @@ function LessonView({ slug, id }: { slug: string; id: string }) {
     )
   }
 
-  const position = outline.findIndex((l) => l.id === id)
+  const position = outline.findIndex((l) => l.id === lesson.id)
   const next = position >= 0 ? (outline.slice(position + 1).find((l) => l.open) ?? null) : null
 
   function setDone(done: boolean) {
@@ -137,7 +143,7 @@ function LessonView({ slug, id }: { slug: string; id: string }) {
         {lesson.done ? (
           <>
             {next ? (
-              <Link className="btn btn--primary" to={lessonPath(slug, next.id)}>
+              <Link className="btn btn--primary" to={lessonPath(slug, next.slug)}>
                 Próxima: {next.title}
               </Link>
             ) : (
