@@ -19,6 +19,11 @@ db() { docker compose exec -T postgres psql -qX -v ON_ERROR_STOP=1 -U "$POSTGRES
 
 if [ "${1:-}" = --if-empty ] && [ "$(db -d "$POSTGRES_DB" -Atc 'SELECT count(*) > 0 FROM users')" = t ]; then
   echo "staging already has data; run without --if-empty to start over"
+  # "Expires today" was true on the day of the last reset.
+  db -d "$POSTGRES_DB" -c "
+    UPDATE class_members m SET expires_on = (now() AT TIME ZONE 'America/Sao_Paulo')::date + v.days
+      FROM (VALUES ('assinante', 20), ('vence-hoje', 0), ('vencido-ontem', -1)) AS v(name, days), classes k
+     WHERE m.email = v.name || '@example.com' AND k.id = m.class_id AND k.name = 'Compradores: Teste: curso por assinatura'"
   exit 0
 fi
 
