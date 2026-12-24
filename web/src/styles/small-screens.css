@@ -14,6 +14,104 @@
   .workspace__work {
     padding-right: 0;
   }
+
+  /* Enunciado ou código: um de cada vez, com a tela inteira. */
+  .workspace {
+    gap: var(--s5);
+  }
+
+  .workspace__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    margin: 0;
+  }
+
+  .panes {
+    display: flex;
+    flex: 0 1 240px;
+    padding: 3px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+  }
+
+  .panes button {
+    flex: 1;
+    min-height: 40px;
+    padding: 0 var(--s2);
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--t-m);
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .panes [aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .workspace[data-pane='brief'] .workspace__work,
+  .workspace[data-pane='work'] .workspace__brief {
+    display: none;
+  }
+
+  .workspace__start {
+    display: inline-flex;
+    min-height: 52px;
+    font-size: 1rem;
+  }
+
+  .editor__host {
+    height: clamp(280px, calc(100dvh - 330px), 620px);
+  }
+}
+
+/* Dedo: alvos de 44px, e letra de 16px nos campos, senão o iPhone dá zoom
+   sozinho ao tocar neles. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea,
+  .input-code,
+  .editor__bar select.editor__file {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .btn,
+  .btn-secondary,
+  .btn-add,
+  .btn-remove,
+  .challenge-submit,
+  .link-btn,
+  .workspace__insights-toggle {
+    min-height: 44px;
+  }
+
+  .icon-btn,
+  .list-item__icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+
+  .check {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .back-link {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -41,11 +139,96 @@
   }
 
   .page-shell {
-    padding: var(--s10) var(--s4) var(--s12);
+    padding: var(--s6) var(--s4) var(--s10);
   }
 
+  .page-shell:has(> .back-link),
   .page-shell--workspace {
-    padding-top: var(--s4);
+    padding-top: var(--s2);
+  }
+
+  .back-link {
+    margin-bottom: var(--s2);
+  }
+
+  h1,
+  .workspace__brief h1 {
+    font-size: 2rem;
+  }
+
+  .page-head {
+    margin-bottom: var(--s6);
+  }
+
+  .levels {
+    gap: var(--s6);
+  }
+
+  .track-tabs {
+    margin-inline: calc(var(--s4) * -1);
+    margin-bottom: var(--s4);
+    padding-inline: var(--s4);
+  }
+
+  .next {
+    padding-bottom: var(--s5);
+  }
+
+  .next__title {
+    font-size: 1.5rem;
+  }
+
+  .next__go .btn {
+    flex: 1;
+  }
+
+  /* A turma vira uma lista: nome e atividade, e o resto ao abrir. */
+  .roster {
+    min-width: 0;
+  }
+
+  .roster thead,
+  .roster tbody > tr > td:nth-child(4):not([colspan]) {
+    display: none;
+  }
+
+  .roster tbody > tr:not(:has([colspan])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--s4);
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .roster tbody > tr:has([colspan]) > td {
+    display: block;
+  }
+
+  .roster tbody > tr:not(:has([colspan])) > :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .roster tbody > tr > td:nth-child(2) {
+    grid-row: 2;
+    color: var(--ink-2);
+    font-size: var(--t-m);
+  }
+
+  .roster tbody > tr > td:nth-child(3) {
+    display: grid;
+    align-items: center;
+    justify-items: end;
+  }
+
+  .roster tbody > tr > td:nth-child(5) {
+    grid-row: 2;
+    grid-column: 2;
+    font-size: var(--t-m);
+  }
+
+  .weeks span {
+    width: 8px;
   }
 
   .filters {
@@ -84,7 +267,7 @@
   }
 
   .studio__header {
-    margin: calc(var(--s10) * -1) calc(var(--s4) * -1) 0;
+    margin: calc(var(--s6) * -1) calc(var(--s4) * -1) 0;
     padding: var(--s3) var(--s4);
   }
 

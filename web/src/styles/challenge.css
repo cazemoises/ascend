@@ -21,9 +21,69 @@
   overflow-y: auto;
 }
 
-.workspace__brief .back-link {
-  justify-self: start;
+.workspace__top {
+  grid-column: 1 / -1;
+  margin-bottom: calc(var(--s4) * -1);
+}
+
+.workspace__top .back-link {
   margin: 0;
+}
+
+.panes,
+.workspace__start {
+  display: none;
+}
+
+.workspace__restart {
+  display: flex;
+  justify-content: flex-end;
+  margin: calc(var(--s3) * -1) 0;
+}
+
+.touch-editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.touch-editor__code {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.touch-keys {
+  display: flex;
+  gap: 6px;
+  padding: 6px var(--s2);
+  border-bottom: 1px solid var(--code-line);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.touch-keys button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r);
+  background: rgb(255 255 255 / 8%);
+  color: var(--code-ink);
+  font-family: var(--font-mono);
+  font-size: 1.0625rem;
+  touch-action: manipulation;
+}
+
+.touch-keys button:active {
+  background: var(--accent);
+}
+
+.touch-keys .is-back svg {
+  transform: scaleX(-1);
 }
 
 .workspace__brief h1 {

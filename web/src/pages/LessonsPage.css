@@ -250,7 +250,7 @@
 }
 
 .featured__play--cover .featured__resume {
-  left: 72px;
+  left: 71px;
   padding-right: 24px;
   border-radius: 0 26px 26px 0;
 }
@@ -268,4 +268,27 @@
 
 .featured__play--cover:hover :is(.featured__icon, .featured__resume) {
   background: #e6e7f5;
+}
+
+@media (max-width: 600px) {
+  .featured__play--cover :is(.featured__icon, .featured__resume) {
+    bottom: 12px;
+    height: 44px;
+    line-height: 44px;
+  }
+
+  .featured__play--cover .featured__icon {
+    left: 12px;
+    width: 44px;
+  }
+
+  .featured__play--cover .featured__resume {
+    left: 55px;
+    padding-right: 18px;
+  }
+
+  .featured__play--cover .featured__size {
+    right: 12px;
+    bottom: 18px;
+  }
 }

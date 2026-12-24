@@ -11,6 +11,8 @@ const current = (): Theme => (document.documentElement.getAttribute('data-theme'
 function apply(theme: Theme) {
   if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light')
   else document.documentElement.removeAttribute('data-theme')
+  // The phone paints its own bar with it.
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = theme === 'light' ? '#f6f7fa' : '#14151b'
 }
 
 export function useTheme(): [Theme, () => void] {

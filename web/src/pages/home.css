@@ -155,6 +155,19 @@
 }
 
 @media (max-width: 640px) {
+  .home {
+    gap: var(--s8);
+  }
+
+  .home__next h2 {
+    font-size: 2rem;
+  }
+
+  .home__next .btn {
+    width: 100%;
+    min-height: 48px;
+  }
+
   .home__list > li {
     grid-template-columns: minmax(0, 1fr);
   }

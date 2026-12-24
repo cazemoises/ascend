@@ -6,6 +6,7 @@ import { usePageStart } from '../lib/usePageStart'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PublicLayout } from './PublicLayout'
 import { Sidebar } from './Sidebar'
+import { TabBar } from './TabBar'
 
 export function AppLayout() {
   const { pathname } = useLocation()
@@ -29,6 +30,7 @@ export function AppLayout() {
     <div className="app-shell">
       <Sidebar />
       <div className="app-main">{content}</div>
+      <TabBar />
     </div>
   )
 }

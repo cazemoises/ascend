@@ -25,6 +25,7 @@ import { returnPath } from '../lib/courses'
 import { ChallengeInsights } from '../components/ChallengeInsights'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { clearDraft, isNewer, readDraft, writeDraft } from '../lib/drafts'
+import { TOUCH } from '../lib/touchKeys'
 import { FILE_NAMES, LANGUAGES, templateFor } from '../lib/starter'
 import { AcceptedNext } from '../components/AcceptedNext'
 import { ErrorState } from '../components/ErrorState'
@@ -33,6 +34,7 @@ import { playAcceptedChime } from '../lib/sound'
 
 // The editor is the heaviest part of the site. The statement shows without
 // waiting for it.
+const TouchEditor = lazy(() => import('../components/TouchEditor').then((m) => ({ default: m.TouchEditor })))
 const CodeEditor = lazy(() => import('../components/CodeEditor').then((m) => ({ default: m.CodeEditor })))
 
 // Keyed by challenge: the "Resolver X" link after passing goes from one
@@ -196,8 +198,13 @@ function Workspace({ id }: { id: string }) {
     writeDraft(user?.id, challenge.id, { language, code })
   }
 
+  const [pane, setPane] = useState<'brief' | 'work'>('brief')
   const running = submitting || runId !== null
   const busy = loading || submitting
+  const restart =
+    sourceCode !== starter && !running ? (
+      <ConfirmButton key={language} confirm="Apagar meu código?" onConfirm={startOver}>Recomeçar</ConfirmButton>
+    ) : null
 
   if (error && !challenge) {
     return (
@@ -216,9 +223,16 @@ function Workspace({ id }: { id: string }) {
           <p className="status-message" role="status">Carregando desafio…</p>
         </>
       ) : (
-        <div className="workspace">
-          <section className="workspace__brief">
+        <div className="workspace" data-pane={pane}>
+          <div className="workspace__top">
             {back}
+            {/* Side by side on a computer; one at a time on a phone. */}
+            <div className="panes" role="group" aria-label="Mostrar">
+              <button type="button" aria-pressed={pane === 'brief'} onClick={() => setPane('brief')}>Enunciado</button>
+              <button type="button" aria-pressed={pane === 'work'} onClick={() => setPane('work')}>Código</button>
+            </div>
+          </div>
+          <section className="workspace__brief">
             <div>
               <h1>{challenge.title}</h1>
               <p className="workspace__limits">
@@ -253,6 +267,9 @@ function Workspace({ id }: { id: string }) {
                 ))}
               </div>
             ) : null}
+            <button type="button" className="btn btn--primary workspace__start" onClick={() => setPane('work')}>
+              Escrever a solução
+            </button>
           </section>
 
           <div className="workspace__work">
@@ -282,9 +299,7 @@ function Workspace({ id }: { id: string }) {
                   </select>
                 )}
                 <div className="editor__actions">
-                  {sourceCode !== starter && !running ? (
-                    <ConfirmButton key={language} confirm="Apagar meu código?" onConfirm={startOver}>Recomeçar</ConfirmButton>
-                  ) : null}
+                  {TOUCH ? null : restart}
                   <button type="submit" className="btn btn--primary" disabled={busy || running}>
                     {running ? 'Rodando' : 'Enviar solução'}
                   </button>
@@ -292,16 +307,22 @@ function Workspace({ id }: { id: string }) {
               </div>
               <div className="editor__host">
                 <Suspense fallback={<p className="editor__loading" role="status">Carregando editor…</p>}>
-                  <CodeEditor
-                    language={language}
-                    value={sourceCode}
-                    onChange={edit}
-                    onSubmit={(code) => void submit(code)}
-                    readOnly={busy}
-                  />
+                  {TOUCH ? (
+                    <TouchEditor language={language} value={sourceCode} onChange={edit} readOnly={busy} />
+                  ) : (
+                    <CodeEditor
+                      language={language}
+                      value={sourceCode}
+                      onChange={edit}
+                      onSubmit={(code) => void submit(code)}
+                      readOnly={busy}
+                    />
+                  )}
                 </Suspense>
               </div>
             </form>
+            {/* Below, so the editor doesn't move when typing begins. */}
+            {TOUCH && restart ? <div className="workspace__restart">{restart}</div> : null}
 
             <div className="workspace__result" ref={resultRef} aria-live="polite">
               {submitError ? <p className="status-error">{submitError}</p> : null}
@@ -325,7 +346,7 @@ function Workspace({ id }: { id: string }) {
                 </Verdict>
               ) : null}
               {!running && !result && !submitError ? (
-                <p className="muted">O juiz roda um teste por vez e para no primeiro que falhar. Ctrl + Enter também envia.</p>
+                <p className="muted">O juiz roda um teste por vez e para no primeiro que falhar.{TOUCH ? '' : ' Ctrl + Enter também envia.'}</p>
               ) : null}
             </div>
 

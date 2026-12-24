@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- docker/web/30-base-path.sh writes these two for each environment. -->
     <meta name="ascend-base" content="/ascend/" />
     <meta name="ascend-env" content="production" />
@@ -11,6 +11,9 @@
     <meta name="description" content="Trilhas de programação com correção na hora, aulas gravadas e casos de design." />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#14151b" />
+    <!-- With credentials: the login in front answers this one too. -->
+    <link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
     <script>
       // O Ascend já morou num iframe do portal, em /#ascend. Quem ainda chega
       // por lá vai para o endereço de verdade.
@@ -25,6 +28,7 @@
           var theme = localStorage.getItem('theme');
           if (theme === 'light' || (!theme && matchMedia('(prefers-color-scheme: light)').matches)) {
             document.documentElement.setAttribute('data-theme', 'light');
+            document.querySelector('meta[name="theme-color"]').content = '#f6f7fa';
           }
         } catch (e) {}
       })();

@@ -51,10 +51,10 @@ export function Sidebar() {
       </aside>
 
       <header className="topbar">
+        <Brand />
         <button type="button" className="icon-button" aria-label="Menu" onClick={() => drawer.current?.showModal()}>
           <IconMenu />
         </button>
-        <Brand />
       </header>
       {/* A click on the backdrop lands on the dialog itself. */}
       <dialog ref={drawer} className="drawer" aria-label="Menu" onClick={(e) => e.target === e.currentTarget && drawer.current?.close()}>

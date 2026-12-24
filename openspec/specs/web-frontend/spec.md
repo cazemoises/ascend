@@ -52,3 +52,13 @@ When a challenge has a non-null `notes` field, the challenge detail page SHALL r
 #### Scenario: Nothing rendered when notes is null
 - **WHEN** a user navigates to `/challenges/:id` for a challenge whose `notes` field is null
 - **THEN** no notes block is displayed on the page
+
+### Requirement: Usable with one thumb
+On a phone the main sections SHALL be in a bar at the bottom, except where the screen is for solving, modelling or
+editing. What is touched SHALL be at least 44px tall in new pages, and fields SHALL use letters of 16px or more, so the
+phone doesn't zoom by itself.
+
+#### Scenario: Solving a challenge on a phone
+- **WHEN** a student opens a challenge on a phone
+- **THEN** they switch between the statement and the code without scrolling, the code uses the phone's own selection
+  and keyboard, and a row of keys offers indentation, undo and the symbols of that language
